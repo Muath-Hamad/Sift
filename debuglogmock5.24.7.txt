@@ -1,0 +1,392 @@
+========= SYSINFO =========
+Time          : 1633456789012
+Manufacturer  : Google
+Model         : Pixel 4a
+Product       : sunfish
+Screen        : 1080x2340, xxhdpi (440), 60.00 hz
+Font Scale    : 1.0
+Android       : 11 (7477783, RQ3A.210905.001)
+ABIs          : arm64-v8a, armeabi-v7a, armeabi
+Memory        : 54M (32.47% free, 256M max)
+Memclass      : 192
+MemInfo       : availMem: 2314 mb, totalMem: 5730 mb, threshold: 216 mb, lowMemory: false
+OS Host       : abfarm-01234
+RecipientId   : RecipientId::1
+UUID          : ********-****-****-****-**********3f
+Censored      : false
+Play Services : true
+FCM           : true
+BkgRestricted : false
+Locale        : en_US
+Linked Devices: true
+First Version : 912
+Days Installed: 87
+Build Variant : playProdRelease
+Emoji Version : 5 (xhdpi)
+App           : Signal 5.24.7 (927, 92702) (0bc2d68f6)
+Package       : org.thoughtcrime.securesms (Qk1nZ3JhY2U0)
+
+
+
+========== JOBS ===========
+-- Jobs
+id: JOB::4bf3a1e2-9c1d-4f6a-8f2e-7d5b9c0a1e2f | factoryKey: PushProcessMessageJob | queueKey: __PUSH_PROCESS_JOB__ | createTime: 1633456700123 | nextRunAttemptTime: 0 | runAttempt: 0 | maxAttempts: -1 | lifespan: -1 | isRunning: true | memoryOnly: false
+id: JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e | factoryKey: AttachmentDownloadJob | queueKey: AttachmentDownloadJob | createTime: 1633456702456 | nextRunAttemptTime: 1633456762456 | runAttempt: 1 | maxAttempts: -1 | lifespan: 86400000 | isRunning: false | memoryOnly: false
+id: JOB::c9f3d5e7-2b4a-4c6d-8e9f-3a5b7c9d1e2f | factoryKey: RetrieveProfileJob | queueKey: RetrieveProfileJob | createTime: 1633456705789 | nextRunAttemptTime: 0 | runAttempt: 0 | maxAttempts: 3 | lifespan: -1 | isRunning: false | memoryOnly: true
+
+-- Constraints
+jobSpecId: JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e | factoryKey: NetworkConstraint | memoryOnly: false
+jobSpecId: JOB::c9f3d5e7-2b4a-4c6d-8e9f-3a5b7c9d1e2f | factoryKey: NetworkConstraint | memoryOnly: true
+
+-- Dependencies
+None
+
+
+
+======= CONSTRAINTS =======
+AutoDownloadEmojiConstraint   : true
+ChargingConstraint            : false
+NetworkConstraint             : true
+NetworkOrCellServiceConstraint: true
+CellServiceConstraint         : true
+SqlCipherMigrationConstraint  : true
+WebsocketDrainedConstraint    : true
+NotInCallConstraint           : true
+
+
+
+====== CAPABILITIES =======
+-- Local
+GV2                : true
+GV1 Migration      : true
+Sender Key         : true
+Announcement Groups: true
+Change Number      : true
+
+-- Global
+GV2                : SUPPORTED
+GV1 Migration      : SUPPORTED
+Sender Key         : SUPPORTED
+Announcement Groups: SUPPORTED
+Change Number      : SUPPORTED
+
+
+
+====== LOCAL METRICS ======
+cold-start-conversation-list
+  count: 14
+  p50: 1183
+  p90: 2004
+  p99: 2417
+    application-create
+      p50: 456
+      p90: 701
+      p99: 892
+    start-activity
+      p50: 213
+      p90: 388
+      p99: 502
+    data-loaded
+      p50: 305
+      p90: 610
+      p99: 744
+    render
+      p50: 209
+      p90: 305
+      p99: 279
+
+
+conversation-open
+  count: 87
+  p50: 341
+  p90: 622
+  p99: 913
+    data-loaded
+      p50: 217
+      p90: 411
+      p99: 630
+    render
+      p50: 124
+      p90: 211
+      p99: 283
+
+
+
+
+====== FEATURE FLAGS ======
+-- Memory
+android.senderKey.5                    : true
+android.groupCallRinging               : false
+android.changeNumber                   : true
+android.mp4GifSendSupport.2            : true
+android.mediaQuality.levels            : 1:2,2:3
+android.retryReceipts                  : true
+android.automaticSessionReset.2        : true
+android.okhttpAutomaticRetry           : true
+global.groupsv2.maxGroupSize           : 1001
+global.groupsv2.groupSizeHardLimit     : 1001
+global.calling.maxGroupCallRingSize    : 16
+cds.syncInterval.seconds               : 14400
+
+-- Current Disk
+android.senderKey.5                    : true
+android.groupCallRinging               : false
+android.changeNumber                   : true
+android.mp4GifSendSupport.2            : true
+android.mediaQuality.levels            : 1:2,2:3
+android.retryReceipts                  : true
+android.automaticSessionReset.2        : true
+android.okhttpAutomaticRetry           : true
+global.groupsv2.maxGroupSize           : 1001
+global.groupsv2.groupSizeHardLimit     : 1001
+global.calling.maxGroupCallRingSize    : 16
+cds.syncInterval.seconds               : 14400
+
+-- Pending Disk
+android.senderKey.5                    : true
+android.groupCallRinging               : true
+android.changeNumber                   : true
+android.mp4GifSendSupport.2            : true
+android.mediaQuality.levels            : 1:2,2:3
+android.retryReceipts                  : true
+android.automaticSessionReset.2        : true
+android.okhttpAutomaticRetry           : true
+global.groupsv2.maxGroupSize           : 1001
+global.groupsv2.groupSizeHardLimit     : 1001
+global.calling.maxGroupCallRingSize    : 16
+cds.syncInterval.seconds               : 14400
+
+-- Forced
+None
+
+
+
+======== PIN STATE ========
+State: PIN_WITH_REGISTRATION_LOCK_DISABLED
+Last Successful Reminder Entry: 1633297200000
+Next Reminder Interval: 604800000
+ReglockV1: false
+ReglockV2: false
+Signal PIN: true
+Opted Out: false
+Last Creation Failed: false
+Needs Account Restore: false
+PIN Required at Registration: false
+Registration Complete: true
+
+
+
+========== POWER ==========
+Current bucket: Active
+Highest bucket: Active
+Lowest bucket : Working Set
+
+Sun Oct 03 22:14:07 EDT 2021: Bucket Change: Working Set
+Mon Oct 04 07:02:33 EDT 2021: Bucket Change: Active
+Mon Oct 04 19:45:10 EDT 2021: Bucket Change: Working Set
+Tue Oct 05 08:11:26 EDT 2021: Bucket Change: Active
+
+
+
+====== NOTIFICATIONS ======
+Message notifications: true
+Call notifications   : true
+New contact alerts   : true
+In-chat sounds       : true
+Repeat alerts        : 0
+Notification display : NotificationPrivacyPreference{all}
+
+-- messages_3
+importance          : HIGH (4)
+hasUserSetImportance: true
+hasUserSetSound     : false
+shouldVibrate       : true
+shouldShowLights    : true
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- calls_v3
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : true
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- failures
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : true
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- other_v3
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- voice_notes
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+
+
+===== KEY PREFERENCES =====
+Screen Lock          : false
+Screen Lock Timeout  : 0
+Password Disabled    : true
+WiFi SMS             : false
+Default SMS          : false
+Prefer Contact Photos: false
+Call Bandwidth Mode  : HIGH_ALWAYS
+Client Deprecated    : false
+Push Registered      : true
+Unauthorized Received: false
+self.isRegistered()  : true
+Thread Trimming      : Disabled
+
+
+
+======= PERMISSIONS =======
+android.permission.ACCESS_COARSE_LOCATION: NO
+android.permission.ACCESS_FINE_LOCATION: NO
+android.permission.ACCESS_NETWORK_STATE: YES
+android.permission.ACCESS_WIFI_STATE: YES
+android.permission.BLUETOOTH: YES
+android.permission.CAMERA: YES
+android.permission.CHANGE_NETWORK_STATE: YES
+android.permission.DISABLE_KEYGUARD: YES
+android.permission.FOREGROUND_SERVICE: YES
+android.permission.INTERNET: YES
+android.permission.MODIFY_AUDIO_SETTINGS: YES
+android.permission.READ_CONTACTS: YES
+android.permission.READ_EXTERNAL_STORAGE: YES
+android.permission.READ_PHONE_STATE: NO
+android.permission.READ_PROFILE: YES
+android.permission.READ_SMS: NO
+android.permission.RECEIVE_BOOT_COMPLETED: YES
+android.permission.RECEIVE_MMS: NO
+android.permission.RECEIVE_SMS: NO
+android.permission.RECORD_AUDIO: YES
+android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: YES
+android.permission.SEND_SMS: NO
+android.permission.USE_BIOMETRIC: YES
+android.permission.USE_FINGERPRINT: YES
+android.permission.VIBRATE: YES
+android.permission.WAKE_LOCK: YES
+android.permission.WRITE_CONTACTS: YES
+android.permission.WRITE_EXTERNAL_STORAGE: YES
+com.google.android.c2dm.permission.RECEIVE: YES
+org.thoughtcrime.securesms.ACCESS_SECRETS: YES
+
+
+
+========== TRACE ==========
+https://debuglogs.org/6f2a1c9e8b7d5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f
+
+
+
+========= THREADS =========
+[1] main
+[2] Runtime worker thread 0
+[3] Runtime worker thread 1
+[4] Signal Catcher
+[5] ReferenceQueueDaemon
+[6] FinalizerDaemon
+[7] FinalizerWatchdogDaemon
+[8] HeapTaskDaemon
+[14] Binder:12345_1
+[15] Binder:12345_2
+[21] signal-logger
+[22] signal-tracer
+[24] SignalExecutors.BOUNDED-1
+[25] SignalExecutors.BOUNDED-2
+[26] SignalExecutors.UNBOUNDED-1
+[27] SignalExecutors.SERIAL-1
+[31] OkHttp Dispatcher
+[32] OkHttp chat.signal.org
+[33] WebSocketReadThread
+[38] FirebaseInstanceIdListenerService
+[41] queued-work-looper
+[44] RenderThread
+
+
+
+===== BLOCKED THREADS =====
+None
+
+
+
+========= LOGCAT ==========
+--------- beginning of system
+10-05 13:18:02.114  1204  1290 I ActivityTaskManager: START u0 {cmp=org.thoughtcrime.securesms/.MainActivity} from uid 10142
+10-05 13:18:02.201  1204  1331 W InputReader: Device has associated, but no associated display id.
+--------- beginning of main
+10-05 13:18:02.230 12345 12345 I Signal  : [main ] onCreate()
+10-05 13:18:02.239 12345 12345 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10142; state: ENABLED
+10-05 13:18:02.301 12345 12401 I OpenGLRenderer: Initialized EGL, version 1.4
+10-05 13:18:02.377 12345 12345 W Looper  : Slow Looper main: doFrame is 231ms late because of 1 msg
+10-05 13:18:02.412 12345 12388 I TetheringManager: registerTetheringEventCallback:org.thoughtcrime.securesms
+10-05 13:18:03.019 12345 12345 V AutofillManager: requestHideFillUi(null): anchor = null
+10-05 13:18:03.288 12345 12452 I chatty  : uid=10142(org.thoughtcrime.securesms) SignalExecutors identical 4 lines
+10-05 13:18:04.101 12345 12345 W ContentCapture: Trying to get session when service is not set
+10-05 13:18:05.512 12345 12466 E libEGL  : Invalid file path for libcolorx-loader.so
+10-05 13:18:06.229 12345 12345 I Choreographer: Skipped 31 frames!  The application may be doing too much work on its main thread.
+10-05 13:18:07.410 12345 12490 I ExoPlayerImpl: Init 2e58f1c [ExoPlayerLib/2.13.3] [sunfish, Pixel 4a, Google, 30]
+10-05 13:19:01.223 12345 12345 D ConnectivityManager: requestNetwork; CallingUid : 10142, CallingPid : 12345
+
+
+
+========= LOGGER ==========
+[5.24.7] [main ] 2021-10-05 13:10:04.011 EDT I ApplicationContext: onCreate()
+[5.24.7] [main ] 2021-10-05 13:10:04.019 EDT I AppInitialization: onApplicationCreate()
+[5.24.7] [main ] 2021-10-05 13:10:04.117 EDT I SignalStore: Migrating from SharedPreferences complete: false
+[5.24.7] [main ] 2021-10-05 13:10:04.203 EDT D KeyCachingService: onCreate()
+[5.24.7] [26   ] 2021-10-05 13:10:04.288 EDT I FeatureFlags: Updating remote config.
+[5.24.7] [main ] 2021-10-05 13:10:04.310 EDT I ApplicationDependencies: Initializing ApplicationDependencies
+[5.24.7] [24   ] 2021-10-05 13:10:04.377 EDT I JobManager: Initializing JobManager
+[5.24.7] [24   ] 2021-10-05 13:10:04.401 EDT I FastJobStorage: Loaded 3 jobs in 21 ms
+[5.24.7] [26   ] 2021-10-05 13:10:04.485 EDT I IncomingMessageObserver: Starting timeout: 60000 ms
+[5.24.7] [26   ] 2021-10-05 13:10:04.502 EDT I SignalWebSocket: [identified] Connecting...
+[5.24.7] [26   ] 2021-10-05 13:10:04.933 EDT I SignalWebSocket: [identified] Connected!
+[5.24.7] [26   ] 2021-10-05 13:10:04.951 EDT I IncomingMessageObserver: Websocket is now DRAINED.
+[5.24.7] [24   ] 2021-10-05 13:10:05.014 EDT I JobRunner: [JobRunner-1] Running job JOB::c9f3d5e7-2b4a-4c6d-8e9f-3a5b7c9d1e2f (RetrieveProfileJob)
+[5.24.7] [24   ] 2021-10-05 13:10:05.322 EDT I RetrieveProfileJob: Successfully refreshed 4 out of 4 profiles.
+[5.24.7] [24   ] 2021-10-05 13:10:05.339 EDT I JobRunner: [JobRunner-1] Job finished with result SUCCESS in 325 ms. (JOB::c9f3d5e7-2b4a-4c6d-8e9f-3a5b7c9d1e2f, RetrieveProfileJob)
+[5.24.7] [main ] 2021-10-05 13:10:06.108 EDT I ConversationListFragment: Loaded 32 conversations in 87 ms
+[5.24.7] [26   ] 2021-10-05 13:11:12.400 EDT I MessageRetriever: Retrieving messages.
+[5.24.7] [26   ] 2021-10-05 13:11:12.588 EDT I PushProcessMessageJob: [JOB::4bf3a1e2-9c1d-4f6a-8f2e-7d5b9c0a1e2f] Processing message with timestamp 1633456272103 from ********-****-****-****-**********7c
+[5.24.7] [26   ] 2021-10-05 13:11:12.671 EDT I MessageContentProcessor: [1633456272103] Successfully processed ENCRYPTED_MESSAGE for RecipientId::42
+[5.24.7] [main ] 2021-10-05 13:11:13.004 EDT D MessageNotifier: Updating notification for thread 17
+[5.24.7] [main ] 2021-10-05 13:12:40.220 EDT I ConversationActivity: onCreate(), thread 17, RecipientId::42
+[5.24.7] [25   ] 2021-10-05 13:12:41.093 EDT I AttachmentDownloadJob: [JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e] Downloading attachment for message 1204, part 1
+[5.24.7] [25   ] 2021-10-05 13:12:44.517 EDT W AttachmentDownloadJob: [JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e] Experienced exception while trying to download an attachment.
+[5.24.7] [25   ] 2021-10-05 13:12:44.518 EDT W AttachmentDownloadJob: org.whispersystems.signalservice.api.push.exceptions.PushNetworkException: java.net.SocketTimeoutException: timeout
+[5.24.7] [25   ] 2021-10-05 13:12:44.518 EDT W AttachmentDownloadJob: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.downloadFromCdn(PushServiceSocket.java:1122)
+[5.24.7] [25   ] 2021-10-05 13:12:44.518 EDT W AttachmentDownloadJob: 	at org.whispersystems.signalservice.api.SignalServiceMessageReceiver.retrieveAttachment(SignalServiceMessageReceiver.java:170)
+[5.24.7] [25   ] 2021-10-05 13:12:44.518 EDT W AttachmentDownloadJob: 	at org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment(AttachmentDownloadJob.java:207)
+[5.24.7] [25   ] 2021-10-05 13:12:44.519 EDT W JobRunner: [JobRunner-2] Job failed with a retryable exception. Retrying in 60000 ms. (JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e, AttachmentDownloadJob)
+[5.24.7] [main ] 2021-10-05 13:13:02.114 EDT I MessageSender: Sending message 1205 to RecipientId::42 (sealed sender)
+[5.24.7] [26   ] 2021-10-05 13:13:02.688 EDT I MessageSender: [1633456382114] Message sent successfully.
+[5.24.7] [main ] 2021-10-05 13:15:22.309 EDT W SignalWebSocket: [identified] Disconnected. Reconnecting in 1000 ms.
+[5.24.7] [26   ] 2021-10-05 13:15:23.377 EDT I SignalWebSocket: [identified] Connected!
+[5.24.7] [main ] 2021-10-05 13:18:02.230 EDT I MainActivity: onCreate()
+[5.24.7] [main ] 2021-10-05 13:19:40.101 EDT I HelpSettingsFragment: Navigating to submit debug log.
+[5.24.7] [main ] 2021-10-05 13:19:40.455 EDT I SubmitDebugLogActivity: onCreate()

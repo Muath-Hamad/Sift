@@ -1,0 +1,435 @@
+# Sift — Design Specification
+
+For Claude Design. Produce static HTML + CSS mockups that Claude Code will turn into Go templates and a single stylesheet without changing structure. Everything here is a constraint unless marked *open*.
+
+Companion documents: `03-system-architecture.md` (what each screen shows and which endpoint feeds it), `04-tasks.md` (build order).
+
+---
+
+## 1. How to use this document
+
+**Deliver**
+- One HTML file per screen in §7, plus one `tokens.css` and one `components.css` shared by all. Screens must render standalone by opening the file — no server.
+- Use the exact CSS variable names in §4 and the exact class names in §8–§10. Claude Code will keep them.
+- Use the real content in §7 wireframes (device names, tags, messages from the mock log). No lorem ipsum, no invented app names.
+- Fill states: each screen file should include its empty state and one error state as additional sections at the bottom, clearly separated, so both are designed.
+
+**Constraints**
+- Offline: no webfonts, no icon fonts, no CDN, no external images. Icons are inline SVG, 16 px grid, stroke 1.5, currentColor. Keep the icon set under 20 glyphs.
+- No framework, no preprocessor. Plain CSS with variables. No JS in the mockups beyond what is needed to show a state (a class toggle is fine).
+- Dark only. There is no light theme and no toggle.
+- Desktop first (1280–1920 wide). Must not break at 1024. Mobile is not a target, but nothing should overflow horizontally at 768.
+- Dense. This is a tool used for hours by one expert. Prefer information density over whitespace; prefer showing over hiding.
+
+---
+
+## 2. Context
+
+Sift is a workbench for reading debug logs from a privacy-first messaging app. One admin drops in zipped reports; the app parses them, detects crashes and errors, and lets the admin browse a timeline, read logs in a colored viewer, and see which problems recur across reports.
+
+The user is a developer. They already read logs in Android Studio's logcat every day. The viewer must feel like that tool — same color logic, same monospace density — so that zero learning is needed. The rest of the app should feel like it belongs to the same person: quiet, precise, fast.
+
+Primary jobs, in order of time spent:
+1. Read a log and find the problem (viewer).
+2. Scan what came in and how bad it was (timeline + list).
+3. Ask "is this new, and how many does it hit?" (analysis).
+4. Tune what counts as a problem (rules, mute, dismiss).
+
+---
+
+## 3. Direction and principles
+
+**The log is the hero.** The viewer takes the full width and height it can get. Chrome around it is thin. Nothing competes with the color of the log lines.
+
+**Color means severity, and nothing else.** The palette's accents are the five log levels and the four severities. There is no separate "brand" accent color. Interactive elements are identified by shape and contrast, not by a brand hue. This keeps the eye trained: if something is amber, it is a warning.
+
+**One memorable element: the timeline.** It is the first thing seen after login and the only place with visual boldness — tall stacked bars in severity colors on a quiet field. Everything else is restrained.
+
+**Structure is information.** Borders, indents, and monospace are used where they encode something (a table, a stack frame, a log line), never as decoration.
+
+**Nothing moves unless the user moved it.** No entrance animations. Expanding a stack, opening a drawer, and confirming an action may animate ≤ 150 ms.
+
+**Words are plain.** Sentence case. Verbs on buttons say what happens. Errors say what went wrong and what to do.
+
+Explicitly avoid: gradients, glass/blur, drop shadows deeper than 1 px, rounded "cards" for everything, all-caps labels, tracked-out eyebrows, decorative numbering, emoji, middle-dot meta strings, arrows appended to links.
+
+---
+
+## 4. Tokens (`tokens.css`)
+
+### 4.1 Color
+
+Base — a cool, slightly blue dark gray, close to what IDE dark themes use. Not pure black; log colors need a mid-dark field to read against.
+
+```css
+:root {
+  /* surfaces */
+  --bg-0: #1b1d21;   /* app background */
+  --bg-1: #22252a;   /* panels, table rows */
+  --bg-2: #2a2e34;   /* elevated: inputs, hover rows, drawer */
+  --bg-3: #33383f;   /* active/selected, chips */
+  --line-0: #2f343b; /* hairline borders */
+  --line-1: #3e444d; /* stronger borders, focus rings base */
+
+  /* text */
+  --fg-0: #e6e8eb;   /* primary */
+  --fg-1: #aeb4bd;   /* secondary */
+  --fg-2: #7a828c;   /* muted: timestamps, hints */
+  --fg-3: #545b64;   /* disabled */
+
+  /* log levels (viewer text colors) */
+  --lvl-v: #9aa3ad;  /* verbose */
+  --lvl-d: #7aa6d9;  /* debug */
+  --lvl-i: #8fbf7f;  /* info */
+  --lvl-w: #d9b94a;  /* warn */
+  --lvl-e: #f0736e;  /* error / fatal */
+
+  /* severities (badges, timeline bars, gutter dots) */
+  --sev-critical: #e5534b;
+  --sev-high:     #e8873a;
+  --sev-medium:   #d9b94a;
+  --sev-low:      #6f8fb0;
+  --sev-clean:    #4a5058;
+
+  /* functional */
+  --focus: #8fb3e6;          /* focus ring */
+  --selection: #2f4a6b;      /* text/row selection */
+  --match: #7a6a2a;          /* search match background */
+  --match-current: #b39a3a;  /* current match background */
+  --danger: #e5534b;         /* destructive buttons/text */
+  --ok: #8fbf7f;
+}
+```
+
+Contrast: every `--fg-*` on `--bg-0..2` and every `--lvl-*` on `--bg-0` must be ≥ 4.5:1 except `--fg-3` (disabled). Check and adjust hex values if needed, keeping hue.
+
+### 4.2 Type
+
+No webfonts. Two system stacks:
+
+```css
+--font-ui:   system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+--font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+```
+
+Scale (px / line-height):
+```css
+--t-xs: 11px/16px;   /* table meta, gutter numbers */
+--t-sm: 12.5px/18px; /* body in dense tables, chips, inputs */
+--t-md: 14px/20px;   /* default body, buttons */
+--t-lg: 16px/22px;   /* section headings */
+--t-xl: 20px/26px;   /* page titles */
+--t-log: 12.5px/20px;/* viewer rows — fixed 20px row height, do not change */
+```
+
+Weights: 400 and 600 only. Headings are 600 at `--t-lg`/`--t-xl`; never larger.
+
+### 4.3 Space, radius, misc
+
+```css
+--s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+--r-1: 3px;   /* inputs, buttons, chips */
+--r-2: 6px;   /* panels, drawer */
+--nav-h: 44px;
+--filter-h: 40px;
+--gutter-w: 64px;   /* viewer line-number gutter */
+--z-drawer: 20; --z-tooltip: 30; --z-overlay: 40;
+```
+
+---
+
+## 5. App shell
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│ Sift   Submissions   Analysis   Rules   Settings          Log out  │ ← nav, 44px, --bg-1, hairline bottom
+├────────────────────────────────────────────────────────────────────┤
+│                                                                    │
+│  page content, full width, padding --s-4                           │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+- Wordmark "Sift" is plain text, `--t-md` 600, `--fg-0`. No logo.
+- Nav items `--t-md`, `--fg-1`; current item `--fg-0` with a 2 px bottom border in `--fg-0`. No pill backgrounds.
+- No sidebar. No footer. No breadcrumbs — page titles carry context.
+- Page title row: title at `--t-xl` left, primary actions right. Everything left-aligned; never centered.
+
+---
+
+## 6. Components (`components.css`)
+
+Class names are contractual.
+
+### Buttons `.btn`
+- Default: `--bg-2` background, `--line-1` border, `--fg-0` text, `--r-1`, height 30 px, padding 0 `--s-3`, `--t-md`.
+- `.btn-primary`: `--bg-3` background, `--fg-0` border 1 px, 600 weight. Primary is stronger by contrast, not by color.
+- `.btn-danger`: transparent background, `--danger` text and border; filled `--danger` only on hover.
+- `.btn-quiet`: no border, `--fg-1` text; for row actions.
+- `.btn-sm`: height 24 px, `--t-sm`.
+- States: hover lightens background one step; focus ring 2 px `--focus` offset 1 px; disabled `--fg-3` text, no hover.
+
+### Inputs `.input`, `.select`, `.search`
+- `--bg-2`, `--line-1` border, `--fg-0` text, height 30 px, `--r-1`. Focus ring as buttons. `.search` has a leading magnifier icon and a trailing clear (×) when non-empty.
+- Regex/case toggles inside the search box are small `.toggle` letters: `.*` and `Aa`, active state `--bg-3` with `--fg-0`.
+
+### Chips `.chip`
+- Removable filter values and level toggles. Height 24 px, `--bg-3`, `--r-1`, `--t-sm`. Level chips are single letters `V D I W E` in their `--lvl-*` color; inactive = `--fg-3` text and `--bg-1`.
+
+### Badges `.badge`
+- `.badge-sev-critical|high|medium|low|clean`: 1 px border in the severity color, text in the severity color, transparent background, `--t-xs`, height 18 px. Never filled.
+- `.badge-status-queued|parsing|ready|failed`: same shape; `ready` uses `--fg-2`, `failed` uses `--danger`, `parsing` shows a 12 px spinner.
+- `.badge-count`: number in `--fg-1`, e.g. "3 crashes". Zero is rendered as `--fg-3` "0", never hidden, so columns align.
+
+### Tables `.table`
+- Full width, `--t-sm`, header `--fg-2` 600, row height 32 px, hairline `--line-0` between rows, hover `--bg-2`, selected `--bg-3`. Numeric columns right-aligned in `--font-mono`. No zebra striping. No outer border.
+
+### Tabs `.tabs`
+- Horizontal, `--t-md`, `--fg-1`, active `--fg-0` with 2 px bottom border. Tab labels carry counts in `--fg-2`: `Events 2`.
+
+### Panels `.panel`
+- `--bg-1`, `--line-0` 1 px border, `--r-2`, padding `--s-4`. Used for the header card on the submission page and for the analysis summary. Not used for lists.
+
+### Drawer `.drawer`
+- Right side, 480 px, `--bg-2`, hairline left border, `--z-drawer`, slides in ≤ 150 ms, `Esc` closes, focus trapped. Header: title + close.
+
+### Tooltip `.tooltip`
+- `--bg-3`, `--fg-0`, `--t-xs`, `--r-1`, padding `--s-1 --s-2`, no arrow, appears after 300 ms.
+
+### Notice `.notice`
+- Inline single-line message. `.notice-error` left border 2 px `--danger`; `.notice-ok` `--ok`; `.notice-info` `--fg-2`. Text `--t-sm`. Dismissible with ×. Never a toast in a corner — notices appear where the action happened.
+
+### Empty state `.empty`
+- `--fg-1` sentence plus one button. Left-aligned inside the region that is empty. No illustration.
+
+### Dropzone `.dropzone`
+- Dashed 1 px `--line-1` border, `--r-2`, min-height 96 px, text "Drop report zips here or choose files". Drag-over: border `--fg-1`, background `--bg-2`. Below it, `.upload-row`s: filename, size, thin 2 px progress bar in `--fg-1`, then result (link "Open" or the rejection sentence in `--danger`).
+
+### Keyboard overlay `.kbd-overlay`
+- Opened with `?`. Centered panel listing shortcuts; keys rendered in `.kbd` (mono, `--bg-3`, `--r-1`, 1 px border).
+
+---
+
+## 7. Screens
+
+Real content from the mock is used below; reuse it in the mockups.
+
+### 7.1 Login (`login.html`)
+
+```
+┌──────────────────────────────────────────────┐
+│                                              │
+│      Sift                                    │
+│      Password                                │
+│      [•••••••••••••••••••••••••]             │
+│      [ Sign in ]                             │
+│      ┌ Wrong password. 3 attempts left. ┐    │  ← .notice-error, only on error
+│                                              │
+└──────────────────────────────────────────────┘
+```
+Vertically centered block, max-width 320 px, left-aligned within. No marketing text. Rate-limited state: "Too many attempts. Try again in 14 minutes." and the button disabled.
+
+### 7.2 Submissions (`submissions.html`) — home
+
+```
+┌ Submissions                                              [ Upload reports ] ┐
+│                                                                             │
+│  By upload date | By log date        7d  30d  90d  All        ‹ Sep 2026 › │  ← .timeline-toolbar
+│  ┌───────────────────────────────────────────────────────────────────────┐  │
+│  │ ▇                                                                     │  │
+│  │ ▇   ▇         ▇▇                        ▇                             │  │  ← .timeline canvas, 160px tall
+│  │ ▇▇  ▇▇  ▇   ▇▇▇▇  ▇   ▇▇  ▇  ▇▇  ▇▇▇   ▇▇  ▇   ▇                      │  │     stacked: clean/low/medium/high/critical
+│  │ 3   5   7   9   11  13  15  17  19  21  23  25  27  29  31            │  │
+│  └───────────────────────────────────────────────────────────────────────┘  │
+│  Selected: Sep 12 – Sep 18 · 41 submissions   [Clear]                       │
+│                                                                             │
+│  [Search message or filename    ] [Version ▾] [Android ▾] [Device ▾] [Severity ▾] │ ← .filter-bar, 40px
+│                                                                             │
+│  Uploaded        Device            Android  App     Span        Crash Err Exc  Status    │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Sep 18 14:02    Google Pixel 4a   11       5.24.7  Oct 3–5 ·2d  0    0   1   ready   [critical]│
+│  Sep 18 13:47    Samsung SM-G991B  12       5.24.7  Oct 4–5 ·1d  1    2   3   ready   [critical]│
+│  Sep 18 11:20    …                                                                    │
+│   "Attachments keep failing to download on wifi"   ← user message, --fg-1, indented under its row, 1 line, truncated
+│                                                                             │
+│  1–50 of 41 · [Older]                                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+- "Upload reports" opens the dropzone as a top-of-page section (not a modal) so uploads and the list coexist; it stays open until closed.
+- Clicking a bar selects that day; dragging selects a range; the selection is drawn as a translucent `--selection` band on the canvas and echoed in the "Selected:" line.
+- Severity badge column shows `worst_severity`. Counts columns use `--font-mono`, right-aligned.
+- Row click opens the submission. A `.btn-quiet` trash icon at row end deletes after a confirm notice inline ("Delete this submission and its files? [Delete] [Keep]").
+- Empty state (no submissions): "No reports yet. Drop a zip to get started." + Upload button. Timeline shows an empty axis, not hidden.
+- Error state: a `failed` row shows `failed` badge and, below it, "Could not parse LOGGER section: line 4021 did not match grammar" with `[Retry]`.
+
+### 7.3 Submission (`submission.html`) — the viewer
+
+```
+┌ ‹ Submissions    Google Pixel 4a · Android 11 · Signal 5.24.7               [Download log] [Rescan] [Delete] ┐
+│ ┌ panel ────────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │ Uploaded Sep 18 14:02   Log span Oct 5 13:10 – 13:19 EDT (UTC−4)   149,213 lines · 121,004 entries   │ │
+│ │ Crashes 0   Errors 0   Exceptions 1   Locale en_US   Installed 87 days   playProdRelease              │ │
+│ │ "Attachments keep failing to download on wifi"                                                       │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│  Log   Logcat   Events 2   Sections   Jobs 3   Metrics                                                    │
+│ ┌─ viewer toolbar ──────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │ [V][D][I][W][E]  Tags: [JobRunner ×][AttachmentDownloadJob ×] [+]  Thread [any ▾]  Version [any ▾]     │ │
+│ │ [🔍 Search in log            .* Aa]  3 matches (1 hidden)  ‹ ›     812 of 121,004 entries   [Events ▸] │ │
+│ └───────────────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│  ┌gutter┐                                                                                                 │
+│  │ 4019 │ 13:12:41.093 [25] I AttachmentDownloadJob: [JOB::b8e2…] Downloading attachment for message 1204 │
+│  │●4020 │ 13:12:44.517 [25] W AttachmentDownloadJob: Experienced exception while trying to download…   ▸ +3 frames │
+│  │●4024 │ 13:12:44.519 [25] W JobRunner: [JobRunner-2] Job failed with a retryable exception. Retrying… │
+│  │ 4025 │ 13:13:02.114 [main] I MessageSender: Sending message 1205 to RecipientId::42 (sealed sender)   │
+│  │      │                                                                                                 │
+│  └──────┘                                                                                                 │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- The panel is collapsible (chevron) and remembers its state per session so the viewer can take the full height.
+- The viewer region fills the remaining viewport height; the page itself does not scroll — only the viewer does.
+- "Events ▸" toggles a right-side list (not a drawer; it docks and narrows the viewer to keep both visible): each event = severity badge, kind, summary, line number; click scrolls the viewer; dismissed events shown when "Show dismissed" is on, in `--fg-3`.
+- Logcat tab reuses the viewer with the LOGCAT stream; marker lines `--------- beginning of main` render in `--fg-2` italic, full width.
+- Sections tab: a left list of section titles (SYSINFO … BLOCKED THREADS) and a right pane showing either a two-column key/value table or raw monospace text.
+- Jobs tab: table of jobs with constraints inline; the job id is a `.id-token` (see §8).
+- Metrics tab: nested table (event → splits) with p50/p90/p99 in mono.
+
+### 7.4 Analysis (`analysis.html`)
+
+```
+┌ Analysis                                                                          ┐
+│ [Android ▾] [Last 30 days ▾] [Version ▾] [Android ▾] [Device ▾]  [ ] Show muted   │
+│                                                                                    │
+│ ┌ panel ───────────────────────────────────────────────────────────────────────┐   │
+│ │ 41 submissions    7 with crashes    Crashes 9    Errors 63    Exceptions 118  │   │  ← numbers --t-xl mono, labels --t-sm --fg-2 beneath
+│ └──────────────────────────────────────────────────────────────────────────────┘   │
+│                                                                                    │
+│ Recurring problems                                     by files | by occurrences   │
+│  Files  Total  Lvl  Tag                     Signature                              │
+│  ─────────────────────────────────────────────────────────────────────────────     │
+│   31    2,140   W   SignalWebSocket         [identified] Disconnected. Reconnecting in <dur>.      [mute] │
+│   18      44    W   AttachmentDownloadJob   exc: PushNetworkException <- SocketTimeoutException @ …retrieveAttachment │
+│    7       9    E   AndroidRuntime          FATAL EXCEPTION: main …                                 │
+│                                                                                    │
+│ Exceptions                              Tags                       By version       │
+│  (same table shape, is_exception only)   Tag / files / total        Version  Subs  Crash  Err  Exc │
+│                                                                     5.24.7   30    6     41   90   │
+│                                                                     5.24.6   11    3     22   28   │
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Signature text is `--font-mono`, `--t-sm`, single line, truncated with title tooltip. Placeholders like `<dur>` and `<n>` are shown in `--fg-2` so real text stands out.
+- Level column uses the `--lvl-*` color for the letter.
+- Muted rows (when shown) are `--fg-3` with an "unmute" action.
+- Clicking a version row filters the page. Clicking a signature opens §7.5.
+
+### 7.5 Signature (`signature.html`)
+
+Title = tag + level badge. Panel: sample raw line (mono, wrapped), normalized form, total/files/first/last seen, mute button with note field. Two small tables: by version, by device. Then the submission list (same columns as §7.2) where each row has "Open at line 4020".
+
+### 7.6 Rules (`rules.html`)
+
+```
+┌ Rules                                              [ Apply to existing submissions ] [ New rule ] ┐
+│  On   Severity   Name                       Kind        Scope   Match                     │
+│  ───────────────────────────────────────────────────────────────────────────────────     │
+│  [x]  critical   Java crash                 crash       both    tag AndroidRuntime, msg FATAL EXCEPTION   built-in [Clone] │
+│  [x]  high       Exception with stack       exception   logger  has stack                            built-in [Clone] │
+│  [ ]  low        Job failed                 rule        logger  tag JobRunner, msg Job failed         built-in [Clone] │
+│  [x]  medium     CDN 5xx                    rule        logger  msg cdn.*HTTP 5\d\d                   [Edit] [Delete] │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Rule editor is an inline form row (not a modal) under the table: name, kind, scope, severity, levels (chips), tag regex, message regex, has-stack (any/yes/no), match continuations, min count, Save/Cancel. Regex errors appear as `.notice-error` under the field with the compiler message. "Apply to existing submissions" shows a progress notice "Rescanning 41 submissions… 12 done" that updates in place.
+
+### 7.7 Settings (`settings.html`)
+
+Two-column key/value table of effective configuration (password shown as `••••`), storage usage (database, files, submissions, signatures, events), version and build. Buttons: "Rescan all", "Rebuild missing indexes". No forms — config is environment-only and the page says so in one sentence.
+
+---
+
+## 8. Log viewer — exact rendering
+
+This is the part that must be pixel-careful.
+
+```
+.viewer            fills available height; --bg-0; overflow-y: auto; font: var(--t-log) var(--font-mono)
+.viewer .spacer    height = matched × 20px
+.row               display:flex; height:20px; white-space:pre; align-items:center
+.row.sel           background: var(--selection)
+.row:hover         background: var(--bg-1)
+.n                 width: var(--gutter-w); text-align:right; padding-right:8px; color: var(--fg-3); user-select:none
+.n .dot            6px circle before the number, color = severity; absent when no event
+.ts                color: var(--fg-2); margin-right:8px         /* time only by default: 13:12:44.517; full date on hover title */
+.thr               color: var(--fg-2); width: 5ch; margin-right:8px   /* [25] or [main] */
+.lvl               width: 1ch; margin-right:8px; font-weight:600; color = --lvl-* by class .lvl-V … .lvl-E
+.tag               color: inherit from level, opacity .85; margin-right:4px; after it a ":" in --fg-2
+.msg               color = --lvl-* by class; overflow hidden; text-overflow: ellipsis   /* wrap toggle available */
+.frame             continuation/stack rows: .msg gets padding-left 4ch and opacity .75
+.fold              chevron + "+3 frames" in --fg-2 at end of a folded entry; click expands in place
+.hit               background: var(--match); .hit.cur background: var(--match-current); color: var(--bg-0)
+.id-token          JOB::… and RecipientId::… rendered as inline buttons: dotted underline, same color as text; hover --bg-2
+.marker            logcat buffer markers: color --fg-2, font-style italic
+```
+
+Level coloring applies to the level letter, tag, and message together — exactly like Android Studio. Timestamps and thread stay `--fg-2` regardless of level. Verbose lines are `--lvl-v` (slightly dimmer than `--fg-0`) so that I/W/E pop.
+
+The line-number gutter is always visible and its width fixed so rows never shift when filters change. Selected rows copy as raw text.
+
+Keyboard: `j`/`k` or arrows move the cursor row; `]`/`[` next/previous event; `Enter` on a folded row expands; `/` focuses search; `Esc` clears search/selection; `1`–`5` toggle V–E; `w` toggles wrap; `?` opens the overlay.
+
+---
+
+## 9. Timeline — exact rendering
+
+- Canvas, 160 px tall, full width, `--bg-1` field with a 1 px `--line-0` border, no rounded corners.
+- Each bucket is a column; bars are stacked bottom-up in order clean → low → medium → high → critical using `--sev-*`. Bar width fills the column minus a 2 px gap; minimum bar width 3 px; when buckets exceed width/4 the axis switches to weeks (client-side aggregation is not allowed — request `bucket=week` is *open*; for v1 the server offers day/hour only and the client clamps the range instead).
+- Y axis: no ticks; a single faint line at the max value with the number at its right end in `--t-xs` `--fg-3`.
+- X axis: date labels every k-th bucket so labels never overlap; month boundaries get a slightly stronger tick.
+- Hover: column highlights with `--bg-2`; tooltip shows "Sep 14 · 6 submissions · 1 critical, 2 high, 3 clean".
+- Selection band: `--selection` at 50% alpha across selected columns.
+- Mode toggle "By upload date | By log date" is a two-segment control (`.seg`), left of the range buttons.
+- Empty: the axis and field render with "No submissions in this range" centered in `--fg-3`.
+- Reduced motion: no transitions at all on the canvas.
+
+---
+
+## 10. States and copy
+
+| Situation | Copy |
+|---|---|
+| Upload in progress | "Uploading 12 of 20…" per-row bars |
+| Upload rejected (dup) | "Already uploaded on Sep 12 — Open" |
+| Upload rejected (type) | "Not a debug log. Expected a zip, gzip, or text report." |
+| Parsing | badge `parsing`, row says "Parsing…" |
+| Parse failed | "Could not parse LOGGER section: line 4021 did not match grammar" + Retry |
+| No events | "No problems detected." (viewer events panel) |
+| All events dismissed | "2 dismissed events hidden — Show" |
+| Search no match | "No matches" (never "0 results found") |
+| Search hidden by filter | "3 matches, 1 hidden by filters — Show all" |
+| Rescan running | "Rescanning 41 submissions… 12 done" |
+| Rules saved | "Saved. Apply to existing submissions to update past reports." |
+| Delete confirm | "Delete this submission and its files? [Delete] [Keep]" |
+| Session expired | login page with "Signed out after inactivity." |
+
+Buttons: Upload reports · Sign in · Log out · Download log · Rescan · Delete · Keep · Retry · Mute · Unmute · Dismiss · Restore · New rule · Save · Cancel · Clone · Apply to existing submissions · Rebuild missing indexes.
+
+---
+
+## 11. Accessibility
+
+- All interactive elements keyboard reachable in DOM order; focus ring `--focus` 2 px visible everywhere, including canvas (focused canvas shows a 2 px ring and supports ←/→ to move selection, Shift+←/→ to extend).
+- Color never carries meaning alone: severity badges have text; level chips have letters; timeline tooltip spells counts.
+- Contrast per §4.1. Test `--lvl-w` on `--bg-0` specifically; adjust lightness if under 4.5:1.
+- `prefers-reduced-motion`: disable the drawer slide and fold animation.
+- Viewer rows are `div`s with `role="row"` inside `role="grid"`; line number cells `role="rowheader"`.
+
+---
+
+## 12. Handoff notes for Claude Code
+
+- `tokens.css` + `components.css` become `internal/web/static/app.css` (concatenated; keep the two sections commented).
+- Each screen's HTML maps to one template; regions that htmx swaps are marked in the mockup with `data-fragment="submissions-list"` etc. Use these ids: `timeline`, `upload`, `submissions-list`, `events-list`, `sections-pane`, `signatures-list`, `rules-list`, `rule-editor`, `job-status`.
+- The viewer rows in the mockup are static examples of the DOM that `viewer.js` must generate; match class names exactly.
+- Icons: provide all inline SVGs in one `icons.html` sprite block using `<symbol id="i-…">`.

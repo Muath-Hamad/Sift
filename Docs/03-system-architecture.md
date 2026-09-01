@@ -1,0 +1,701 @@
+# Sift — System Architecture
+
+Version 1.0 · Android (Signal 5.24.7 debug-log format) · single-admin · single container
+
+This document is the source of truth for how Sift is built. `04-tasks.md` sequences the work; `05-design-spec.md` specifies the UI. Where this document is silent, decide, record the decision in `docs/DECISIONS.md`, and continue.
+
+---
+
+## 1. Goals and non-goals
+
+**Goals**
+- Ingest zipped debug-log reports in bulk, parse them fully, and store them permanently.
+- Show a timeline of submissions by upload date and by log-content date, with severity density.
+- Render any log in a logcat-style viewer with level/tag filters, in-file search, and jump-to-event.
+- Detect crashes, ANRs, exceptions, errors, blocked threads, and admin-defined patterns automatically.
+- Aggregate across submissions: recurring signatures, counts by version/OS/device.
+- Let the admin mute signatures, dismiss events, and add/disable rules.
+- Run as one static binary in one container, ≤ 30 MB idle RSS, ≤ 20 MB image, fully offline.
+
+**Non-goals (v1)**
+- iOS parsing (designed for, not implemented). Multi-user. Export. Alerting. External integrations. Realtime push. Charts library. Light theme.
+
+---
+
+## 2. Component overview
+
+```
+┌──────────────────────────────── browser ────────────────────────────────┐
+│  htmx-driven pages          upload.js        timeline.js      viewer.js  │
+└──────────────┬───────────────────┬────────────────┬───────────────┬──────┘
+               │ HTML/fragments    │ multipart      │ JSON          │ JSON
+┌──────────────▼───────────────────▼────────────────▼───────────────▼──────┐
+│ sift (Go, single process)                                                 │
+│                                                                           │
+│  web/        router · auth middleware · templates · fragment + JSON hdlrs │
+│  ingest/     upload receiver · container sniffing · extraction · queue    │
+│  parse/      banner splitter · section parsers · line grammars · folding  │
+│  analyze/    normalizer · rule engine · event writer · rescan             │
+│  files/      DATA_DIR layout · atomic writes · sidecar index r/w          │
+│  store/      sqlite open · migrations · queries                           │
+│                                                                           │
+│  worker pool (N = SIFT_PARSE_WORKERS) ← job queue (in-process, durable    │
+│  via submissions.parse_status)                                            │
+└───────────────┬───────────────────────────────────┬───────────────────────┘
+                │                                   │
+        ┌───────▼────────┐                  ┌───────▼────────┐
+        │  app.db        │                  │  files/<id>/   │
+        │  SQLite WAL    │                  │  raw + index   │
+        └────────────────┘                  └────────────────┘
+```
+
+Dependency direction: `web → analyze → parse → {store, files}`. `parse` is pure: text in, structs out, no I/O of its own beyond an `io.Reader`.
+
+---
+
+## 3. Process model
+
+**Startup**
+1. Parse env → `config.Config`; fail fast with a sentence on any invalid value.
+2. Ensure `DATA_DIR`, `DATA_DIR/files`, `DATA_DIR/tmp` exist.
+3. Open SQLite with `_pragma=journal_mode(WAL)`, `busy_timeout(5000)`, `foreign_keys(ON)`, `synchronous(NORMAL)`. Single `*sql.DB`, `SetMaxOpenConns(1)` for writes is unnecessary with WAL but keep writes serialized through one connection to avoid `SQLITE_BUSY` churn: use two pools — one write conn (max 1), one read pool (max 4).
+4. Apply migrations in order from embedded `migrations/*.sql`; record in `schema_migrations`.
+5. Seed built-in rules if `rules` has no `builtin=1` rows (idempotent).
+6. Requeue any submission with `parse_status IN ('queued','parsing')` (crash recovery).
+7. Start worker pool. Start HTTP server. Handle SIGTERM: stop accepting, drain workers (≤ 30 s), close DB.
+
+**Worker pool.** Unbuffered channel of submission ids; N goroutines. Each job: `parsing` → parse → write sidecar → analyze → `ready`, or `failed` with `parse_error`. A job holds at most one file's parse state in memory; entries are streamed to the sidecar writer and to the analyzer, not accumulated.
+
+**Memory discipline.** No in-memory cache of file contents. The viewer reads windows directly from disk via the sidecar. SQLite page cache default (2 MB). Target: idle ≈ 15–25 MB RSS, peak during 2 concurrent parses ≈ 60 MB.
+
+---
+
+## 4. Data directory
+
+```
+$DATA_DIR/
+├── app.db                       SQLite (+ -wal, -shm)
+├── tmp/                         upload staging; cleared at startup
+└── files/
+    └── <submission_id>/         id = 26-char ULID (sortable by time)
+        ├── original.zip         byte-for-byte upload (or original.gz / original.txt if not zipped)
+        ├── log.txt              decompressed log, byte-for-byte
+        ├── message.txt          user message, if present in zip
+        └── log.idx              sidecar index (see §7)
+```
+
+All writes: temp file in same directory → `fsync` → `rename`. Deleting a submission removes the DB rows (cascade) then the directory.
+
+---
+
+## 5. Ingestion
+
+### 5.1 Upload
+
+`POST /submissions` multipart, field `files[]`, repeated. Each part is streamed to `tmp/<ulid>` with a size cap (`SIFT_MAX_UPLOAD_MB`). The handler returns per-file results as an htmx fragment (name, status, submission id or error) — upload.js sends files in batches of 5 to keep progress granular and avoid one huge request.
+
+### 5.2 Container detection
+
+Detect by magic bytes, not extension:
+
+| Bytes | Type | Action |
+|---|---|---|
+| `50 4B 03 04` | zip | extract members (§5.3) |
+| `1F 8B` | gzip | decompress → treat as text |
+| otherwise | text | must begin with a banner line or a LOGGER line, else reject: "Not a debug log" |
+
+Zip layout is to be finalized with the owner. The extractor is written against an interface `Extractor.Extract(r) (logReader, message string, err)` with these rules until told otherwise:
+- Members are inspected by content, not name. The log member is the one whose first non-empty line matches the banner regex or the LOGGER line regex (after gunzip if the member is gzip).
+- The message member is the largest remaining `.txt`/`.md`/no-extension text member under 64 KB. Absent → empty message.
+- Nested zips are not followed. Directories are ignored. Zip-slip paths are rejected.
+- More than one log member → reject with "Zip contains more than one log".
+
+### 5.3 Dedup
+
+SHA-256 of the decompressed log text. If a submission with the same hash exists, the upload is rejected as a duplicate with a link to the existing one. The original zip is discarded.
+
+### 5.4 Submission lifecycle
+
+```
+queued ──► parsing ──► ready
+                 └───► failed (parse_error set; raw file retained; retry button)
+```
+
+`ready` submissions can be **rescanned** (analysis only, §8.4) without leaving `ready`.
+
+---
+
+## 6. Parser
+
+Package `parse`. Input: `io.Reader` of the decompressed log. Output: a `Report` struct for the prefix plus a streamed sequence of `Entry` values for the LOGGER and LOGCAT bodies delivered to a callback. The parser never allocates a slice of all lines.
+
+### 6.1 Format reference
+
+The exact grammar is Signal Android 5.24.7 (`org.thoughtcrime.securesms.logsubmit`). Full reference: `docs/reference/signal-debuglog-anatomy.md`. Mock: `testdata/debuglog-mock-5.24.7.txt`. Essentials reproduced here so this document is self-contained.
+
+### 6.2 Banner splitting
+
+Banner: `^={5,} (?P<title>.+?) ={5,}$` on a full line. Match only when the previous three lines are blank or the banner is at file start (defensive against look-alike lines inside bodies). Banner width is version-dependent — never hard-code it. Sections appear in a fixed order per app version, but the parser keys on **title**, not position; unknown titles are stored as raw sections.
+
+Known titles in 5.24.7, in order: `SYSINFO`, `JOBS`, `CONSTRAINTS`, `CAPABILITIES`, `LOCAL METRICS`, `FEATURE FLAGS`, `PIN STATE`, `POWER` (API 28+ only), `NOTIFICATIONS`, `KEY PREFERENCES`, `PERMISSIONS`, `TRACE`, `THREADS`, `BLOCKED THREADS`, `LOGCAT`, `LOGGER`.
+
+Once `LOGGER` is seen, banner matching stops; everything to EOF is LOGGER body.
+
+Section text = lines between banner and next banner, with trailing blank lines trimmed (the format emits three).
+
+### 6.3 Section parsers
+
+| Section | Parse | Stored as |
+|---|---|---|
+| SYSINFO | `^(?P<k>[^:]+?)\s*:\s(?P<v>.*)$` per line | `kv` rows (section=`SYSINFO`) + denormalized columns on `submissions` |
+| JOBS | subsections `-- Jobs`, `-- Constraints`, `-- Dependencies`; rows split on ` \| ` then `k: v` | `jobs`, `job_constraints`, `job_dependencies` |
+| CONSTRAINTS | `k : bool` | `kv` |
+| CAPABILITIES | subsections `-- Local`, `-- Global`; `k : v`; single-line fallback stored raw | `kv` (section=`CAPABILITIES/Local` etc.) |
+| LOCAL METRICS | indentation tree: event (col 0) → `count/p50/p90/p99` (col 2) → split name (col 4) → `p50/p90/p99` (col 6) | `metrics` |
+| FEATURE FLAGS | subsections `-- Memory`, `-- Current Disk`, `-- Pending Disk`, `-- Forced`; `k : v` | `kv` (section=`FEATURE FLAGS/Memory` …) |
+| PIN STATE | `k: v` | `kv` |
+| POWER | first 3 lines `k: v`; blank; history lines `^(?P<date>.+?): (?P<event>.*)$` with `Date.toString()` format `EEE MMM dd HH:mm:ss zzz yyyy` | `kv` + `power_history` |
+| NOTIFICATIONS | 6 `k : v` rows then `-- channelId` blocks of `k : v` | `kv` (section=`NOTIFICATIONS/<channel>`) |
+| KEY PREFERENCES | `k : v` | `kv` |
+| PERMISSIONS | `^(?P<perm>\S+): (YES\|NO)$` | `kv` (value `YES`/`NO`) |
+| TRACE | one URL or `<binary trace data>` | `submissions.trace_url` |
+| THREADS | `^\[(?P<id>\d+)\] (?P<name>.*)$` | `threads` |
+| BLOCKED THREADS | `None`, or `-- [id] name (BLOCKED)` + frames | `sections` raw + flag `blocked_threads_present` |
+| LOGCAT | §6.5 | body stream (LOGCAT) |
+| LOGGER | §6.4 | body stream (LOGGER) |
+
+Every section's raw text is also stored in `sections` regardless of structured parsing, so nothing is lost when a future app version changes a section's shape. A section parser that fails on a line records a `parse_warnings` entry (section, line, reason) and continues; it never aborts the submission.
+
+Denormalized `submissions` columns from SYSINFO: `sysinfo_time` (epoch ms from `Time`), `manufacturer`, `model`, `product`, `android_version` (release only, e.g. `11`), `android_build`, `app_version` (e.g. `5.24.7` from `App`), `app_version_code` (`927`), `build_variant`, `locale`, `days_installed`, `first_version`, `package`. Missing keys → NULL.
+
+### 6.4 LOGGER grammar
+
+```
+^\[(?P<ver>[^\]]+)\] \[(?P<thr>.{5})\] (?P<ts>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \S+) (?P<lvl>[VDIWE]) (?P<tag>[^:]*): (?P<msg>.*)$
+```
+
+- `ver` — app version at write time; a file can contain several. Stored per entry as a small-int id into `versions` (interned per submission).
+- `thr` — `main ` or a `%-5s` thread id. Trimmed; resolved against `threads` for display.
+- `ts` — `yyyy-MM-dd HH:mm:ss.SSS zzz`. Stored as (a) the local wall-clock string, (b) `ts_ms`: epoch ms resolved using the SYSINFO anchor (§6.7).
+- `lvl` — one of `V D I W E`.
+- `tag` — ≤ 23 chars, interned into `tags`.
+- `msg` — free text, already scrubbed.
+
+Non-matching line → continuation of the previous entry (should not occur in LOGGER; handled anyway).
+
+### 6.5 LOGCAT grammar
+
+Signal does not control this section; it is `logcat -d` output, usually threadtime:
+
+```
+^(?P<md>\d\d-\d\d) (?P<time>\d\d:\d\d:\d\d\.\d{3}) +(?P<pid>\d+) +(?P<tid>\d+) (?P<lvl>[VDIWEF]) (?P<tag>.*?) *: (?P<msg>.*)$
+```
+
+- `--------- beginning of <buffer>` lines are entries with `kind=marker`.
+- Year is absent: take from the SYSINFO anchor; if the resulting date is later than the anchor by more than a day, subtract one year (year rollover).
+- `F` level (fatal) is accepted and mapped to `E` with `fatal=1`.
+- Non-matching lines are continuations (native crash dumps, `chatty` collapses, arbitrary system output).
+- Fallback section text `Failed to retrieve` → flag `logcat_missing`.
+
+### 6.6 Entry folding
+
+An **entry** is a line plus its continuations. Folding rules, applied in order while streaming:
+
+1. A line that does not match the grammar → continuation of the current entry.
+2. A matching LOGGER line whose `msg` starts with `\tat ` or `at ` or `Caused by: ` or `Suppressed: ` or `... N more` **and** has the same `thr` and `tag` as the current entry and `ts` within 2 s → continuation (stack frame).
+3. A matching LOGGER line whose `msg` looks like an exception header (`^[\w.$]+(Exception|Error|Throwable)(: .*)?$`) **and** the current entry's message is a prose line (not itself a frame) with same `thr`/`tag`/≤ 2 s → continuation (the "exploded Throwable" pattern: prose line, then exception line, then frames).
+4. Otherwise → new entry.
+
+Each entry records: `line_start`, `line_end`, `first_level`, `tag`, `thread`, `ts_ms`, `has_stack` (≥ 1 frame folded), `exception_chain` (ordered list of exception class names found in continuations, if any), and `top_app_frame` (first frame whose package matches `SIFT_APP_PACKAGE_PREFIX`, default `org.thoughtcrime.securesms`).
+
+### 6.7 Time resolution
+
+LOGGER timestamps carry an ambiguous zone abbreviation. Resolution:
+1. Anchor = SYSINFO `Time` (epoch ms, submission time).
+2. Take the **last** LOGGER entry's wall-clock string; assume it is ≤ 60 s before the anchor. Compute `offset = anchor − parse(last_ts as UTC)`, rounded to the nearest 15 minutes. That is the device's UTC offset at submission time.
+3. Apply `offset` to every LOGGER and LOGCAT timestamp in the file. DST changes within a 2-day file are accepted as a known inaccuracy of ≤ 1 h.
+4. If SYSINFO `Time` is missing, use the abbreviation via Go's zone tables with `time.Parse` layout `MST`; if still ambiguous, treat as UTC and set flag `time_unresolved`.
+
+`content_start`/`content_end` on `submissions` = min/max `ts_ms` over LOGGER entries.
+
+### 6.8 Version handling
+
+`submissions.app_version` = SYSINFO `App`. Per-entry version is stored in the sidecar (version id). Analysis filters "by app version" use per-entry version for event/signature counts and SYSINFO version for submission counts. The UI labels them "reported version" and "version at time of line" where both are shown.
+
+---
+
+## 7. Sidecar index (`log.idx`)
+
+Purpose: random access into `log.txt` filtered by level/tag/kind, without storing lines in SQLite.
+
+```
+header (32 bytes)
+  magic     "SIFTIDX\0"
+  version   u16 = 1
+  flags     u16
+  lines     u32          number of line records
+  entries   u32          number of entry records
+  reserved  12 bytes
+
+line records, `lines` × 12 bytes, in file order
+  offset    u32   byte offset of line start in log.txt
+  length    u32   byte length excluding \n
+  entry     u32   index into entry records
+
+entry records, `entries` × 24 bytes
+  line_start u32
+  line_count u16
+  section    u8    0=LOGGER 1=LOGCAT
+  level      u8    0=V 1=D 2=I 3=W 4=E 5=marker
+  tag_id     u16   index into tag table
+  version_id u16   index into version table
+  flags      u16   bit0 has_stack, bit1 fatal, bit2 continuation_only
+  thread_id  u32   parsed thread id; 0xFFFFFFFF = main
+  ts_ms      i64   resolved epoch ms (i64, 0 if unknown)  → total 24 with padding
+
+tag table       u16 count, then count × (u8 len, bytes)
+version table   u16 count, then count × (u8 len, bytes)
+```
+
+Size ≈ 12 B/line + 24 B/entry → ~1.3 MB for a 150 k-line file. Read with `os.File.ReadAt`; the entry table for a single file is small enough to load fully (≤ ~4 MB worst case) when the viewer opens a file, and is released when the request ends.
+
+Filtered window query (viewer): scan entry records sequentially applying level/tag/section predicates, collect the k-th … k+n-th matching entries, then `ReadAt` their byte ranges from `log.txt`. Sequential scan of 150 k × 24 B is ~3.6 MB — well under 5 ms. No secondary index needed at v1 scale.
+
+---
+
+## 8. Analysis
+
+Package `analyze`. Runs after parsing, consuming the entry stream a second time from the sidecar (so parse and analyze are independent and analyze can be rerun alone).
+
+### 8.1 Signature normalization
+
+`Normalize(msg string) string`, applied to the **first line** of an entry (frames excluded), in this order:
+
+1. Scrubbed shapes → tokens: `\*{3,}[^\s]*` → `<scrub>`; `\S+\.\.\.@\.\.\.` → `<email>`; `\*\*\*\.[a-z]+` → `<domain>`.
+2. Prefixed ids: `JOB::[0-9a-f-]+` → `<job>`; `RecipientId::\d+` → `<recipient>`; `\[[0-9a-f-]{36}\]` → `<uuid>`.
+3. Hex blobs ≥ 6: `\b[0-9a-f]{6,}\b` → `<hex>`.
+4. Durations: `\b\d+ ?(ms|s|sec|m|min|h)\b` → `<dur>`.
+5. Any remaining integer or decimal: `\b\d+(\.\d+)?\b` → `<n>`.
+6. Collapse whitespace; trim; cap at 512 chars.
+
+For entries with `exception_chain`, the signature is instead:
+```
+exc: <chain joined by ' <- '> @ <top_app_frame or first frame>
+```
+e.g. `exc: org.whispersystems.signalservice.api.push.exceptions.PushNetworkException <- java.net.SocketTimeoutException @ org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment`
+
+`signatures.hash` = SHA-1 of `level + "|" + tag + "|" + normalized`. Level and tag are part of identity so an `I` and a `W` with identical text are separate signatures.
+
+Signatures are recorded for **every** LOGGER entry (all levels) — that is what powers "most recurring logs". LOGCAT entries are recorded too but flagged `section=1` and excluded from defaults.
+
+Per submission, `signature_occurrences` stores count and first line. `signatures.total_count` / `file_count` are maintained incrementally and recomputed on rescan.
+
+### 8.2 Event detection — built-in rules
+
+Built-in rules are rows in `rules` with `builtin=1`, seeded at first start. They can be disabled but not deleted or edited (the admin clones one to customize).
+
+| id | name | kind | scope | match | severity |
+|---|---|---|---|---|---|
+| 1 | Java crash | crash | both | tag `AndroidRuntime` and message contains `FATAL EXCEPTION`, or LOGCAT level `F` | critical |
+| 2 | Native crash | crash | logcat | message matches `^\*\*\* \*\*\* \*\*\*` or tag `DEBUG` with `signal \d+ \(SIG` | critical |
+| 3 | ANR | anr | logcat | message contains `ANR in ` | critical |
+| 4 | Blocked threads | blocked | section | `BLOCKED THREADS` ≠ `None` | high |
+| 5 | Exception with stack | exception | logger | entry `has_stack` | high if level E, medium if W, low otherwise |
+| 6 | Error line | error | both | level `E` and not `has_stack` | medium |
+| 7 | Job failed | rule | logger | tag `JobRunner` and message matches `Job failed` | low |
+| 8 | Job permanently failed | rule | logger | tag `JobRunner` and message matches `Job failed with a permanent` | medium |
+| 9 | WebSocket disconnect storm | rule | logger | tag `SignalWebSocket` and message contains `Disconnected` — event only if ≥ 10 occurrences in the file (threshold rule) | low |
+
+Each event stores `line_start`, `line_end` (entry range), `signature_id`, `rule_id`, `severity`, `summary` (first 200 chars of the message), and `ts_ms`.
+
+Submission counters: `crash_count` (kinds crash+anr), `error_count` (kind error), `exception_count` (kind exception). `worst_severity` drives timeline color.
+
+### 8.3 Rule engine semantics
+
+```
+rule
+  kind        crash | anr | blocked | exception | error | rule
+  scope       logger | logcat | both | section
+  level_in    subset of V D I W E (empty = any)
+  tag_regex   optional, anchored
+  msg_regex   optional, RE2 syntax, unanchored
+  has_stack   null | true | false
+  min_count   default 1; threshold rules emit one event referencing the first occurrence
+  severity    critical | high | medium | low
+  enabled     bool
+  builtin     bool
+```
+
+Rules compile at load and on change; an invalid regex is rejected at save time with the compiler's message. Evaluation is per entry: all enabled rules whose scope includes the entry's section and whose predicates all pass emit an event. One entry can produce multiple events (e.g. exception + job failed). Rule matching uses the entry's first line for `msg_regex` unless `match_continuations=true`, in which case the folded text is used.
+
+### 8.4 Rescan
+
+`POST /rescan` (all) or `POST /submissions/{id}/rescan`. Deletes events and signature occurrences for the affected submissions, replays entries from the sidecar through analysis, recomputes counters. Runs on the worker pool. Triggered manually from the Rules page after changes ("Apply to existing submissions") — never automatic, so editing rules stays instant.
+
+### 8.5 Mute / dismiss model
+
+- **Mute a signature** (`signatures.muted=1`): the signature stays counted but is hidden from top-lists by default, and events pointing at it are hidden by default. Reversible.
+- **Dismiss an event** (`events.dismissed=1`, optional note): hides that one event. Reversible.
+- **Disable a rule**: stops producing events on future parses/rescans; existing events remain until rescan.
+
+"Show muted/dismissed" toggles exist on every list. Nothing is ever deleted by these actions.
+
+---
+
+## 9. Data model
+
+SQLite, `migrations/0001_init.sql`. Types are SQLite affinities; `ms` = epoch milliseconds INTEGER.
+
+```sql
+CREATE TABLE submissions (
+  id              TEXT PRIMARY KEY,           -- ULID
+  uploaded_at     INTEGER NOT NULL,           -- ms
+  original_name   TEXT NOT NULL,
+  container_type  TEXT NOT NULL,              -- zip|gzip|text
+  sha256          TEXT NOT NULL UNIQUE,
+  size_bytes      INTEGER NOT NULL,
+  user_message    TEXT,
+  platform        TEXT NOT NULL DEFAULT 'android',
+  parse_status    TEXT NOT NULL,              -- queued|parsing|ready|failed
+  parse_error     TEXT,
+  parsed_at       INTEGER,
+  -- from SYSINFO
+  sysinfo_time    INTEGER, manufacturer TEXT, model TEXT, product TEXT,
+  android_version TEXT, android_build TEXT,
+  app_version     TEXT, app_version_code INTEGER, build_variant TEXT,
+  locale TEXT, days_installed INTEGER, first_version INTEGER, package TEXT,
+  trace_url       TEXT,
+  -- derived
+  content_start   INTEGER, content_end INTEGER,   -- ms
+  utc_offset_min  INTEGER,
+  line_count      INTEGER NOT NULL DEFAULT 0,
+  entry_count     INTEGER NOT NULL DEFAULT 0,
+  crash_count     INTEGER NOT NULL DEFAULT 0,
+  error_count     INTEGER NOT NULL DEFAULT 0,
+  exception_count INTEGER NOT NULL DEFAULT 0,
+  worst_severity  TEXT,                          -- critical|high|medium|low|NULL
+  flags           TEXT NOT NULL DEFAULT '[]'     -- JSON array of strings
+);
+CREATE INDEX ix_sub_uploaded ON submissions(uploaded_at);
+CREATE INDEX ix_sub_content  ON submissions(content_start, content_end);
+CREATE INDEX ix_sub_version  ON submissions(app_version);
+
+CREATE TABLE sections (
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  ordinal       INTEGER NOT NULL,
+  title         TEXT NOT NULL,
+  body          TEXT NOT NULL,                 -- raw text (prefix sections only; LOGGER/LOGCAT bodies are on disk)
+  PRIMARY KEY (submission_id, ordinal)
+);
+
+CREATE TABLE kv (
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  section       TEXT NOT NULL,                 -- e.g. SYSINFO, FEATURE FLAGS/Memory
+  key           TEXT NOT NULL,
+  value         TEXT,
+  PRIMARY KEY (submission_id, section, key)
+);
+CREATE INDEX ix_kv_key ON kv(section, key, value);
+
+CREATE TABLE jobs (
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  job_id TEXT NOT NULL, factory_key TEXT, queue_key TEXT,
+  create_time INTEGER, next_run INTEGER, run_attempt INTEGER, max_attempts INTEGER,
+  lifespan INTEGER, is_running INTEGER, memory_only INTEGER,
+  PRIMARY KEY (submission_id, job_id)
+);
+CREATE TABLE job_constraints (submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE, job_id TEXT NOT NULL, factory_key TEXT, memory_only INTEGER);
+CREATE TABLE job_dependencies (submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE, job_id TEXT NOT NULL, depends_on TEXT NOT NULL);
+
+CREATE TABLE metrics (
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  event TEXT NOT NULL, split TEXT NOT NULL DEFAULT '',   -- '' = event-level row
+  count INTEGER, p50 INTEGER, p90 INTEGER, p99 INTEGER,
+  PRIMARY KEY (submission_id, event, split)
+);
+
+CREATE TABLE threads (
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  tid INTEGER NOT NULL, name TEXT NOT NULL,
+  PRIMARY KEY (submission_id, tid)
+);
+
+CREATE TABLE power_history (
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL, event TEXT NOT NULL
+);
+
+CREATE TABLE parse_warnings (
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  section TEXT, line INTEGER, reason TEXT NOT NULL
+);
+
+CREATE TABLE signatures (
+  id          INTEGER PRIMARY KEY,
+  hash        TEXT NOT NULL UNIQUE,
+  section     INTEGER NOT NULL,               -- 0 logger 1 logcat
+  level       TEXT NOT NULL,
+  tag         TEXT NOT NULL,
+  normalized  TEXT NOT NULL,
+  sample      TEXT NOT NULL,                  -- first raw message seen
+  is_exception INTEGER NOT NULL DEFAULT 0,
+  total_count INTEGER NOT NULL DEFAULT 0,
+  file_count  INTEGER NOT NULL DEFAULT 0,
+  first_seen  INTEGER, last_seen INTEGER,     -- ms (ts of entries)
+  muted       INTEGER NOT NULL DEFAULT 0,
+  muted_note  TEXT
+);
+CREATE INDEX ix_sig_counts ON signatures(muted, section, file_count DESC, total_count DESC);
+CREATE VIRTUAL TABLE signatures_fts USING fts5(normalized, sample, tag, content='signatures', content_rowid='id');
+-- triggers keep signatures_fts in sync (standard external-content pattern)
+
+CREATE TABLE signature_occurrences (
+  signature_id  INTEGER NOT NULL REFERENCES signatures(id) ON DELETE CASCADE,
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  count         INTEGER NOT NULL,
+  first_line    INTEGER NOT NULL,
+  app_version   TEXT,                          -- version at time of first occurrence
+  PRIMARY KEY (signature_id, submission_id)
+);
+CREATE INDEX ix_sigocc_sub ON signature_occurrences(submission_id);
+
+CREATE TABLE rules (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  scope       TEXT NOT NULL,
+  level_in    TEXT NOT NULL DEFAULT '',       -- e.g. "WE"
+  tag_regex   TEXT, msg_regex TEXT,
+  has_stack   INTEGER,                         -- NULL|0|1
+  match_continuations INTEGER NOT NULL DEFAULT 0,
+  min_count   INTEGER NOT NULL DEFAULT 1,
+  severity    TEXT NOT NULL,
+  enabled     INTEGER NOT NULL DEFAULT 1,
+  builtin     INTEGER NOT NULL DEFAULT 0,
+  created_at  INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE events (
+  id            INTEGER PRIMARY KEY,
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  rule_id       INTEGER REFERENCES rules(id) ON DELETE SET NULL,
+  kind          TEXT NOT NULL,
+  severity      TEXT NOT NULL,
+  section       INTEGER NOT NULL,
+  line_start    INTEGER NOT NULL, line_end INTEGER NOT NULL,
+  ts_ms         INTEGER,
+  signature_id  INTEGER REFERENCES signatures(id) ON DELETE SET NULL,
+  summary       TEXT NOT NULL,
+  dismissed     INTEGER NOT NULL DEFAULT 0,
+  dismiss_note  TEXT
+);
+CREATE INDEX ix_ev_sub ON events(submission_id, dismissed, line_start);
+CREATE INDEX ix_ev_kind ON events(kind, severity, dismissed);
+
+CREATE TABLE sessions (
+  token_hash  TEXT PRIMARY KEY, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+```
+
+Not stored in SQLite: log lines, entries. They live in `log.txt` + `log.idx`.
+
+---
+
+## 10. HTTP surface
+
+All routes require a session except `GET /login`, `POST /login`, `GET /static/*`, `GET /healthz`. htmx requests are detected by `HX-Request: true` and receive fragments; the same URL without the header returns the full page. JSON endpoints live under `/api/`.
+
+### Pages and fragments
+
+| Method · Path | Returns |
+|---|---|
+| `GET /login` · `POST /login` · `POST /logout` | login page; sets/clears cookie |
+| `GET /` | Submissions page: timeline container + filter bar + list |
+| `GET /submissions?mode=upload\|content&from&to&version&os&device&severity&q&page` | list fragment |
+| `POST /submissions` | multipart upload; returns per-file result fragment |
+| `GET /submissions/{id}` | Submission page: header card, tabs (Log, Logcat, Events, Sections, Jobs, Metrics) |
+| `GET /submissions/{id}/events?show_dismissed` | events list fragment |
+| `POST /submissions/{id}/rescan` · `POST /submissions/{id}/retry` · `DELETE /submissions/{id}` | actions; return updated fragments |
+| `GET /submissions/{id}/download` | raw `log.txt` |
+| `GET /analysis?platform&from&to&version&os&device&show_muted` | Analysis page |
+| `GET /analysis/signatures?…&sort=files\|total&page` | top-signatures fragment |
+| `GET /signatures/{id}` | Signature page: sample, counts, per-version breakdown, submissions list |
+| `POST /signatures/{id}/mute` · `POST /signatures/{id}/unmute` | toggle |
+| `POST /events/{id}/dismiss` · `POST /events/{id}/undismiss` | toggle; optional `note` |
+| `GET /rules` · `POST /rules` · `PUT /rules/{id}` · `POST /rules/{id}/toggle` · `DELETE /rules/{id}` · `POST /rules/{id}/clone` | rules CRUD; built-ins reject PUT/DELETE |
+| `POST /rescan` | queue rescan of all ready submissions |
+| `GET /settings` | show config (read-only), storage usage, version |
+
+### JSON API (consumed by the JS modules)
+
+`GET /api/timeline?mode=upload|content&from&to&bucket=day|hour` →
+```json
+{"buckets":[{"t":1633392000000,"clean":3,"low":1,"medium":0,"high":2,"critical":1,"ids":["01H…"]}], "bucket":"day"}
+```
+In `content` mode a submission contributes to every bucket its `[content_start, content_end]` overlaps.
+
+`GET /api/submissions/{id}/lines?section=logger|logcat&offset=0&limit=200&levels=WE&tags=JobRunner,SignalWebSocket&thread=26&version=5.24.7&fold=1` →
+```json
+{"total":149213,"matched":812,"offset":0,
+ "lines":[{"n":4021,"e":3310,"lvl":"W","tag":"AttachmentDownloadJob","thr":"25","ver":"5.24.7","ts":"2021-10-05 13:12:44.517 EDT","ts_ms":1633453964517,"msg":"Experienced exception…","stack":3,"ev":[17]}]}
+```
+`offset` is in **matched entries** when filters are present. `fold=1` returns one item per entry with `stack` = folded line count; `fold=0` returns raw lines. `ev` lists event ids on that entry.
+
+`GET /api/submissions/{id}/search?section&q&regex=0|1&case=0|1&limit=500` → `{"matches":[{"n":4021,"e":3310}], "truncated":false}` — streaming scan of `log.txt`; `q` ≥ 2 chars.
+
+`GET /api/submissions/{id}/related?job=JOB::…` or `?recipient=42` → `{"jobs":[…],"lines":[…]}` — lines whose text contains the id (scan), plus the JOBS row.
+
+`GET /api/submissions/{id}/events` → events with line numbers, for gutter markers.
+
+`GET /api/threads/{id}` → `{ "26":"SignalExecutors.UNBOUNDED-1", … }` for hover resolution.
+
+### Response conventions
+- Fragments carry `HX-Trigger` headers (`submission-updated`, `rules-changed`) so lists refresh without full reloads.
+- Long actions (rescan-all) return `202` with a fragment that polls `GET /jobs` every 2 s via `hx-trigger="every 2s"` until idle.
+- Errors: `4xx/5xx` with a fragment containing a single sentence; htmx `hx-target-error` swaps it into an inline notice.
+
+---
+
+## 11. Authentication and security
+
+- `SIFT_ADMIN_PASSWORD` is either plaintext or `bcrypt:$2a$…`. Plaintext is compared with `subtle.ConstantTimeCompare` after being hashed once at startup (so the plaintext never sits in memory after boot).
+- Session: 32 random bytes, base64url, stored hashed (SHA-256) in `sessions`, cookie `sift_session`, `HttpOnly`, `SameSite=Lax`, `Secure` only if `SIFT_COOKIE_SECURE=true` (default false — LAN over HTTP is the expected deployment).
+- Login rate limit: 5 failures per 15 min per IP, then 429 for 15 min. In-memory.
+- CSRF: all state-changing routes require header `HX-Request: true` or a hidden form token derived from the session; the cookie is `SameSite=Lax`, which blocks cross-site POSTs in modern browsers. Both together are sufficient for a LAN tool.
+- Uploads: size cap, zip-slip protection, decompression bomb guard (reject if decompressed > 8 × compressed or > 256 MB), path components never taken from the archive.
+- Headers: `Content-Security-Policy: default-src 'self'`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`.
+- Log content is rendered via `html/template` (auto-escaped). The viewer builds DOM via `textContent`, never `innerHTML` with log text.
+- No outbound network calls anywhere in the codebase. A test asserts that the binary imports no package that dials out except `net/http` server usage.
+
+---
+
+## 12. Timeline
+
+Computed server-side from `submissions` only (no raw reads).
+
+- **Upload mode**: bucket by `uploaded_at` in the browser's local day (client sends `tz` offset).
+- **Content mode**: bucket by overlap of `[content_start, content_end]` with each day; a submission spanning two days counts in both.
+- Bucket = `day` by default; `hour` when the visible range ≤ 3 days.
+- Severity color = `worst_severity`; `clean` when NULL.
+- Timeline.js draws a stacked bar per bucket on a `<canvas>`, with hover tooltip (date, counts) and click/drag-select emitting a `range-selected` event that sets `from`/`to` hidden inputs and triggers the htmx list refresh. Zoom: wheel over canvas changes range ×2 around cursor; buttons for 7d / 30d / 90d / all. Range and mode are reflected in the URL query so views are shareable.
+
+---
+
+## 13. Viewer
+
+viewer.js on the submission page:
+
+- Fetches `/api/submissions/{id}/lines` in windows of 200 entries, virtualized: renders only visible rows plus 50 above/below; row height fixed (monospace, 20 px); a spacer div sizes the scroll area to `matched × 20`.
+- Filters (level toggles V/D/I/W/E, tag multiselect, thread, version, section tab) are in the URL query and re-fetch from offset 0.
+- Search: calls `/search`, receives match line numbers, highlights matches in visible rows (client-side `indexOf` on `msg`), `Enter`/`Shift+Enter` cycles matches by scrolling to the window containing the match's entry index. Because filters change entry indexing, search results are displayed as "N matches (M hidden by filters)" and jumping to a hidden match temporarily clears filters with a notice.
+- Events: gutter dot per event (color by severity); `]` / `[` keys jump to next/previous non-dismissed event; an events side panel lists them and scrolls on click.
+- Stack folding: entries with `stack > 0` render the first line with a chevron and "+N frames"; expanding fetches `fold=0` for that entry's line range.
+- Ids: `JOB::…` and `RecipientId::…` tokens are wrapped in `<button>`s that open the related-lines drawer.
+- Thread hover: title attribute resolved from `/api/threads/{id}` (fetched once per page).
+- Copy: selecting rows and pressing `Ctrl+C` copies raw lines (the DOM keeps the raw text in a data attribute).
+
+Rendering is `document.createElement` + `textContent`; each row is `div.row > span.n, span.ts, span.thr, span.lvl, span.tag, span.msg`. Colors via CSS classes `lvl-V … lvl-E` (see design spec).
+
+---
+
+## 14. Analysis queries
+
+All from SQLite; every query filtered by the same parameters (platform, date range on `uploaded_at` or `content_start`, `app_version`, `android_version`, `model`).
+
+- Summary: `COUNT(*)` submissions, `SUM(crash_count)`, `SUM(error_count)`, `SUM(exception_count)`, `COUNT(*) FILTER (WHERE crash_count>0)`.
+- Top signatures: join `signature_occurrences` → `signatures`, filtered by submission predicates, `GROUP BY signature_id`, order by `COUNT(DISTINCT submission_id)` or `SUM(count)`, exclude muted unless asked, exclude LOGCAT unless asked, level filter (default `WE` for the top list; separate "all levels" list for pure recurrence).
+- Top exceptions: same with `is_exception=1`.
+- Top tags: `GROUP BY tag` over occurrences.
+- Version table: `GROUP BY app_version` with crash/error/exception sums and submission counts, ordered by version code desc.
+- Signature page: per-version counts, per-model counts, submissions list with first-line links (`/submissions/{id}#L{first_line}`).
+- Metrics (later): `metrics` grouped by version → p50/p90 of `cold-start-conversation-list`.
+
+Query budget: every analysis page must render in < 300 ms with 1 000 submissions and 200 k signature rows. Indexes above are designed for that; verify in the performance task.
+
+---
+
+## 15. Configuration
+
+See `02-agent-instructions.md` §Environment. Additional optional vars: `SIFT_APP_PACKAGE_PREFIX` (default `org.thoughtcrime.securesms`), `SIFT_COOKIE_SECURE` (default `false`), `SIFT_BIND` (default `0.0.0.0`). `GET /settings` displays effective values with the password redacted.
+
+---
+
+## 16. Deployment
+
+**Dockerfile**
+```dockerfile
+FROM golang:1-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /sift ./cmd/sift
+
+FROM gcr.io/distroless/static:nonroot
+COPY --from=build /sift /sift
+VOLUME ["/data"]
+EXPOSE 8080
+USER nonroot
+ENTRYPOINT ["/sift"]
+```
+
+**docker-compose.yml**
+```yaml
+services:
+  sift:
+    image: sift:latest
+    build: .
+    ports: ["${SIFT_PORT:-8080}:8080"]
+    volumes: ["sift-data:/data"]
+    env_file: .env
+    restart: unless-stopped
+volumes:
+  sift-data:
+```
+
+`.env.example` lists every variable with its default. `/healthz` returns `200 ok` after migrations complete. Image target ≤ 20 MB; verify with `make size`.
+
+---
+
+## 17. Performance budgets and failure handling
+
+| Operation | Budget |
+|---|---|
+| Parse + index + analyze a 15 MB log | ≤ 3 s, ≤ 40 MB peak RSS per worker |
+| Viewer window (200 entries, filtered) | ≤ 30 ms server |
+| In-file search, 15 MB | ≤ 150 ms |
+| Timeline (1 000 submissions) | ≤ 50 ms |
+| Analysis page | ≤ 300 ms |
+| Upload of 100 × 3 MB zips | no per-file failure due to memory; sequential batches of 5 |
+
+Failure behaviour:
+- Parser never panics on input; every grammar mismatch is a warning or continuation. Fuzz test the LOGGER/LOGCAT line parsers and the banner splitter.
+- Worker crash on one file marks it `failed` with the reason; other files continue.
+- Disk full → upload returns a sentence; nothing partially written survives (atomic rename).
+- DB locked → retried by `busy_timeout`; if a write still fails, surface the error; never swallow.
+- Corrupt or missing `log.idx` for a `ready` submission → rebuilt on demand from `log.txt` (reparse without re-analysis), with a warning logged.
+
+---
+
+## 18. Extension point: iOS
+
+The parser is selected by `platform`, detected at ingestion by sniffing the first lines (`Detect(r) (platform string, ok bool)`). `parse.Parser` is an interface:
+
+```go
+type Parser interface {
+    Parse(r io.Reader, sink EntrySink) (*Report, error)
+}
+```
+
+`Report` holds prefix data in the same generic shapes (`kv`, `sections`, `threads`, `metrics`). Entry fields are platform-neutral (section, level, tag, thread, ts, msg, stack). The sidecar, analyzer, viewer, and analysis layer never look at platform except for display and filtering. Adding iOS = one new package implementing `Parser` + a `Detect` case + built-in rules with `scope` tied to platform (add a `platform` column to `rules` at that time; default `android`).
+
+---
+
+## 19. Open items
+
+- Zip member names for log and user message — confirm with owner; extractor currently sniffs by content.
+- Whether LOGCAT signatures should be counted in "most recurring" by default (currently no).
+- Whether to compress `log.txt` at rest (currently no; disk is traded for RAM).
