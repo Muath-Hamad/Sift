@@ -1,0 +1,191 @@
+{{define "head"}}<script type="module" src="/static/js/submission.js"></script>{{end}}
+{{define "content"}}
+{{$s := .S}}
+<div class="title-row">
+  <a class="back" href="/"><svg class="icon"><use href="#i-chevron-left"/></svg>Submissions</a>
+  <h1>{{.Heading}}</h1>
+  <div class="actions">
+    <a class="btn" href="/submissions/{{$s.ID}}/download"><svg class="icon"><use href="#i-download"/></svg>Download log</a>
+    {{if eq $s.ParseStatus "ready"}}<button class="btn" type="button" hx-post="/submissions/{{$s.ID}}/rescan" hx-target="#job-status" hx-swap="innerHTML"><svg class="icon"><use href="#i-refresh"/></svg>Rescan</button>{{end}}
+    <button class="btn btn-danger" type="button" hx-get="/submissions/{{$s.ID}}/delete-confirm" hx-target="#job-status" hx-swap="innerHTML">Delete</button>
+  </div>
+</div>
+
+<section class="panel header-panel" id="header-panel" data-submission="{{$s.ID}}">
+  <div class="meta">
+    <div><span class="k">Uploaded</span><span class="v"><time datetime="{{$s.UploadedAt}}" data-local>{{utc $s.UploadedAt}}</time></span></div>
+    {{if eq $s.ParseStatus "ready"}}
+    <div><span class="k">Log span</span><span class="v">{{span $s}}</span></div>
+    <div><span class="k">Lines</span><span class="v">{{n $s.LineCount}}</span></div>
+    <div><span class="k">Entries</span><span class="v">{{n $s.EntryCount}}</span></div>
+    {{else}}
+    <div><span class="k">File</span><span class="v">{{$s.OriginalName}}</span></div>
+    {{end}}
+    <div><span class="k">Status</span><span class="badge badge-status-{{$s.ParseStatus}}">{{if eq $s.ParseStatus "parsing"}}<i class="spinner"></i>{{end}}{{$s.ParseStatus}}</span></div>
+    <button class="btn btn-quiet btn-sm btn-icon collapse" type="button" aria-label="Collapse header" aria-expanded="true" data-collapse><svg class="icon"><use href="#i-chevron-up"/></svg></button>
+  </div>
+  {{if eq $s.ParseStatus "ready"}}
+  <div class="meta">
+    <div><span class="k">Crashes</span><span class="v{{if eq $s.CrashCount 0}} zero{{end}}">{{$s.CrashCount}}</span></div>
+    <div><span class="k">Errors</span><span class="v{{if eq $s.ErrorCount 0}} zero{{end}}">{{$s.ErrorCount}}</span></div>
+    <div><span class="k">Exceptions</span><span class="v{{if eq $s.ExceptionCount 0}} zero{{end}}">{{$s.ExceptionCount}}</span></div>
+    {{if $s.Locale}}<div><span class="k">Locale</span><span class="v">{{$s.Locale}}</span></div>{{end}}
+    {{if $s.DaysInstalled}}<div><span class="k">Installed</span><span class="v">{{$s.DaysInstalled}} days</span></div>{{end}}
+    {{if $s.BuildVariant}}<div><span class="k">Variant</span><span class="v">{{$s.BuildVariant}}</span></div>{{end}}
+    <div><span class="k">Worst</span>{{if $s.WorstSeverity}}<span class="badge badge-sev-{{$s.WorstSeverity}}">{{$s.WorstSeverity}}</span>{{else}}<span class="badge badge-sev-clean">clean</span>{{end}}</div>
+    {{range $s.Flags}}<div><span class="badge badge-count">{{.}}</span></div>{{end}}
+  </div>
+  {{end}}
+  {{if $s.UserMessage}}<p class="quote">“{{$s.UserMessage}}”</p>{{end}}
+</section>
+
+<div id="job-status" data-fragment="job-status">
+{{if eq $s.ParseStatus "failed"}}
+  <div class="notice notice-error" role="alert">{{if $s.ParseError}}{{$s.ParseError}}{{else}}Parsing failed.{{end}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/submissions/{{$s.ID}}/retry" hx-target="#job-status" hx-swap="innerHTML">Retry</button></span></div>
+{{else if ne $s.ParseStatus "ready"}}
+  {{template "job-status" (dict "ID" $s.ID "Status" $s.ParseStatus)}}
+{{end}}
+</div>
+
+{{if eq $s.ParseStatus "ready"}}
+<div class="tabs" role="tablist" id="tabs">
+  <button role="tab" type="button" data-tab="log" aria-selected="{{if eq .Tab "log"}}true{{else}}false{{end}}">Log</button>
+  {{if .HasLogcat}}<button role="tab" type="button" data-tab="logcat" aria-selected="{{if eq .Tab "logcat"}}true{{else}}false{{end}}">Logcat</button>{{end}}
+  <button role="tab" type="button" data-tab="events" aria-selected="{{if eq .Tab "events"}}true{{else}}false{{end}}">Events <span class="count">{{len .Events}}</span></button>
+  <button role="tab" type="button" data-tab="sections" aria-selected="{{if eq .Tab "sections"}}true{{else}}false{{end}}">Sections <span class="count">{{len .Sections}}</span></button>
+  <button role="tab" type="button" data-tab="jobs" aria-selected="{{if eq .Tab "jobs"}}true{{else}}false{{end}}">Jobs <span class="count">{{len .Jobs}}</span></button>
+  <button role="tab" type="button" data-tab="metrics" aria-selected="{{if eq .Tab "metrics"}}true{{else}}false{{end}}">Metrics <span class="count">{{.MetricEvents}}</span></button>
+</div>
+
+{{/* Log and Logcat share one viewer; viewer.js switches the stream. */}}
+<div class="tabpanel" data-panel="log" data-panel-alt="logcat"{{if and (ne .Tab "log") (ne .Tab "logcat")}} hidden{{end}}>
+  <div class="viewer-toolbar" id="viewer-toolbar">
+    <div class="bar">
+      <div class="chips" role="group" aria-label="Levels">
+        <button class="chip chip-lvl lvl-V" type="button" aria-pressed="true" data-level="V">V</button>
+        <button class="chip chip-lvl lvl-D" type="button" aria-pressed="true" data-level="D">D</button>
+        <button class="chip chip-lvl lvl-I" type="button" aria-pressed="true" data-level="I">I</button>
+        <button class="chip chip-lvl lvl-W" type="button" aria-pressed="true" data-level="W">W</button>
+        <button class="chip chip-lvl lvl-E" type="button" aria-pressed="true" data-level="E">E</button>
+      </div>
+      <span class="label">Tags</span>
+      <div class="chips" id="tag-chips">
+        <button class="chip chip-add" type="button" data-add-tag><svg class="icon"><use href="#i-plus"/></svg>Add tag</button>
+      </div>
+      <label class="select"><span class="label">Thread</span><select id="thread-select" aria-label="Thread"><option value="">any</option>{{range $id, $name := .Threads}}<option value="{{$id}}">{{$id}} {{$name}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+      <label class="select"><span class="label">Version</span><select id="version-select" aria-label="Version"><option value="">any</option>{{if $s.AppVersion}}<option value="{{$s.AppVersion}}">{{$s.AppVersion}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+      <span class="grow"></span>
+      <button class="btn btn-sm" type="button" aria-pressed="false" title="Wrap long lines (w)" data-wrap>Wrap</button>
+    </div>
+    <div class="bar">
+      <div class="search search-wide">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <input type="text" id="search-input" aria-label="Search in log" placeholder="Search in log">
+        <button class="toggle" type="button" aria-pressed="false" title="Regular expression" data-search-regex>.*</button>
+        <button class="toggle" type="button" aria-pressed="false" title="Match case" data-search-case>Aa</button>
+        <button class="clear" type="button" aria-label="Clear search" data-search-clear hidden><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <span class="matches" id="search-matches" hidden></span>
+      <span class="grow"></span>
+      <span class="count" id="entry-count"></span>
+      <button class="btn btn-sm" type="button" aria-pressed="true" data-events-toggle><svg class="icon"><use href="#i-panel"/></svg>Events</button>
+    </div>
+  </div>
+  <div class="viewer-wrap" id="viewer-wrap">
+    <div class="viewer" id="viewer" role="grid" aria-label="LOGGER" tabindex="0" data-submission="{{$s.ID}}" data-section="{{if eq .Tab "logcat"}}logcat{{else}}logger{{end}}"></div>
+    {{template "events-panel" .}}
+  </div>
+</div>
+
+<div class="tabpanel" data-panel="events"{{if ne .Tab "events"}} hidden{{end}}>
+  {{template "events-panel" .}}
+</div>
+
+<div class="tabpanel" data-panel="sections"{{if ne .Tab "sections"}} hidden{{end}}>
+  <div class="sections">
+    <div class="section-list" role="tablist" aria-orientation="vertical">
+      {{range $i, $sec := .Sections}}<button role="tab" type="button" data-section="{{secname $sec.Title}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{$sec.Title}}{{if or $sec.Count (eq $sec.Title "BLOCKED THREADS")}} <span class="count">{{$sec.Count}}</span>{{end}}</button>{{end}}
+    </div>
+    <div class="section-pane" data-fragment="sections-pane">
+      {{range $i, $sec := .Sections}}
+      <div class="section-body" data-section-body="{{secname $sec.Title}}"{{if ne $i 0}} hidden{{end}}>
+        <h2>{{$sec.Title}}</h2>
+        {{if $sec.Groups}}
+          {{range $sec.Groups}}
+          {{if .Sub}}<h3 class="muted">{{.Sub}}</h3>{{end}}
+          <table class="table kv-table"><tbody>
+            {{range .Rows}}<tr><td class="kv-k">{{.Key}}</td><td class="mono">{{.Value}}</td></tr>{{end}}
+          </tbody></table>
+          {{end}}
+        {{else}}
+          <pre class="raw">{{$sec.Raw}}</pre>
+        {{end}}
+      </div>
+      {{end}}
+      {{if not .Sections}}<div class="empty">No sections were stored for this submission.</div>{{end}}
+    </div>
+  </div>
+</div>
+
+<div class="tabpanel scroll" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
+  {{if .Jobs}}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Id</th><th>Job</th><th>Queue</th><th>Constraints</th><th class="num">Attempt</th><th class="num">Max</th><th class="num">Lifespan</th><th>Running</th><th>Memory only</th></tr></thead>
+    <tbody>
+      {{range .Jobs}}<tr>
+        <td class="mono"><span class="id-token" role="button" tabindex="0" data-id-token="{{.JobID}}">{{.JobID}}</span></td>
+        <td>{{.FactoryKey}}</td>
+        <td class="mono">{{.QueueKey}}</td>
+        <td class="{{if .Constraints}}mono{{else}}dim{{end}}">{{if .Constraints}}{{range $i, $c := .Constraints}}{{if $i}}, {{end}}{{$c.FactoryKey}}{{end}}{{else}}none{{end}}</td>
+        <td class="num">{{.RunAttempt}}</td><td class="num">{{.MaxAttempts}}</td><td class="num">{{.Lifespan}}</td>
+        <td>{{.IsRunning}}</td><td>{{.MemoryOnly}}</td>
+      </tr>{{end}}
+    </tbody>
+  </table></div>
+  <p class="muted small">Dependencies: {{if .JobDeps}}{{range .JobDeps}}<span class="mono">{{.}}</span> {{end}}{{else}}none{{end}}</p>
+  {{else}}<div class="empty">No jobs were recorded in this report.</div>{{end}}
+</div>
+
+<div class="tabpanel scroll" data-panel="metrics"{{if ne .Tab "metrics"}} hidden{{end}}>
+  {{if .Metrics}}
+  <table class="table metrics-table">
+    <thead><tr><th>Event</th><th class="num">Count</th><th class="num">p50</th><th class="num">p90</th><th class="num">p99</th></tr></thead>
+    <tbody>
+      {{range .Metrics}}<tr{{if .Split}} class="split"{{end}}><td class="mono">{{if .Split}}{{.Split}}{{else}}{{.Event}}{{end}}</td><td class="num">{{if .Split}}{{else}}{{.Count}}{{end}}</td><td class="num">{{.P50}}</td><td class="num">{{.P90}}</td><td class="num">{{.P99}}</td></tr>{{end}}
+    </tbody>
+  </table>
+  {{else}}<div class="empty">No local metrics were recorded in this report.</div>{{end}}
+</div>
+
+{{if .Warnings}}
+<details class="warnings"><summary class="muted">{{len .Warnings}} parse {{plural (len .Warnings) "warning" "warnings"}}</summary>
+  <ul class="mono small">{{range .Warnings}}<li>{{if .Section}}{{.Section}} {{end}}{{if .Line}}line {{.Line}}: {{end}}{{.Reason}}</li>{{end}}</ul>
+</details>
+{{end}}
+
+<script type="application/json" id="viewer-data">{{json (dict "threads" .Threads "events" .EventsJSON "platform" $s.Platform "hasLogcat" .HasLogcat "appVersion" $s.AppVersion)}}</script>
+{{end}}
+{{end}}
+
+{{define "events-panel"}}
+<aside class="events" data-fragment="events-list" aria-label="Events">
+  <div class="events-head">
+    <span>Events <span class="mono{{if not .Events}} dim{{end}}">{{len .Events}}</span></span>
+    {{if .DismissedHidden}}<label class="check"><input type="checkbox" data-show-dismissed>Show dismissed</label>{{end}}
+  </div>
+  {{if .Events}}
+  <div class="events-list">
+    {{range .Events}}
+    <button class="event{{if .Dismissed}} dismissed{{end}}" type="button" data-event="{{.ID}}" data-line="{{.LineStart}}" data-section="{{.Section}}">
+      <span class="kind"><span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{if eq .Kind "rule"}}rule “{{.RuleName}}”{{else}}{{.Kind}}{{end}}</span>
+      <span class="line">line {{.LineStart}}</span>
+      <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
+    </button>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="empty pad">No problems detected.</div>
+  {{end}}
+  {{if .DismissedHidden}}<div class="foot">{{.DismissedHidden}} dismissed {{plural .DismissedHidden "event" "events"}} hidden</div>{{end}}
+</aside>
+{{end}}

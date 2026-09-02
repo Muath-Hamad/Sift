@@ -254,8 +254,8 @@ Acceptance: API test — a submission with `content_start` 23:30 and `content_en
 ## Phase 4 — Submission page and viewer
 
 ### 4.1 Submission page shell
-- [ ] Header card (platform, device, OS, app version, uploaded, content span, counts, user message, flags), tabs: Log, Logcat, Events, Sections, Jobs, Metrics. The Logcat tab appears only when the submission has a LOGCAT stream (Android); tabs whose data the platform does not produce are absent, not empty.
-- [ ] Sections tab renders raw section text with `kv` shown as a table where available; Jobs tab renders `jobs` with constraints; Metrics tab renders the tree.
+- [x] Header card (platform, device, OS, app version, uploaded, content span, counts, user message, flags), tabs: Log, Logcat, Events, Sections, Jobs, Metrics. The Logcat tab appears only when the submission has a LOGCAT stream (Android); tabs whose data the platform does not produce are absent, not empty.
+- [x] Sections tab renders raw section text with `kv` shown as a table where available; Jobs tab renders `jobs` with constraints; Metrics tab renders the tree. *(Built from the design pass ahead of the parser; the acceptance below is checked once 2.3–2.9 produce a real submission.)*
 
 Acceptance: renders the mock; the `trace_url` is shown as text, not a link (offline).
 

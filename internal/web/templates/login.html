@@ -8,10 +8,12 @@
 </head>
 <body>
 <main class="login">
-  <form method="post" action="/login" class="login-form">
+  <form method="post" action="/login">
     <h1 class="wordmark">Sift</h1>
-    <label for="password">Password</label>
-    <input class="input" id="password" name="password" type="password" autocomplete="current-password" autofocus required{{if .Blocked}} disabled{{end}}>
+    <div class="field">
+      <label for="password">Password</label>
+      <input class="input" id="password" name="password" type="password" autocomplete="current-password" autofocus required{{if .Blocked}} disabled{{end}}>
+    </div>
     <input type="hidden" name="next" value="{{.Next}}">
     <button class="btn btn-primary" type="submit"{{if .Blocked}} disabled{{end}}>Sign in</button>
     {{if .Notice}}<p class="notice notice-error" role="alert">{{.Notice}}</p>{{end}}

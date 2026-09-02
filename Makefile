@@ -7,12 +7,18 @@ BIN     := bin/sift$(EXE)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build test lint run image size clean
+.PHONY: build test lint run image size clean css
 
-build:
+# app.css is generated: design/tokens.css + design/components.css (the
+# design pass's deliverables, verbatim) + app-extra.css. Edit those, not
+# app.css. See docs/05-design-spec.md §12.
+css:
+	cat design/tokens.css design/components.css internal/web/static/app-extra.css > internal/web/static/app.css
+
+build: css
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN) $(PKG)
 
-test:
+test: css
 	$(GO) test ./...
 
 lint:

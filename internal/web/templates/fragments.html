@@ -1,0 +1,5 @@
+{{define "notice"}}<div class="notice notice-{{.Kind}}" role="alert">{{.Text}}<button class="x" type="button" aria-label="Dismiss" data-notice-dismiss><svg class="icon"><use href="#i-x"/></svg></button></div>{{end}}
+
+{{define "job-status"}}<div class="notice notice-info" id="job-status" data-fragment="job-status" hx-get="/submissions/{{.ID}}/status" hx-trigger="every 2s" hx-swap="outerHTML">{{if eq .Status "queued"}}Queued for parsing…{{else}}Parsing…{{end}} <span class="badge badge-status-{{.Status}}"><i class="spinner"></i>{{.Status}}</span></div>{{end}}
+
+{{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}

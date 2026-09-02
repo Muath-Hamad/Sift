@@ -77,7 +77,7 @@ Base — a cool, slightly blue dark gray, close to what IDE dark themes use. Not
   /* text */
   --fg-0: #e6e8eb;   /* primary */
   --fg-1: #aeb4bd;   /* secondary */
-  --fg-2: #7a828c;   /* muted: timestamps, hints */
+  --fg-2: #8f969f;   /* muted: timestamps, hints — raised from #7a828c by the design pass for 4.5:1 on --bg-2 */
   --fg-3: #545b64;   /* disabled */
 
   /* log levels (viewer text colors) */
@@ -365,7 +365,7 @@ This is the part that must be pixel-careful.
 .n                 width: var(--gutter-w); text-align:right; padding-right:8px; color: var(--fg-3); user-select:none
 .n .dot            6px circle before the number, color = severity; absent when no event
 .ts                color: var(--fg-2); margin-right:8px         /* time only by default: 13:12:44.517; full date on hover title */
-.thr               color: var(--fg-2); width: 5ch; margin-right:8px   /* [25] or [main] */
+.thr               color: var(--fg-2); width: 6ch; margin-right:8px   /* [25] or [main]; 6ch so [main] stays pre-aligned */
 .lvl               width: 1ch; margin-right:8px; font-weight:600; color = --lvl-* by class .lvl-V … .lvl-E
 .tag               color: inherit from level, opacity .85; margin-right:4px; after it a ":" in --fg-2
 .msg               color = --lvl-* by class; overflow hidden; text-overflow: ellipsis   /* wrap toggle available */

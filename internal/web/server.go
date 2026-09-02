@@ -11,6 +11,7 @@ import (
 
 	"github.com/Muath-Hamad/sift/internal/auth"
 	"github.com/Muath-Hamad/sift/internal/config"
+	"github.com/Muath-Hamad/sift/internal/files"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
@@ -18,6 +19,7 @@ import (
 type Deps struct {
 	Config  config.Config
 	DB      *store.DB
+	Files   *files.Dir
 	Version string
 
 	// Auth, when set, replaces the session middleware built from Config
@@ -27,10 +29,11 @@ type Deps struct {
 
 // Server is the HTTP layer: an http.Handler plus the parsed templates.
 type Server struct {
-	deps  Deps
-	mux   *http.ServeMux
-	pages map[string]*template.Template
-	login *template.Template
+	deps      Deps
+	mux       *http.ServeMux
+	pages     map[string]*template.Template
+	login     *template.Template
+	fragments *template.Template
 
 	password auth.Password
 	sessions *auth.Sessions
@@ -88,6 +91,18 @@ func New(deps Deps) (*Server, error) {
 	s.mux.Handle("GET /rules", deps.Auth(s.page("rules")))
 	s.mux.Handle("GET /settings", deps.Auth(s.page("settings")))
 
+	// Submission page (4.1) and its actions. State-changing routes sit
+	// behind CSRF as well as the session.
+	if deps.DB != nil {
+		s.mux.Handle("GET /submissions/{id}", deps.Auth(http.HandlerFunc(s.submission)))
+		s.mux.Handle("GET /submissions/{id}/status", deps.Auth(http.HandlerFunc(s.submissionStatus)))
+		s.mux.Handle("GET /submissions/{id}/download", deps.Auth(http.HandlerFunc(s.submissionDownload)))
+		s.mux.Handle("GET /submissions/{id}/delete-confirm", deps.Auth(http.HandlerFunc(s.submissionDeleteConfirm)))
+		s.mux.Handle("DELETE /submissions/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.submissionDelete))))
+		s.mux.Handle("POST /submissions/{id}/rescan", deps.Auth(auth.CSRF(s.submissionNotYet("Rescan"))))
+		s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(s.submissionNotYet("Retry"))))
+	}
+
 	return s, nil
 }
 
@@ -107,12 +122,14 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ok"))
 }
 
-// pageData is what every page template receives.
+// pageData is what every page template receives; page-specific structs
+// embed it so the layout's fields are promoted.
 type pageData struct {
 	Title   string
 	Nav     string // which nav item is current
 	Version string
 	CSRF    string // form token for non-htmx POSTs (the logout form)
+	Fixed   bool   // the page fills the viewport and does not scroll itself
 }
 
 var pageTitles = map[string]string{
@@ -120,31 +137,58 @@ var pageTitles = map[string]string{
 	"analysis":    "Analysis",
 	"rules":       "Rules",
 	"settings":    "Settings",
+	"submission":  "Submission",
 }
 
-// parseTemplates builds one template set per page: layout.html plus the
-// page file, so each page can define "content" without name clashes. The
-// login page stands alone — no nav, no session.
+// parseTemplates builds one template set per page: layout.html, the icon
+// sprite, the shared fragments and the page file, so each page can define
+// "content" without name clashes. The login page stands alone.
 func (s *Server) parseTemplates() error {
+	base := func() *template.Template {
+		return template.New("").Funcs(funcs).Funcs(template.FuncMap{"dict": dict})
+	}
 	s.pages = make(map[string]*template.Template, len(pageTitles))
 	for name := range pageTitles {
-		t, err := template.ParseFS(templatesFS, "templates/layout.html", "templates/"+name+".html")
+		t, err := base().ParseFS(templatesFS, "templates/layout.html", "templates/icons.html", "templates/fragments.html", "templates/"+name+".html")
 		if err != nil {
 			return err
 		}
 		s.pages[name] = t
 	}
-	login, err := template.ParseFS(templatesFS, "templates/login.html")
+	login, err := base().ParseFS(templatesFS, "templates/login.html")
 	if err != nil {
 		return err
 	}
-	s.login = login
+	if s.login = login.Lookup("login.html"); s.login == nil {
+		return fmt.Errorf("templates/login.html did not define a template")
+	}
+	frags, err := base().ParseFS(templatesFS, "templates/icons.html", "templates/fragments.html")
+	if err != nil {
+		return err
+	}
+	s.fragments = frags
 	return nil
+}
+
+// dict builds a map inside a template: {{template "x" (dict "A" 1 "B" 2)}}.
+func dict(kv ...any) (map[string]any, error) {
+	if len(kv)%2 != 0 {
+		return nil, fmt.Errorf("dict: odd number of arguments")
+	}
+	m := make(map[string]any, len(kv)/2)
+	for i := 0; i < len(kv); i += 2 {
+		k, ok := kv[i].(string)
+		if !ok {
+			return nil, fmt.Errorf("dict: key %v is not a string", kv[i])
+		}
+		m[k] = kv[i+1]
+	}
+	return m, nil
 }
 
 func (s *Server) page(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, name, pageData{
+		s.renderPage(w, name, pageData{
 			Title:   pageTitles[name],
 			Nav:     name,
 			Version: s.deps.Version,
@@ -153,9 +197,22 @@ func (s *Server) page(name string) http.Handler {
 	})
 }
 
-func (s *Server) render(w http.ResponseWriter, name string, data pageData) {
+func (s *Server) renderPage(w http.ResponseWriter, name string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.pages[name].ExecuteTemplate(w, "layout", data); err != nil {
 		slog.Error("render", "page", name, "err", err)
+	}
+}
+
+// renderFragment writes one named fragment with a 200.
+func (s *Server) renderFragment(w http.ResponseWriter, name string, data any) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	s.renderFragmentTo(w, name, data)
+}
+
+// renderFragmentTo writes a fragment after the caller set the status.
+func (s *Server) renderFragmentTo(w http.ResponseWriter, name string, data any) {
+	if err := s.fragments.ExecuteTemplate(w, name, data); err != nil {
+		slog.Error("render fragment", "name", name, "err", err)
 	}
 }

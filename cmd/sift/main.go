@@ -74,7 +74,7 @@ func run() error {
 	ver, _ := db.Version(ctx)
 	slog.Info("database ready", "path", db.Path, "schema", ver, "migrations_applied", applied)
 
-	srv, err := web.New(web.Deps{Config: cfg, DB: db, Version: version})
+	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dataDir, Version: version})
 	if err != nil {
 		return fmt.Errorf("http setup failed: %v", err)
 	}

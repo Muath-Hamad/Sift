@@ -1,0 +1,66 @@
+/* ============================================================
+   Sift — tokens.css  (§4)
+   Concatenated with components.css into internal/web/static/app.css.
+
+   Contrast adjustments (WCAG 4.5:1, hue kept):
+   --fg-2  #7a828c → #8f969f   spec value was 3.5:1 on --bg-2 and 4.3:1 on --bg-0;
+                                new value is 4.57:1 on --bg-2, 5.65:1 on --bg-0.
+   All other --fg-* and every --lvl-* on --bg-0 pass unchanged
+   (--lvl-w on --bg-0 = 8.8:1, --lvl-e = 5.9:1, --lvl-v = 6.6:1).
+   ============================================================ */
+:root {
+  /* surfaces */
+  --bg-0: #1b1d21;
+  --bg-1: #22252a;
+  --bg-2: #2a2e34;
+  --bg-3: #33383f;
+  --line-0: #2f343b;
+  --line-1: #3e444d;
+
+  /* text */
+  --fg-0: #e6e8eb;
+  --fg-1: #aeb4bd;
+  --fg-2: #8f969f;
+  --fg-3: #545b64;
+
+  /* log levels */
+  --lvl-v: #9aa3ad;
+  --lvl-d: #7aa6d9;
+  --lvl-i: #8fbf7f;
+  --lvl-w: #d9b94a;
+  --lvl-e: #f0736e;
+
+  /* severities */
+  --sev-critical: #e5534b;
+  --sev-high:     #e8873a;
+  --sev-medium:   #d9b94a;
+  --sev-low:      #6f8fb0;
+  --sev-clean:    #4a5058;
+
+  /* functional */
+  --focus: #8fb3e6;
+  --selection: #2f4a6b;
+  --match: #7a6a2a;
+  --match-current: #b39a3a;
+  --danger: #e5534b;
+  --ok: #8fbf7f;
+
+  /* type */
+  --font-ui:   system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --t-xs: 11px/16px;
+  --t-sm: 12.5px/18px;
+  --t-md: 14px/20px;
+  --t-lg: 16px/22px;
+  --t-xl: 20px/26px;
+  --t-log: 12.5px/20px;
+
+  /* space, radius, misc */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  --r-1: 3px;
+  --r-2: 6px;
+  --nav-h: 44px;
+  --filter-h: 40px;
+  --gutter-w: 64px;
+  --z-drawer: 20; --z-tooltip: 30; --z-overlay: 40;
+}

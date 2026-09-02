@@ -1,0 +1,48 @@
+/* ============================================================
+   Sift — app-extra.css
+   Rules the real pages need that the mockups expressed with
+   mockup-only scaffolding (.artboard, .mock-*). Concatenated after
+   components.css by `make css`.
+   ============================================================ */
+
+/* app shell: the mockups' .artboard */
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.shell.fixed { height: 100vh; overflow: hidden; }
+.page.fill { flex: 1; min-height: 0; gap: var(--s-3); }
+
+/* tab panels on the submission page: each fills the remaining height */
+.tabpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tabpanel.scroll { overflow: auto; }
+[hidden] { display: none !important; }
+
+/* the events tab (full width) reuses the docked list's styles */
+.tabpanel > .events { width: auto; border-left: 0; flex: 1; }
+
+/* header panel collapse */
+.panel.collapsed > .meta:not(:first-child), .panel.collapsed > .quote { display: none; }
+
+/* the viewer shows one sentence when the lines API has nothing to give */
+.viewer .viewer-notice { padding: var(--s-4); color: var(--fg-1); font: var(--t-md) var(--font-ui); white-space: normal; }
+
+/* datetime rendered server-side in UTC, re-rendered locally by JS */
+time[data-local] { cursor: default; }
+
+/* the icon sprite: the mockups positioned it inline; CSP forbids that */
+.sprite { position: absolute; width: 0; height: 0; }
+
+/* submission page bits the mockup expressed inline */
+.header-panel { padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: 6px; }
+.header-panel .collapse { margin-left: auto; }
+.search-wide { min-width: 320px; }
+.chip-input { height: 24px; width: 140px; font: var(--t-sm) var(--font-ui); padding: 0 var(--s-2); }
+.select select { appearance: none; -webkit-appearance: none; background: none; border: 0; color: var(--fg-0); font: inherit; padding-right: 18px; outline: 0; cursor: pointer; }
+.select select option { background: var(--bg-2); }
+.section-pane h3.muted { font: var(--t-sm) var(--font-ui); margin: var(--s-3) 0 var(--s-1); }
+.kv-table { max-width: 720px; margin-bottom: var(--s-2); }
+.metrics-table { max-width: 720px; }
+.small { font: var(--t-sm) var(--font-ui); }
+.warnings { color: var(--fg-2); font: var(--t-sm) var(--font-ui); flex: none; }
+.warnings ul { margin: var(--s-1) 0 0; padding-left: var(--s-4); color: var(--fg-1); }
+.drawer .viewer.mini { max-height: 200px; }
+.drawer-actions { display: flex; gap: var(--s-2); }
+.viewer-toolbar .notice { margin-top: 2px; }

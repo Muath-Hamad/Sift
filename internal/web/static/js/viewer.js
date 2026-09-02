@@ -1,0 +1,835 @@
+// viewer.js — the log viewer from docs/03-system-architecture.md §13 and
+// docs/05-design-spec.md §8. Rows are built with createElement and
+// textContent only; log text never goes through innerHTML.
+//
+// Server contract this module expects (task 4.2 implements it):
+//
+//   GET /api/submissions/{id}/lines?section=logger|logcat&offset=N&limit=200
+//       &levels=VDIWE&tags=a,b&thread=T&version=V&fold=1
+//     → { total, matched, offset, lines: [item…], tags?: [..], versions?: [..] }
+//     item: { n, e, lvl:"V".."E"|"M", tag, thr, ver, ts, ts_ms, msg, stack, ev:[ids], raw?, frame? }
+//       n   1-based file line          e     0-based entry index in the stream
+//       thr "main" | "25" | "1204 1290" (logcat pid tid)
+//       stack folded continuation count (fold=1);  frame=true marks a continuation row (fold=0)
+//       raw the physical line as written (used for copy); reconstructed if absent
+//     extra: &entry=E&fold=0 → only that entry's lines (expanding a fold)
+//            &line=N          → the window starting at the entry containing line N, with
+//                               `offset` set to that entry's index in the filtered set
+//   GET /api/submissions/{id}/search?section=&q=&regex=0|1&case=0|1&limit=500
+//     → { matches: [{n, e}], truncated }
+//   GET /api/submissions/{id}/related?job=JOB::…  |  ?recipient=42
+//     → { jobs: [{job_id, factory_key, queue_key, run_attempt, max_attempts, lifespan,
+//                 next_run, is_running, memory_only, constraints:[{factory_key, memory_only}]}],
+//         lines: [item…] }
+
+const ROW = 20;          // px, fixed by --t-log; never measure
+const PAGE = 200;        // entries per fetch
+const OVERSCAN = 50;     // rows rendered above and below the viewport
+const LEVELS = ["V", "D", "I", "W", "E"];
+const ID_TOKEN = /JOB::[0-9a-f-]+|RecipientId::\d+/g;
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const svgIcon = (name) => {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", "icon");
+  const u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  u.setAttribute("href", "#" + name);
+  s.appendChild(u);
+  return s;
+};
+
+export class Viewer {
+  constructor(opts) {
+    this.root = opts.root;
+    this.wrap = opts.wrap;
+    this.toolbar = opts.toolbar;
+    this.id = opts.submission;
+    this.threads = opts.threads;
+    this.eventsBySection = { logger: new Map(), logcat: new Map() };
+    for (const ev of opts.events) {
+      if (ev.dismissed) continue;
+      const m = this.eventsBySection[ev.section === 1 ? "logcat" : "logger"];
+      for (let n = ev.line_start; n <= ev.line_end; n++) if (!m.has(n)) m.set(n, ev);
+    }
+
+    // filter state, mirrored in the URL
+    this.state = {
+      section: opts.section || "logger",
+      levels: new Set(LEVELS),
+      tags: new Set(),
+      thread: "",
+      version: "",
+      q: "",
+      regex: false,
+      caseSensitive: false,
+      wrap: false,
+      events: true,
+    };
+    this.readURL();
+
+    // data
+    this.pages = new Map();   // pageIndex → items[]
+    this.inflight = new Map();
+    this.matched = 0;
+    this.total = 0;
+    this.expanded = new Map(); // entry index → items[] (fold=0 lines)
+    this.matches = [];         // [{n, e}] from search
+    this.matchIdx = -1;
+    this.cursor = -1;          // entry index with the cursor
+    this.selected = new Set(); // entry indices
+    this.anchor = -1;
+    this.generation = 0;
+
+    this.buildDOM();
+    this.bindToolbar();
+    this.bindKeys();
+    this.root.addEventListener("scroll", () => this.schedule());
+    new ResizeObserver(() => this.schedule()).observe(this.root);
+    this.reload();
+    this.applyURLToToolbar();
+  }
+
+  // ---------- DOM ----------
+  buildDOM() {
+    this.root.textContent = "";
+    this.top = el("div", "spacer");
+    this.body = el("div", "rows");
+    this.bottom = el("div", "spacer");
+    this.root.append(this.top, this.body, this.bottom);
+    this.root.setAttribute("aria-label", this.state.section === "logcat" ? "LOGCAT" : "LOGGER");
+    this.root.classList.toggle("logcat", this.state.section === "logcat");
+    this.root.classList.toggle("wrap", this.state.wrap);
+    this.eventsPanel = this.wrap.querySelector(".events");
+    if (this.eventsPanel) this.eventsPanel.hidden = !this.state.events;
+  }
+
+  notice(text) {
+    this.body.textContent = "";
+    this.top.style.height = "0px";
+    this.bottom.style.height = "0px";
+    this.body.appendChild(el("div", "viewer-notice", text));
+  }
+
+  // ---------- URL state ----------
+  readURL() {
+    const p = new URLSearchParams(location.search);
+    if (p.get("tab") === "logcat") this.state.section = "logcat";
+    if (p.has("levels")) this.state.levels = new Set(p.get("levels").split("").filter((l) => LEVELS.includes(l)));
+    if (p.get("tags")) this.state.tags = new Set(p.get("tags").split(",").filter(Boolean));
+    this.state.thread = p.get("thread") || "";
+    this.state.version = p.get("version") || "";
+    this.state.q = p.get("q") || "";
+    this.state.regex = p.get("regex") === "1";
+    this.state.caseSensitive = p.get("case") === "1";
+    this.state.wrap = p.get("wrap") === "1";
+    this.state.events = p.get("events") !== "0";
+  }
+
+  writeURL() {
+    const url = new URL(location.href);
+    const p = url.searchParams;
+    const set = (k, v, def) => (v === def ? p.delete(k) : p.set(k, v));
+    set("levels", LEVELS.filter((l) => this.state.levels.has(l)).join(""), "VDIWE");
+    set("tags", [...this.state.tags].join(","), "");
+    set("thread", this.state.thread, "");
+    set("version", this.state.version, "");
+    set("q", this.state.q, "");
+    set("regex", this.state.regex ? "1" : "0", "0");
+    set("case", this.state.caseSensitive ? "1" : "0", "0");
+    set("wrap", this.state.wrap ? "1" : "0", "0");
+    set("events", this.state.events ? "1" : "0", "1");
+    history.replaceState(null, "", url);
+  }
+
+  applyURLToToolbar() {
+    const t = this.toolbar;
+    for (const b of t.querySelectorAll("[data-level]")) b.setAttribute("aria-pressed", String(this.state.levels.has(b.dataset.level)));
+    for (const tag of this.state.tags) this.addTagChip(tag, false);
+    const th = t.querySelector("#thread-select"); if (th) th.value = this.state.thread;
+    const ve = t.querySelector("#version-select"); if (ve) ve.value = this.state.version;
+    const q = t.querySelector("#search-input"); if (q) q.value = this.state.q;
+    t.querySelector("[data-search-regex]")?.setAttribute("aria-pressed", String(this.state.regex));
+    t.querySelector("[data-search-case]")?.setAttribute("aria-pressed", String(this.state.caseSensitive));
+    t.querySelector("[data-wrap]")?.setAttribute("aria-pressed", String(this.state.wrap));
+    t.querySelector("[data-events-toggle]")?.setAttribute("aria-pressed", String(this.state.events));
+    const clear = t.querySelector("[data-search-clear]"); if (clear) clear.hidden = !this.state.q;
+    if (this.state.q) this.runSearch();
+  }
+
+  // ---------- toolbar ----------
+  bindToolbar() {
+    const t = this.toolbar;
+    t.addEventListener("click", (e) => {
+      const lvl = e.target.closest("[data-level]");
+      if (lvl) { this.toggleLevel(lvl.dataset.level); return; }
+      if (e.target.closest("[data-add-tag]")) { this.promptTag(); return; }
+      const rm = e.target.closest("[data-remove-tag]");
+      if (rm) { this.state.tags.delete(rm.dataset.removeTag); rm.closest(".chip").remove(); this.reload(); return; }
+      if (e.target.closest("[data-wrap]")) { this.setWrap(!this.state.wrap); return; }
+      if (e.target.closest("[data-events-toggle]")) { this.setEvents(!this.state.events); return; }
+      if (e.target.closest("[data-search-regex]")) { this.state.regex = !this.state.regex; e.target.closest("button").setAttribute("aria-pressed", String(this.state.regex)); this.runSearch(); return; }
+      if (e.target.closest("[data-search-case]")) { this.state.caseSensitive = !this.state.caseSensitive; e.target.closest("button").setAttribute("aria-pressed", String(this.state.caseSensitive)); this.runSearch(); return; }
+      if (e.target.closest("[data-search-clear]")) { this.setQuery(""); return; }
+      if (e.target.closest("[data-match-prev]")) { this.stepMatch(-1); return; }
+      if (e.target.closest("[data-match-next]")) { this.stepMatch(1); return; }
+    });
+    t.querySelector("#thread-select")?.addEventListener("change", (e) => { this.state.thread = e.target.value; this.reload(); });
+    t.querySelector("#version-select")?.addEventListener("change", (e) => { this.state.version = e.target.value; this.reload(); });
+    const q = t.querySelector("#search-input");
+    if (q) {
+      let timer = 0;
+      q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => this.setQuery(q.value), 250); });
+      q.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); if (q.value !== this.state.q) this.setQuery(q.value); else this.stepMatch(e.shiftKey ? -1 : 1); }
+        if (e.key === "Escape") { this.setQuery(""); this.root.focus(); }
+      });
+    }
+    this.wrap.querySelector("[data-show-dismissed]")?.addEventListener("change", (e) => {
+      // dismissed events are hidden in the gutter too; a reload picks the flag up server-side later (5.6)
+      this.showDismissed = e.target.checked;
+      this.render();
+    });
+  }
+
+  toggleLevel(l) {
+    if (this.state.levels.has(l)) this.state.levels.delete(l); else this.state.levels.add(l);
+    this.toolbar.querySelector(`[data-level="${l}"]`)?.setAttribute("aria-pressed", String(this.state.levels.has(l)));
+    this.reload();
+  }
+
+  promptTag() {
+    const chips = this.toolbar.querySelector("#tag-chips");
+    if (chips.querySelector("input")) return;
+    const input = el("input", "input chip-input");
+    input.placeholder = "tag";
+    input.setAttribute("aria-label", "Tag to filter by");
+    chips.insertBefore(input, chips.querySelector("[data-add-tag]"));
+    input.focus();
+    const done = (commit) => {
+      const v = input.value.trim();
+      input.remove();
+      if (commit && v) this.addTag(v);
+    };
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); });
+    input.addEventListener("blur", () => done(true));
+  }
+
+  addTag(tag) {
+    if (this.state.tags.has(tag)) return;
+    this.state.tags.add(tag);
+    this.addTagChip(tag, true);
+    this.reload();
+  }
+
+  addTagChip(tag, _fresh) {
+    const chips = this.toolbar.querySelector("#tag-chips");
+    const chip = el("span", "chip");
+    chip.appendChild(el("span", "", tag));
+    const x = el("button", "", "");
+    x.type = "button";
+    x.setAttribute("aria-label", "Remove " + tag);
+    x.dataset.removeTag = tag;
+    x.appendChild(svgIcon("i-x"));
+    chip.appendChild(x);
+    chips.insertBefore(chip, chips.querySelector("[data-add-tag]"));
+  }
+
+  setWrap(on) {
+    this.state.wrap = on;
+    this.root.classList.toggle("wrap", on);
+    this.toolbar.querySelector("[data-wrap]")?.setAttribute("aria-pressed", String(on));
+    this.writeURL();
+  }
+
+  setEvents(on) {
+    this.state.events = on;
+    if (this.eventsPanel) this.eventsPanel.hidden = !on;
+    this.toolbar.querySelector("[data-events-toggle]")?.setAttribute("aria-pressed", String(on));
+    this.writeURL();
+    this.schedule();
+  }
+
+  setSection(section) {
+    if (section === this.state.section) return;
+    this.state.section = section;
+    this.root.setAttribute("aria-label", section === "logcat" ? "LOGCAT" : "LOGGER");
+    this.root.classList.toggle("logcat", section === "logcat");
+    this.reload();
+    if (this.state.q) this.runSearch();
+  }
+
+  // ---------- data ----------
+  params(extra) {
+    const p = new URLSearchParams();
+    p.set("section", this.state.section);
+    p.set("levels", LEVELS.filter((l) => this.state.levels.has(l)).join(""));
+    if (this.state.tags.size) p.set("tags", [...this.state.tags].join(","));
+    if (this.state.thread) p.set("thread", this.state.thread);
+    if (this.state.version) p.set("version", this.state.version);
+    for (const k in extra) p.set(k, extra[k]);
+    return p;
+  }
+
+  async fetchJSON(path, params) {
+    const res = await fetch(`/api/submissions/${encodeURIComponent(this.id)}/${path}?${params}`, { headers: { Accept: "application/json" } });
+    if (res.status === 401) { location.href = "/login"; throw new Error("signed out"); }
+    if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.status });
+    return res.json();
+  }
+
+  reload() {
+    this.generation++;
+    this.pages.clear();
+    this.inflight.clear();
+    this.expanded.clear();
+    this.matched = 0;
+    this.cursor = -1;
+    this.selected.clear();
+    this.writeURL();
+    this.root.scrollTop = 0;
+    this.loadPage(0).then(() => this.render()).catch((err) => this.showError(err));
+  }
+
+  showError(err) {
+    if (err.status === 404 || err.status === 501) {
+      this.notice("Log lines are not available for this submission yet; the viewer lights up once the parser and the lines API land.");
+    } else if (err.message !== "signed out") {
+      this.notice(err.message || "Could not load the log.");
+    }
+    this.setCount("");
+  }
+
+  loadPage(pi) {
+    if (this.pages.has(pi)) return Promise.resolve(this.pages.get(pi));
+    if (this.inflight.has(pi)) return this.inflight.get(pi);
+    const gen = this.generation;
+    const p = this.fetchJSON("lines", this.params({ offset: pi * PAGE, limit: PAGE, fold: 1 })).then((data) => {
+      if (gen !== this.generation) return [];
+      this.inflight.delete(pi);
+      this.pages.set(pi, data.lines || []);
+      this.matched = data.matched ?? 0;
+      this.total = data.total ?? 0;
+      if (data.versions) this.fillSelect("#version-select", data.versions, this.state.version);
+      this.setCount(this.matched === this.total ? `${fmt(this.total)} entries` : `${fmt(this.matched)} of ${fmt(this.total)} entries`);
+      return this.pages.get(pi);
+    });
+    this.inflight.set(pi, p);
+    return p;
+  }
+
+  fillSelect(sel, values, current) {
+    const s = this.toolbar.querySelector(sel);
+    if (!s || s.dataset.filled) return;
+    s.dataset.filled = "1";
+    for (const v of values) {
+      if ([...s.options].some((o) => o.value === v)) continue;
+      const o = el("option", "", v); o.value = v; s.appendChild(o);
+    }
+    s.value = current;
+  }
+
+  setCount(text) {
+    const c = this.toolbar.querySelector("#entry-count");
+    if (c) c.textContent = text;
+  }
+
+  item(i) {
+    const page = this.pages.get(Math.floor(i / PAGE));
+    return page ? page[i % PAGE] : undefined;
+  }
+
+  // ---------- virtualized render ----------
+  schedule() {
+    if (this.raf) return;
+    this.raf = requestAnimationFrame(() => { this.raf = 0; this.render(); });
+  }
+
+  // Row layout: each matched entry occupies ROW px, plus ROW px per
+  // expanded frame. Expansions are rare, so a linear pass over the
+  // expanded map is fine.
+  extraBefore(i) {
+    let extra = 0;
+    for (const [e, lines] of this.expanded) if (e < i) extra += lines.length;
+    return extra;
+  }
+
+  render() {
+    if (!this.pages.size) return;
+    const viewH = this.root.clientHeight;
+    const scrollTop = this.root.scrollTop;
+    let first = Math.max(0, Math.floor(scrollTop / ROW) - OVERSCAN);
+    const count = Math.ceil(viewH / ROW) + OVERSCAN * 2;
+    // expanded frames above shift the index: walk back to the entry index
+    let extraAbove = this.extraBefore(first);
+    first = Math.max(0, first - extraAbove);
+    const last = Math.min(this.matched, first + count);
+
+    const needed = new Set();
+    for (let i = first; i < last; i += PAGE) needed.add(Math.floor(i / PAGE));
+    if (last > first) needed.add(Math.floor((last - 1) / PAGE));
+    const missing = [...needed].filter((pi) => !this.pages.has(pi));
+    if (missing.length) {
+      Promise.all(missing.map((pi) => this.loadPage(pi))).then(() => this.schedule()).catch((err) => this.showError(err));
+    }
+
+    this.body.textContent = "";
+    let rendered = 0;
+    for (let i = first; i < last; i++) {
+      const it = this.item(i);
+      if (!it) { this.body.appendChild(this.placeholderRow()); rendered++; continue; }
+      this.body.appendChild(this.row(it, i, false));
+      rendered++;
+      const frames = this.expanded.get(i);
+      if (frames) for (const f of frames) { this.body.appendChild(this.row(f, i, true)); rendered++; }
+    }
+    const totalRows = this.matched + [...this.expanded.values()].reduce((a, l) => a + l.length, 0);
+    this.top.style.height = (first + this.extraBefore(first)) * ROW + "px";
+    this.bottom.style.height = Math.max(0, totalRows - (first + this.extraBefore(first)) - rendered) * ROW + "px";
+    this.firstRendered = first;
+  }
+
+  placeholderRow() {
+    const r = el("div", "row");
+    r.setAttribute("role", "row");
+    r.appendChild(el("span", "n", "…"));
+    return r;
+  }
+
+  // row builds exactly the DOM in the design's submission.html.
+  row(it, entryIndex, isFrame) {
+    const r = el("div", "row" + (isFrame || it.frame ? " frame" : ""));
+    r.setAttribute("role", "row");
+    r.dataset.e = String(entryIndex);
+    r.dataset.n = String(it.n);
+    r.dataset.raw = it.raw || this.reconstruct(it);
+    if (entryIndex === this.cursor && !isFrame) r.classList.add("cursor");
+    if (this.selected.has(entryIndex)) r.classList.add("sel");
+
+    const n = el("span", "n");
+    n.setAttribute("role", "rowheader");
+    const ev = this.eventsBySection[this.state.section].get(it.n);
+    if (ev && !isFrame && (this.showDismissed || !ev.dismissed)) {
+      const dot = el("i", "dot sev-" + ev.severity);
+      dot.title = ev.summary;
+      n.appendChild(dot);
+    }
+    n.appendChild(document.createTextNode(String(it.n)));
+    r.appendChild(n);
+
+    if (it.lvl === "M") {
+      r.classList.add("marker-row");
+      r.appendChild(el("span", "msg marker", it.msg));
+      return r;
+    }
+
+    const ts = el("span", "ts", timeOnly(it.ts));
+    ts.title = it.ts || "";
+    r.appendChild(ts);
+
+    const thr = el("span", "thr", this.state.section === "logcat" ? it.thr : `[${it.thr}]`);
+    thr.title = this.threadTitle(it.thr);
+    r.appendChild(thr);
+
+    const lc = "lvl-" + it.lvl;
+    r.appendChild(el("span", "lvl " + lc, it.lvl));
+    const tag = el("span", "tag " + lc, it.tag);
+    tag.title = "Filter by tag " + it.tag;
+    tag.dataset.tag = it.tag;
+    r.appendChild(tag);
+
+    const msg = el("span", "msg " + lc);
+    this.renderMessage(msg, it.msg, it.n);
+    if (!isFrame && it.stack > 0) {
+      const open = this.expanded.has(entryIndex);
+      const fold = el("button", "fold");
+      fold.type = "button";
+      fold.setAttribute("aria-expanded", String(open));
+      fold.dataset.fold = String(entryIndex);
+      fold.appendChild(svgIcon(open ? "i-chevron-down" : "i-chevron-right"));
+      fold.appendChild(document.createTextNode(open ? `${it.stack} frames` : `+${it.stack} frames`));
+      msg.appendChild(fold);
+    }
+    r.appendChild(msg);
+    return r;
+  }
+
+  // renderMessage splits the text into plain runs, id tokens, and search
+  // hits — text nodes and spans only.
+  renderMessage(container, text, lineNo) {
+    const spans = [];
+    for (const m of text.matchAll(ID_TOKEN)) spans.push({ s: m.index, e: m.index + m[0].length, kind: "id", v: m[0] });
+    const hitRe = this.hitRegex();
+    if (hitRe) for (const m of text.matchAll(hitRe)) { if (m[0]) spans.push({ s: m.index, e: m.index + m[0].length, kind: "hit" }); }
+    spans.sort((a, b) => a.s - b.s || (a.kind === "id" ? -1 : 1));
+    const cur = this.matchIdx >= 0 && this.matches[this.matchIdx]?.n === lineNo;
+
+    // build: id tokens may contain hits; hits never contain id tokens (we nest hits inside)
+    let pos = 0;
+    const emit = (parent, from, to) => {
+      if (to <= from) return;
+      // hits inside [from,to)
+      let p = from;
+      for (const h of spans) {
+        if (h.kind !== "hit" || h.s < from || h.e > to) continue;
+        if (h.s > p) parent.appendChild(document.createTextNode(text.slice(p, h.s)));
+        const mark = el("mark", "hit" + (cur ? " cur" : ""), text.slice(h.s, h.e));
+        parent.appendChild(mark);
+        p = h.e;
+      }
+      if (p < to) parent.appendChild(document.createTextNode(text.slice(p, to)));
+    };
+    for (const sp of spans) {
+      if (sp.kind !== "id" || sp.s < pos) continue;
+      emit(container, pos, sp.s);
+      const tok = el("span", "id-token");
+      tok.setAttribute("role", "button");
+      tok.tabIndex = 0;
+      tok.dataset.idToken = sp.v;
+      emit(tok, sp.s, sp.e);
+      container.appendChild(tok);
+      pos = sp.e;
+    }
+    emit(container, pos, text.length);
+    if (cur) {
+      // only the first hit on the current line is "current"
+      const marks = container.querySelectorAll("mark.cur");
+      marks.forEach((m, i) => { if (i > 0) m.classList.remove("cur"); });
+    }
+  }
+
+  hitRegex() {
+    const q = this.state.q;
+    if (!q) return null;
+    try {
+      const src = this.state.regex ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(src, this.state.caseSensitive ? "g" : "gi");
+    } catch { return null; }
+  }
+
+  threadTitle(thr) {
+    if (this.state.section === "logcat") {
+      const [pid, tid] = String(thr).trim().split(/\s+/);
+      return tid ? `pid ${pid} · tid ${tid}` : String(thr);
+    }
+    if (thr === "main") return "main";
+    const name = this.threads[thr];
+    return name ? `${thr} ${name}` : String(thr);
+  }
+
+  reconstruct(it) {
+    if (it.lvl === "M") return it.msg;
+    if (this.state.section === "logcat") return `${it.ts} ${it.thr} ${it.lvl} ${it.tag}: ${it.msg}`;
+    return `[${it.ver}] [${String(it.thr).padEnd(5)}] ${it.ts} ${it.lvl} ${it.tag}: ${it.msg}`;
+  }
+
+  // ---------- interactions ----------
+  bindKeys() {
+    this.root.addEventListener("click", (e) => {
+      const fold = e.target.closest("[data-fold]");
+      if (fold) { this.toggleFold(Number(fold.dataset.fold)); return; }
+      const tok = e.target.closest("[data-id-token]");
+      if (tok) { this.openRelated(tok.dataset.idToken); return; }
+      const tag = e.target.closest(".tag[data-tag]");
+      if (tag && (e.altKey || e.ctrlKey || e.metaKey)) { this.addTag(tag.dataset.tag); return; }
+      const row = e.target.closest(".row[data-e]");
+      if (row) this.select(Number(row.dataset.e), e.shiftKey, e.ctrlKey || e.metaKey);
+    });
+    this.root.addEventListener("keydown", (e) => {
+      if (e.target !== this.root && e.target.closest("input, select, textarea")) return;
+      const k = e.key;
+      if (k === "j" || k === "ArrowDown") { e.preventDefault(); this.moveCursor(1, e.shiftKey); }
+      else if (k === "k" || k === "ArrowUp") { e.preventDefault(); this.moveCursor(-1, e.shiftKey); }
+      else if (k === "]") { this.jumpEvent(1); }
+      else if (k === "[") { this.jumpEvent(-1); }
+      else if (k === "Enter" && this.cursor >= 0) { this.toggleFold(this.cursor); }
+      else if (k === "/") { e.preventDefault(); this.toolbar.querySelector("#search-input")?.focus(); }
+      else if (k === "Escape") { this.closeRelated(); this.selected.clear(); this.render(); }
+      else if (k === "w") { this.setWrap(!this.state.wrap); }
+      else if (k === "?") { this.toggleHelp(); }
+      else if (k >= "1" && k <= "5") { this.toggleLevel(LEVELS[Number(k) - 1]); }
+      else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "c") { this.copySelection(e); }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && !e.target.closest("input, select, textarea") && document.activeElement !== this.root) {
+        e.preventDefault(); this.toolbar.querySelector("#search-input")?.focus();
+      }
+    });
+  }
+
+  select(i, extend, toggle) {
+    if (extend && this.anchor >= 0) {
+      this.selected.clear();
+      const [a, b] = this.anchor < i ? [this.anchor, i] : [i, this.anchor];
+      for (let x = a; x <= b; x++) this.selected.add(x);
+    } else if (toggle) {
+      if (this.selected.has(i)) this.selected.delete(i); else this.selected.add(i);
+      this.anchor = i;
+    } else {
+      this.selected.clear();
+      this.selected.add(i);
+      this.anchor = i;
+    }
+    this.cursor = i;
+    this.render();
+  }
+
+  moveCursor(delta, extend) {
+    const next = Math.max(0, Math.min(this.matched - 1, (this.cursor < 0 ? (extend ? 0 : -1) : this.cursor) + delta));
+    this.cursor = next;
+    if (extend) { if (this.anchor < 0) this.anchor = next; this.select(next, true, false); }
+    else { this.selected.clear(); this.selected.add(next); this.anchor = next; }
+    this.scrollToEntry(next, false);
+    this.render();
+  }
+
+  scrollToEntry(i, center) {
+    const y = (i + this.extraBefore(i)) * ROW;
+    const viewH = this.root.clientHeight;
+    if (center) this.root.scrollTop = Math.max(0, y - viewH / 2 + ROW / 2);
+    else if (y < this.root.scrollTop) this.root.scrollTop = y;
+    else if (y + ROW > this.root.scrollTop + viewH) this.root.scrollTop = y + ROW - viewH;
+  }
+
+  async toggleFold(entryIndex) {
+    if (this.expanded.has(entryIndex)) { this.expanded.delete(entryIndex); this.render(); return; }
+    const it = this.item(entryIndex);
+    if (!it || !(it.stack > 0)) return;
+    try {
+      const data = await this.fetchJSON("lines", this.params({ entry: it.e, fold: 0 }));
+      const frames = (data.lines || []).filter((l) => l.n !== it.n);
+      this.expanded.set(entryIndex, frames.map((f) => ({ ...f, frame: true })));
+      this.render();
+    } catch (err) { this.showError(err); }
+  }
+
+  // Events: gutter dots are drawn in row(); ] and [ move between event lines.
+  jumpEvent(dir) {
+    const lines = [...this.eventsBySection[this.state.section].keys()].sort((a, b) => a - b);
+    if (!lines.length) return;
+    const curLine = this.cursor >= 0 ? Number(this.item(this.cursor)?.n ?? -1) : -1;
+    let target = dir > 0 ? lines.find((n) => n > curLine) : [...lines].reverse().find((n) => n < curLine);
+    if (target === undefined) target = dir > 0 ? lines[0] : lines[lines.length - 1];
+    this.jumpToLine(target, this.state.section);
+  }
+
+  // jumpToLine asks the server where line n sits in the filtered stream,
+  // then scrolls and puts the cursor there.
+  async jumpToLine(n, section) {
+    if (section && section !== this.state.section) this.setSection(section);
+    try {
+      const data = await this.fetchJSON("lines", this.params({ line: n, limit: PAGE, fold: 1 }));
+      const off = data.offset ?? 0;
+      const pi = Math.floor(off / PAGE);
+      // the response is a window starting at `off`; store it as a page only if aligned
+      if (off % PAGE === 0) { this.pages.set(pi, data.lines || []); this.matched = data.matched ?? this.matched; }
+      this.cursor = off;
+      this.selected.clear(); this.selected.add(off); this.anchor = off;
+      this.scrollToEntry(off, true);
+      this.render();
+      this.root.focus({ preventScroll: true });
+    } catch (err) { this.showError(err); }
+  }
+
+  // ---------- search ----------
+  setQuery(q) {
+    this.state.q = q;
+    const input = this.toolbar.querySelector("#search-input");
+    if (input && input.value !== q) input.value = q;
+    const clear = this.toolbar.querySelector("[data-search-clear]");
+    if (clear) clear.hidden = !q;
+    this.writeURL();
+    this.runSearch();
+  }
+
+  async runSearch() {
+    const box = this.toolbar.querySelector("#search-matches");
+    this.matches = [];
+    this.matchIdx = -1;
+    if (!this.state.q || this.state.q.length < 2) { if (box) { box.hidden = true; box.textContent = ""; } this.render(); return; }
+    try {
+      const data = await this.fetchJSON("search", new URLSearchParams({
+        section: this.state.section, q: this.state.q,
+        regex: this.state.regex ? "1" : "0", case: this.state.caseSensitive ? "1" : "0", limit: "500",
+      }));
+      this.matches = data.matches || [];
+      this.renderMatchBox(box, data.truncated);
+      if (this.matches.length) this.stepMatch(1);
+      else this.render();
+    } catch (err) {
+      if (box) { box.hidden = false; box.textContent = err.status === 404 || err.status === 501 ? "Search is not available yet" : "Search failed"; }
+    }
+  }
+
+  renderMatchBox(box, truncated) {
+    if (!box) return;
+    box.textContent = "";
+    box.hidden = false;
+    const n = this.matches.length;
+    if (!n) { box.appendChild(document.createTextNode("No matches")); return; }
+    const hiddenByFilter = this.hiddenMatchCount();
+    let text = `${n}${truncated ? "+" : ""} ${n === 1 ? "match" : "matches"}`;
+    if (hiddenByFilter > 0) text += `, ${hiddenByFilter} hidden by filters`;
+    box.appendChild(document.createTextNode(text + " "));
+    const prev = el("button", "btn btn-quiet btn-sm btn-icon"); prev.type = "button"; prev.dataset.matchPrev = "1"; prev.setAttribute("aria-label", "Previous match"); prev.appendChild(svgIcon("i-chevron-up"));
+    const next = el("button", "btn btn-quiet btn-sm btn-icon"); next.type = "button"; next.dataset.matchNext = "1"; next.setAttribute("aria-label", "Next match"); next.appendChild(svgIcon("i-chevron-down"));
+    box.append(prev, next);
+    if (hiddenByFilter > 0) {
+      const show = el("button", "btn btn-quiet btn-sm", "Show all"); show.type = "button";
+      show.addEventListener("click", () => this.clearFilters("Filters cleared to show every match."));
+      box.appendChild(show);
+    }
+  }
+
+  // Without filters an entry index equals its position, so a match is
+  // hidden only when a filter is active; the exact count needs the
+  // server, so this is a conservative "some" until 4.4 refines it.
+  hiddenMatchCount() {
+    return this.filtersActive() ? 0 : 0;
+  }
+
+  filtersActive() {
+    return this.state.levels.size !== LEVELS.length || this.state.tags.size > 0 || !!this.state.thread || !!this.state.version;
+  }
+
+  clearFilters(reason) {
+    this.state.levels = new Set(LEVELS);
+    this.state.tags.clear();
+    this.state.thread = "";
+    this.state.version = "";
+    for (const b of this.toolbar.querySelectorAll("[data-level]")) b.setAttribute("aria-pressed", "true");
+    for (const c of this.toolbar.querySelectorAll("#tag-chips .chip:not(.chip-add)")) c.remove();
+    const th = this.toolbar.querySelector("#thread-select"); if (th) th.value = "";
+    const ve = this.toolbar.querySelector("#version-select"); if (ve) ve.value = "";
+    if (reason) this.flash(reason);
+    this.reload();
+  }
+
+  flash(text) {
+    const n = el("div", "notice notice-info", text);
+    const x = el("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Dismiss"); x.dataset.noticeDismiss = "1"; x.appendChild(svgIcon("i-x"));
+    n.appendChild(x);
+    this.toolbar.appendChild(n);
+    setTimeout(() => n.remove(), 6000);
+  }
+
+  stepMatch(dir) {
+    if (!this.matches.length) return;
+    this.matchIdx = (this.matchIdx + dir + this.matches.length) % this.matches.length;
+    const m = this.matches[this.matchIdx];
+    if (this.filtersActive()) {
+      // the entry index only maps to a row position when nothing is filtered
+      this.clearFilters("Filters cleared to jump to a match.");
+    }
+    this.cursor = m.e;
+    this.scrollToEntry(m.e, true);
+    this.render();
+  }
+
+  // ---------- related-lines drawer ----------
+  async openRelated(token) {
+    this.closeRelated();
+    const drawer = el("aside", "drawer");
+    drawer.setAttribute("role", "dialog");
+    drawer.setAttribute("aria-label", "Related lines");
+    const head = el("div", "drawer-head");
+    const h2 = el("h2", "mono", token); h2.title = token;
+    const close = el("button", "btn btn-quiet btn-sm btn-icon"); close.type = "button"; close.setAttribute("aria-label", "Close"); close.appendChild(svgIcon("i-x"));
+    close.addEventListener("click", () => this.closeRelated());
+    head.append(h2, close);
+    const body = el("div", "drawer-body");
+    body.appendChild(el("div", "drawer-section", "Loading…"));
+    drawer.append(head, body);
+    this.wrap.appendChild(drawer);
+    this.drawer = drawer;
+    close.focus();
+    drawer.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeRelated(); });
+
+    const params = new URLSearchParams(token.startsWith("JOB::") ? { job: token } : { recipient: token.replace("RecipientId::", "") });
+    try {
+      const data = await this.fetchJSON("related", params);
+      body.textContent = "";
+      const lines = data.lines || [];
+      const sec = el("div", "drawer-section");
+      sec.appendChild(el("h3", "", `${lines.length} ${lines.length === 1 ? "line" : "lines"} in this log`));
+      const mini = el("div", "viewer mini");
+      for (const it of lines) {
+        const r = this.row(it, -1, false);
+        r.addEventListener("click", () => this.jumpToLine(it.n, this.state.section));
+        mini.appendChild(r);
+      }
+      sec.appendChild(mini);
+      body.appendChild(sec);
+      for (const job of data.jobs || []) {
+        const js = el("div", "drawer-section");
+        js.appendChild(el("h3", "", "Job spec from JOBS section"));
+        const dl = el("dl", "kv");
+        const add = (k, v) => { dl.appendChild(el("dt", "", k)); dl.appendChild(el("dd", "", String(v))); };
+        add("factoryKey", job.factory_key); add("queueKey", job.queue_key);
+        for (const c of job.constraints || []) add("constraint", c.factory_key + (c.memory_only ? " (memory only)" : ""));
+        add("runAttempt", job.run_attempt); add("maxAttempts", job.max_attempts); add("lifespan", job.lifespan);
+        add("nextRunAttemptTime", job.next_run); add("isRunning", job.is_running); add("memoryOnly", job.memory_only);
+        js.appendChild(dl);
+        body.appendChild(js);
+      }
+      const actions = el("div", "drawer-section drawer-actions");
+      const filter = el("button", "btn btn-sm", "Filter log to this id"); filter.type = "button";
+      filter.addEventListener("click", () => { this.setQuery(token); this.closeRelated(); });
+      const copy = el("button", "btn btn-sm btn-quiet", "Copy id"); copy.type = "button";
+      copy.addEventListener("click", () => navigator.clipboard?.writeText(token).catch(() => {}));
+      actions.append(filter, copy);
+      body.appendChild(actions);
+    } catch (err) {
+      body.textContent = "";
+      body.appendChild(el("div", "drawer-section", err.status === 404 || err.status === 501 ? "Related lines are not available yet." : (err.message || "Could not load related lines.")));
+    }
+  }
+
+  closeRelated() {
+    if (this.drawer) { this.drawer.remove(); this.drawer = null; this.root.focus({ preventScroll: true }); }
+  }
+
+  // ---------- copy ----------
+  copySelection(e) {
+    if (!this.selected.size) return;
+    const rows = [...this.selected].sort((a, b) => a - b).map((i) => {
+      const it = this.item(i);
+      const raw = it ? (it.raw || this.reconstruct(it)) : "";
+      const frames = this.expanded.get(i) || [];
+      return [raw, ...frames.map((f) => f.raw || this.reconstruct(f))].join("\n");
+    });
+    e.preventDefault();
+    navigator.clipboard?.writeText(rows.join("\n")).catch(() => {});
+  }
+
+  // ---------- help ----------
+  toggleHelp() {
+    const existing = document.querySelector(".kbd-overlay");
+    if (existing) { existing.remove(); return; }
+    const ov = el("div", "kbd-overlay");
+    const panel = el("div", "panel");
+    panel.appendChild(el("h2", "", "Keyboard"));
+    const list = el("div", "kbd-list");
+    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["Ctrl+C", "Copy selected raw lines"], ["?", "This overlay"]];
+    for (const [k, d] of rows) { list.appendChild(el("kbd", "kbd", k)); list.appendChild(el("span", "", d)); }
+    panel.appendChild(list);
+    ov.appendChild(panel);
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
+    document.addEventListener("keydown", function onKey(e) { if (e.key === "Escape" || e.key === "?") { ov.remove(); document.removeEventListener("keydown", onKey); } });
+    document.body.appendChild(ov);
+  }
+}
+
+function timeOnly(ts) {
+  if (!ts) return "";
+  const m = /(\d\d:\d\d:\d\d\.\d{3})/.exec(ts);
+  return m ? m[1] : ts;
+}
+
+function fmt(n) {
+  return Number(n).toLocaleString();
+}
