@@ -1,0 +1,319 @@
+package ingest
+
+import (
+	"archive/zip"
+	"bufio"
+	"bytes"
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/Muath-Hamad/sift/internal/parse"
+)
+
+// Container is the wrapper an upload arrived in, detected by magic bytes
+// (docs/03-system-architecture.md §5.2), never by extension.
+type Container string
+
+const (
+	Zip  Container = "zip"
+	Gzip Container = "gzip"
+	Text Container = "text"
+)
+
+// Sentences shown to the admin. Copy from docs/05-design-spec.md §10 where
+// it has one.
+var (
+	ErrNotLog       = errors.New("Not a debug log. Expected a zip, gzip, or text report.")
+	ErrNoLogInZip   = errors.New("Zip contains no debug log.")
+	ErrMultipleLogs = errors.New("Zip contains more than one log.")
+	ErrUnsafePath   = errors.New("Zip contains an unsafe path; refusing to read it.")
+)
+
+// Limits are the decompression guards from §11.
+type Limits struct {
+	// MaxDecompressed is the absolute cap on a log's decompressed size.
+	MaxDecompressed int64
+	// MaxRatio rejects a log whose decompressed size exceeds MaxRatio ×
+	// its compressed size — but only once it is also larger than
+	// RatioFloor, because ordinary log text compresses 10–20× and the
+	// ratio alone would reject real reports. See docs/DECISIONS.md.
+	MaxRatio   int64
+	RatioFloor int64
+	// MaxMessage is the largest member considered as the user message.
+	MaxMessage int64
+}
+
+// DefaultLimits: 256 MB absolute, 8× ratio applied above 32 MB, 64 KB message.
+var DefaultLimits = Limits{
+	MaxDecompressed: 256 << 20,
+	MaxRatio:        8,
+	RatioFloor:      32 << 20,
+	MaxMessage:      64 << 10,
+}
+
+// Result is an extracted upload. Log streams the decompressed log with
+// the size guard applied; the caller reads it to the end and closes it.
+type Result struct {
+	Container Container
+	Platform  parse.Platform
+	Message   string
+	Log       io.ReadCloser
+}
+
+// DetectContainer classifies by the first bytes.
+func DetectContainer(head []byte) Container {
+	switch {
+	case bytes.HasPrefix(head, []byte{0x50, 0x4B, 0x03, 0x04}):
+		return Zip
+	case bytes.HasPrefix(head, []byte{0x1F, 0x8B}):
+		return Gzip
+	default:
+		return Text
+	}
+}
+
+// Extract opens the uploaded file at p, works out what it is, finds the
+// log inside it, and asks the registry which platform produced it. The
+// file's name plays no part.
+func Extract(p string, reg *parse.Registry, lim Limits) (*Result, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	head := make([]byte, 4)
+	n, _ := io.ReadFull(f, head)
+	head = head[:n]
+
+	switch DetectContainer(head) {
+	case Zip:
+		f.Close()
+		return extractZip(p, st.Size(), reg, lim)
+	case Gzip:
+		return extractGzip(f, st.Size(), reg, lim)
+	default:
+		return extractText(f, reg)
+	}
+}
+
+func extractText(f *os.File, reg *parse.Registry) (*Result, error) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		f.Close()
+		return nil, err
+	}
+	br := bufio.NewReaderSize(f, 64<<10)
+	platform, ok := reg.Detect(br)
+	if !ok {
+		f.Close()
+		return nil, ErrNotLog
+	}
+	return &Result{Container: Text, Platform: platform, Log: readCloser{br, f}}, nil
+}
+
+func extractGzip(f *os.File, compressed int64, reg *parse.Registry, lim Limits) (*Result, error) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		f.Close()
+		return nil, err
+	}
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		f.Close()
+		return nil, ErrNotLog
+	}
+	guarded := &guard{r: gz, compressed: compressed, lim: lim}
+	br := bufio.NewReaderSize(guarded, 64<<10)
+	platform, ok := reg.Detect(br)
+	if !ok {
+		f.Close()
+		return nil, ErrNotLog
+	}
+	return &Result{Container: Gzip, Platform: platform, Log: readCloser{br, f}}, nil
+}
+
+// extractZip applies the §5.2 member rules: content decides, names do not;
+// exactly one log; the message is the largest small text member left over;
+// nested zips and directories are ignored; unsafe paths reject the upload.
+func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result, error) {
+	zr, err := zip.OpenReader(p)
+	if err != nil {
+		return nil, ErrNotLog
+	}
+	// zr stays open for the returned Log; closed on error or by Result.Close.
+
+	var (
+		logFile  *zip.File
+		logPlat  parse.Platform
+		logGzip  bool
+		msgFile  *zip.File
+		msgBytes int64
+	)
+	for _, m := range zr.File {
+		if m.FileInfo().IsDir() {
+			continue
+		}
+		if !safeMemberPath(m.Name) {
+			zr.Close()
+			return nil, ErrUnsafePath
+		}
+		isGz, isZip, plat, ok := sniffMember(m, reg, lim)
+		if isZip {
+			continue // nested archives are not followed
+		}
+		if ok {
+			if logFile != nil {
+				zr.Close()
+				return nil, ErrMultipleLogs
+			}
+			logFile, logPlat, logGzip = m, plat, isGz
+			continue
+		}
+		if isGz {
+			continue // a gzip member that is not a log is not a message either
+		}
+		if isMessageCandidate(m, lim) && int64(m.UncompressedSize64) > msgBytes {
+			msgFile, msgBytes = m, int64(m.UncompressedSize64)
+		}
+	}
+	if logFile == nil {
+		zr.Close()
+		return nil, ErrNoLogInZip
+	}
+
+	message := ""
+	if msgFile != nil {
+		message = readMessage(msgFile, lim)
+	}
+
+	rc, err := logFile.Open()
+	if err != nil {
+		zr.Close()
+		return nil, fmt.Errorf("open zip member: %w", err)
+	}
+	var r io.Reader = rc
+	if logGzip {
+		gz, err := gzip.NewReader(rc)
+		if err != nil {
+			rc.Close()
+			zr.Close()
+			return nil, ErrNotLog
+		}
+		r = gz
+	}
+	guarded := &guard{r: r, compressed: int64(logFile.CompressedSize64), lim: lim}
+	return &Result{
+		Container: Zip,
+		Platform:  logPlat,
+		Message:   message,
+		Log:       readCloser{bufio.NewReaderSize(guarded, 64<<10), multiCloser{rc, zr}},
+	}, nil
+}
+
+// sniffMember opens a member just far enough to classify it.
+func sniffMember(m *zip.File, reg *parse.Registry, lim Limits) (isGzip, isZip bool, plat parse.Platform, ok bool) {
+	rc, err := m.Open()
+	if err != nil {
+		return false, false, "", false
+	}
+	defer rc.Close()
+
+	var r io.Reader = &guard{r: rc, compressed: int64(m.CompressedSize64), lim: lim}
+	br := bufio.NewReaderSize(r, 64<<10)
+	head, _ := br.Peek(4)
+	switch DetectContainer(head) {
+	case Zip:
+		return false, true, "", false
+	case Gzip:
+		gz, err := gzip.NewReader(br)
+		if err != nil {
+			return true, false, "", false
+		}
+		br = bufio.NewReaderSize(gz, 64<<10)
+		plat, ok = reg.Detect(br)
+		return true, false, plat, ok
+	}
+	plat, ok = reg.Detect(br)
+	return false, false, plat, ok
+}
+
+// isMessageCandidate: .txt, .md or no extension, small, and (checked when
+// read) valid UTF-8 text.
+func isMessageCandidate(m *zip.File, lim Limits) bool {
+	if int64(m.UncompressedSize64) > lim.MaxMessage || m.UncompressedSize64 == 0 {
+		return false
+	}
+	ext := strings.ToLower(path.Ext(m.Name))
+	return ext == ".txt" || ext == ".md" || ext == ""
+}
+
+func readMessage(m *zip.File, lim Limits) string {
+	rc, err := m.Open()
+	if err != nil {
+		return ""
+	}
+	defer rc.Close()
+	b, err := io.ReadAll(io.LimitReader(rc, lim.MaxMessage+1))
+	if err != nil || int64(len(b)) > lim.MaxMessage || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// safeMemberPath rejects absolute paths, drive letters, and any ".."
+// component. Names are never used to write to disk, but a zip built to
+// escape a directory is not one we want to read either.
+func safeMemberPath(name string) bool {
+	if name == "" || strings.HasPrefix(name, "/") || strings.HasPrefix(name, "\\") || strings.Contains(name, ":") {
+		return false
+	}
+	for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// guard enforces the decompression limits while streaming.
+type guard struct {
+	r          io.Reader
+	compressed int64
+	lim        Limits
+	n          int64
+}
+
+func (g *guard) Read(p []byte) (int, error) {
+	n, err := g.r.Read(p)
+	g.n += int64(n)
+	if g.n > g.lim.MaxDecompressed {
+		return n, fmt.Errorf("The report expands to more than %d MB; that is not a debug log.", g.lim.MaxDecompressed>>20)
+	}
+	if g.compressed > 0 && g.n > g.lim.RatioFloor && g.n > g.lim.MaxRatio*g.compressed {
+		return n, fmt.Errorf("The report expands to more than %d× its size; that is not a debug log.", g.lim.MaxRatio)
+	}
+	return n, err
+}
+
+type readCloser struct {
+	io.Reader
+	io.Closer
+}
+
+type multiCloser []io.Closer
+
+func (m multiCloser) Close() error {
+	var errs []error
+	for _, c := range m {
+		errs = append(errs, c.Close())
+	}
+	return errors.Join(errs...)
+}

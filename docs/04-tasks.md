@@ -116,11 +116,11 @@ Acceptance: `Detect` returns `android` for `testdata/android/debuglog-mock-5.24.
 Acceptance: test that a failed write leaves no partial file; rename semantics verified.
 
 ### 2.2 Container sniffing and extraction
-- [ ] `internal/ingest`: magic-byte detection (zip / gzip / text) per §5.2.
-- [ ] **Both tracks.** Container detection answers *what wrapper* only. Member selection and the plain-text path call `parse.Detect` (task 2.0) to decide whether a candidate is a log and for which platform; `ingest` never inspects the format itself. `ingest → parse` is the sanctioned direction; `parse` must not import `ingest`.
-- [ ] Zip extractor per §5.3 rules (content-based member selection, zip-slip guard, bomb guard, single-log rule, message member selection).
-- [ ] Gzip path and plain-text path.
-- [ ] Rejection reasons as sentences.
+- [x] `internal/ingest`: magic-byte detection (zip / gzip / text) per §5.2.
+- [x] **Both tracks.** Container detection answers *what wrapper* only. Member selection and the plain-text path call `parse.Detect` (task 2.0) to decide whether a candidate is a log and for which platform; `ingest` never inspects the format itself. `ingest → parse` is the sanctioned direction; `parse` must not import `ingest`.
+- [x] Zip extractor per §5.3 rules (content-based member selection, zip-slip guard, bomb guard, single-log rule, message member selection).
+- [x] Gzip path and plain-text path.
+- [x] Rejection reasons as sentences.
 
 Acceptance: tests with `testdata/android/mock-submission.zip`, the `.gz`, the `.txt`, a zip with two logs (reject), a zip with a `../` path (reject), a zip with a 1-byte file that gunzips to 300 MB (reject).
 
