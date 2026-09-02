@@ -7,7 +7,15 @@ BIN     := bin/sift$(EXE)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build test lint run image size clean css
+.PHONY: build test lint run image size clean css e2e shot
+
+# Browser-level UI tests and the page inspector. Everything under e2e/ is
+# behind the `e2e` build tag, so `go build ./...`, `go test ./...` and the
+# shipped binary never see it or chromedp. See e2e/README.md.
+BASE     ?= http://localhost:8080
+PASSWORD ?= demo
+PAGE     ?= /
+OUT      ?= shot.png
 
 # app.css is generated: design/tokens.css + design/components.css (the
 # design pass's deliverables, verbatim) + app-extra.css. Edit those, not
@@ -37,6 +45,26 @@ size: build
 	@ls -l $(BIN) | awk '{printf "binary: %.1f MB\n", $$5/1048576}'
 	@sz=$$(docker image inspect sift:dev --format '{{.Size}}' 2>/dev/null); \
 	 if [ -n "$$sz" ]; then echo "$$sz" | awk '{printf "image:  %.1f MB\n", $$1/1048576}'; else echo "image:  not built yet (make image)"; fi
+
+# Drives the real UI in a headless Chrome/Edge against an in-process
+# server. Skips itself with one sentence when no browser is installed;
+# point SIFT_E2E_BROWSER at one to override detection.
+e2e:
+	$(GO) test -tags e2e -count=1 ./e2e/...
+
+# Photographs one page of a running server:
+#   make shot PAGE=/submissions/01M1… OUT=out.png
+# PAGE, not PATH: a command-line PATH= replaces the shell's PATH and no
+# recipe would run at all. SHOT_FLAGS passes the rest (-text, -html, -wait…).
+#
+# The two exports stop an MSYS shell from rewriting /submissions/… into a
+# Windows file path on its way to go.exe; they are inert everywhere else.
+# From Git Bash that rewrite hits the make command line itself, so there
+# write PAGE without the leading slash: PAGE=submissions/01M1…
+shot: export MSYS_NO_PATHCONV := 1
+shot: export MSYS2_ARG_CONV_EXCL := *
+shot:
+	$(GO) run -tags e2e ./e2e/shot -base "$(BASE)" -password "$(PASSWORD)" -path "$(PAGE)" -out "$(OUT)" $(SHOT_FLAGS)
 
 clean:
 	rm -rf bin

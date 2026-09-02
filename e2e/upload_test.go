@@ -1,0 +1,73 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/chromedp/chromedp"
+)
+
+// TestUploadMock drives the real file input on the home page with
+// testdata/android/mock-submission.zip and follows it to a parsed
+// submission whose header card is filled in.
+func TestUploadMock(t *testing.T) {
+	s := newSession(t)
+	s.login(t)
+
+	id := s.uploadMock(t)
+	stage(t, s.tab, "just-uploaded")
+
+	// The submissions list links to the new submission and shows the device.
+	s.run(t, "returning to the submissions list",
+		chromedp.Navigate(s.URL+"/"),
+		chromedp.WaitVisible(`table.table`, chromedp.ByQuery),
+	)
+	if n := s.num(t, `document.querySelectorAll('a[href="/submissions/`+id+`"]').length`); n != 1 {
+		t.Errorf("the submissions page has %d links to /submissions/%s, want 1", n, id)
+	}
+	s.mustContain(t, "the submissions list", "Pixel 4a")
+
+	// Follow the link the page offers, rather than typing the URL.
+	s.click(t, "opening the new submission", `a[href="/submissions/`+id+`"]`)
+	s.waitSelector(t, "the submission page", "#header-panel")
+	if got := s.path(t); got != "/submissions/"+id {
+		t.Fatalf("the link went to %q, want /submissions/%s", got, id)
+	}
+
+	s.waitReady(t, id)
+	stage(t, s.tab, "ready")
+
+	// Header card: device, OS and app version live in the heading; the
+	// panel carries the counts and the status badge.
+	heading := strings.TrimSpace(s.str(t, `document.querySelector(".title-row h1").textContent`))
+	for _, want := range []string{"Google Pixel 4a", "Android 11", "Signal 5.24.7 (927)"} {
+		if !strings.Contains(heading, want) {
+			t.Errorf("the header card heading %q does not name %q", heading, want)
+		}
+	}
+
+	panel := strings.Join(strings.Fields(s.str(t, `document.querySelector("#header-panel").innerText`)), " ")
+	for _, want := range []string{"Lines 392", "Entries 47", "Status ready"} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("the header card does not show %q; it reads: %s", want, clip(panel, 400))
+		}
+	}
+	if status := s.str(t, `document.querySelector("#header-panel .badge[class*='badge-status-']").textContent.trim()`); status != "ready" {
+		t.Errorf("status badge = %q, want ready", status)
+	}
+
+	// The user message from the zip is quoted back.
+	if n := s.num(t, `document.querySelectorAll("#header-panel .quote").length`); n != 1 {
+		t.Errorf("the header card shows %d user messages, want 1", n)
+	}
+
+	// And the tabs the parsed report earns are present.
+	tabs := []string{}
+	s.jsonEval(t, `[...document.querySelectorAll("#tabs [role=tab]")].map(b => b.dataset.tab)`, &tabs)
+	want := []string{"log", "logcat", "events", "sections", "jobs", "metrics"}
+	if strings.Join(tabs, ",") != strings.Join(want, ",") {
+		t.Errorf("tabs = %v, want %v", tabs, want)
+	}
+}
