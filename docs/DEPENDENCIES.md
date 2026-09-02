@@ -4,8 +4,8 @@ Every module outside the standard library, with one line saying why it earns its
 
 | Module | Added in | Why |
 |---|---|---|
-| `modernc.org/sqlite` v1.57.0 | 0.3 | Pure-Go SQLite with FTS5; the only sanctioned datastore, no CGO so the binary stays static. Binary cost measured in 0.4, where main first links it. |
+| `modernc.org/sqlite` v1.57.0 | 0.3 | Pure-Go SQLite with FTS5; the only sanctioned datastore, no CGO so the binary stays static. Measured in 0.4: binary 1.7 MB → 13.2 MB with sqlite linked. |
 
 Planned, not yet added: `golang.org/x/crypto/bcrypt` (1.1 — the `bcrypt:` password form).
 
-Vendored, not a module: `htmx.min.js` 2.x in `internal/web/static/` (0.4).
+Vendored, not a module: `htmx.min.js` **2.0.10** (51 KB) in `internal/web/static/`, added in 0.4 from the npm dist build. Update by replacing the file and this line.

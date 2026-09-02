@@ -71,10 +71,10 @@ Acceptance: table test covering defaults, overrides, invalid port, invalid durat
 Acceptance: test opens a temp DB, migrates twice, asserts every table in §9 exists and FTS5 is available (`SELECT fts5(?)` or insert/query round trip).
 
 ### 0.4 HTTP server, static assets, health
-- [ ] `cmd/sift/main.go` wiring: config → dirs → store → migrate → server → graceful shutdown on SIGTERM.
-- [ ] `internal/web`: router, `embed` of `static/` and `templates/`, `GET /healthz`, security headers from §11.
-- [ ] Vendor `htmx.min.js` (2.x) into `static/`.
-- [ ] Base template (`layout.html`) with nav per design spec, empty pages for `/`, `/analysis`, `/rules`, `/settings` behind auth stub.
+- [x] `cmd/sift/main.go` wiring: config → dirs → store → migrate → server → graceful shutdown on SIGTERM.
+- [x] `internal/web`: router, `embed` of `static/` and `templates/`, `GET /healthz`, security headers from §11.
+- [x] Vendor `htmx.min.js` (2.x) into `static/`.
+- [x] Base template (`layout.html`) with nav per design spec, empty pages for `/`, `/analysis`, `/rules`, `/settings` behind auth stub.
 
 Acceptance: `make run` serves `/healthz` → `200 ok`; `/static/htmx.min.js` served with correct content type; CSP header present.
 

@@ -1,0 +1,89 @@
+/* Sift — app.css
+   Tokens are verbatim from docs/05-design-spec.md §4 and are contractual.
+   The components section is a placeholder until the design pass lands;
+   it is deliberately minimal so nothing here has to be undone. */
+
+/* ---------- tokens ---------- */
+:root {
+  /* surfaces */
+  --bg-0: #1b1d21;
+  --bg-1: #22252a;
+  --bg-2: #2a2e34;
+  --bg-3: #33383f;
+  --line-0: #2f343b;
+  --line-1: #3e444d;
+
+  /* text */
+  --fg-0: #e6e8eb;
+  --fg-1: #aeb4bd;
+  --fg-2: #7a828c;
+  --fg-3: #545b64;
+
+  /* log levels */
+  --lvl-v: #9aa3ad;
+  --lvl-d: #7aa6d9;
+  --lvl-i: #8fbf7f;
+  --lvl-w: #d9b94a;
+  --lvl-e: #f0736e;
+
+  /* severities */
+  --sev-critical: #e5534b;
+  --sev-high:     #e8873a;
+  --sev-medium:   #d9b94a;
+  --sev-low:      #6f8fb0;
+  --sev-clean:    #4a5058;
+
+  /* functional */
+  --focus: #8fb3e6;
+  --selection: #2f4a6b;
+  --match: #7a6a2a;
+  --match-current: #b39a3a;
+  --danger: #e5534b;
+  --ok: #8fbf7f;
+
+  --font-ui:   system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+
+  --t-xs: 11px/16px;
+  --t-sm: 12.5px/18px;
+  --t-md: 14px/20px;
+  --t-lg: 16px/22px;
+  --t-xl: 20px/26px;
+  --t-log: 12.5px/20px;
+
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  --r-1: 3px;
+  --r-2: 6px;
+  --nav-h: 44px;
+  --filter-h: 40px;
+  --gutter-w: 64px;
+  --z-drawer: 20; --z-tooltip: 30; --z-overlay: 40;
+}
+
+/* ---------- components (placeholder) ---------- */
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  background: var(--bg-0);
+  color: var(--fg-0);
+  font: var(--t-md) var(--font-ui);
+}
+.nav {
+  display: flex; align-items: center; gap: var(--s-4);
+  height: var(--nav-h); padding: 0 var(--s-4);
+  background: var(--bg-1); border-bottom: 1px solid var(--line-0);
+}
+.nav a { color: var(--fg-1); text-decoration: none; height: 100%; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; }
+.nav a[aria-current="page"] { color: var(--fg-0); border-bottom-color: var(--fg-0); }
+.nav .wordmark { color: var(--fg-0); font-weight: 600; }
+.nav .spacer { flex: 1; }
+.page { padding: var(--s-4); }
+h1 { font: 600 var(--t-xl) var(--font-ui); margin: 0 0 var(--s-4); }
+.empty { color: var(--fg-1); }
+.btn {
+  height: 30px; padding: 0 var(--s-3); border-radius: var(--r-1);
+  background: var(--bg-2); color: var(--fg-0); border: 1px solid var(--line-1);
+  font: var(--t-md) var(--font-ui); cursor: pointer;
+}
+.btn-quiet { background: transparent; border-color: transparent; color: var(--fg-1); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

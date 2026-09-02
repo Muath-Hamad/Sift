@@ -1,0 +1,25 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Sift</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<nav class="nav">
+  <a class="wordmark" href="/">Sift</a>
+  <a href="/" {{if eq .Nav "submissions"}}aria-current="page"{{end}}>Submissions</a>
+  <a href="/analysis" {{if eq .Nav "analysis"}}aria-current="page"{{end}}>Analysis</a>
+  <a href="/rules" {{if eq .Nav "rules"}}aria-current="page"{{end}}>Rules</a>
+  <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
+  <span class="spacer"></span>
+  <form method="post" action="/logout"><button class="btn btn-quiet" type="submit">Log out</button></form>
+</nav>
+<main class="page">
+{{template "content" .}}
+</main>
+</body>
+</html>
+{{end}}
