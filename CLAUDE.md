@@ -6,6 +6,8 @@ Read `docs/02-agent-instructions.md` completely before touching anything. It is 
 
 Linear, project **Sift** (issue key `SIF-`). Every task in `docs/04-tasks.md` is an issue. Filter by the `platform` label — `android`, `ios`, `shared` — to get your queue. Within a track, issues are blocked in order: work the single unblocked one. Process rules live in the Linear project document *Working Agreement — Agents and Humans*.
 
+The board's **Human Needed** column is where an issue goes the moment it needs a person — a decision, an input only a human has, or verification of finished work — with a comment saying exactly what. Never start an issue that sits there. Column meanings: Working Agreement §1a and `docs/02-agent-instructions.md` (Read the board).
+
 ## The rules agents break most often
 
 - Do not start an issue whose blocker is not Done, and do not start one nobody assigned to you.
@@ -18,6 +20,8 @@ Linear, project **Sift** (issue key `SIF-`). Every task in `docs/04-tasks.md` is
 ## Commands
 
 `make build` · `make test` · `make lint` · `make run` · `make image` · `make size` — the Makefile is task 0.1's job; until it exists, `go build ./...` and `go test ./...`.
+
+`make e2e` drives the real UI in a headless browser and `make shot PAGE=/submissions/… OUT=shot.png` photographs one page of a running server — that is how you *see* the UI instead of guessing. Both live under the `e2e` build tag and are invisible to `make build`/`make test`. Read `e2e/README.md` before adding a test or debugging a red run.
 
 ## Line endings
 

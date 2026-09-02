@@ -53,6 +53,7 @@ Conventions for every task:
 - [x] `testdata/android/debuglog-mock-5.24.7.gz` and `testdata/android/mock-submission.zip` (zip of the mock + a `message.txt`). The `.txt` mock, `testdata/ios/`, `.gitattributes`, `.gitignore` and `CLAUDE.md` are already in the repo — keep them.
 - [x] Rename `Docs/` → `docs/` if it has not happened yet (`git mv Docs _d && git mv _d docs`; an open editor blocked it at review time). Go convention and every path in this contract are lowercase.
 - [x] `README.md`: one paragraph, run instructions, env table.
+- [x] `e2e/` browser harness (chromedp, `e2e` build tag, added 2026-09-02): `make e2e` drives the real UI headless against an in-process server; `make shot PAGE=… OUT=…` photographs a page of a running server. This is how an agent verifies UI without a person.
 
 Acceptance: `make build` produces `bin/sift` that prints its version and exits 0 with `-version`.
 
