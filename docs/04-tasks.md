@@ -125,30 +125,30 @@ Acceptance: test that a failed write leaves no partial file; rename semantics ve
 Acceptance: tests with `testdata/android/mock-submission.zip`, the `.gz`, the `.txt`, a zip with two logs (reject), a zip with a `../` path (reject), a zip with a 1-byte file that gunzips to 300 MB (reject).
 
 ### 2.3 Banner splitter
-- [ ] `internal/parse/sections.go`: streaming splitter per §6.2; emits `(title, body)` for prefix sections and hands the reader to the LOGGER body parser when the LOGGER banner is seen.
+- [x] `internal/parse/sections.go`: streaming splitter per §6.2; emits `(title, body)` for prefix sections and hands the reader to the LOGGER body parser when the LOGGER banner is seen.
 
 Acceptance: mock yields exactly 16 sections in the documented order with LOGGER last; a body line shaped like a banner without 3 preceding blank lines is not treated as a banner; a file with a banner width of 31 (different longest title) still splits.
 
 ### 2.4 Prefix section parsers
-- [ ] SYSINFO, JOBS (three subsections), CONSTRAINTS, CAPABILITIES (incl. fallback line), LOCAL METRICS (tree), FEATURE FLAGS (four subsections), PIN STATE, POWER (incl. `Date.toString()` history), NOTIFICATIONS (channels), KEY PREFERENCES, PERMISSIONS, TRACE, THREADS, BLOCKED THREADS (None and non-None).
-- [ ] Unknown title → raw only, no warning.
-- [ ] Per-line failures → `parse_warnings`, never abort.
+- [x] SYSINFO, JOBS (three subsections), CONSTRAINTS, CAPABILITIES (incl. fallback line), LOCAL METRICS (tree), FEATURE FLAGS (four subsections), PIN STATE, POWER (incl. `Date.toString()` history), NOTIFICATIONS (channels), KEY PREFERENCES, PERMISSIONS, TRACE, THREADS, BLOCKED THREADS (None and non-None).
+- [x] Unknown title → raw only, no warning.
+- [x] Per-line failures → `parse_warnings`, never abort.
 
 Acceptance: table tests per section against the mock producing the exact expected structs (e.g. SYSINFO `App` → version `5.24.7`, code `927`; JOBS → 3 jobs, 2 constraints, 0 deps because `-- Dependencies` is `None`; LOCAL METRICS → 2 events, 6 splits; THREADS → **22** threads; POWER → 4 history rows with correct epoch ms). A malformed line in SYSINFO yields one warning and the rest of the section still parses.
 
 ### 2.5 LOGGER and LOGCAT line parsers
-- [ ] Regexes from §6.4 / §6.5 compiled once; parse functions return typed structs; `F` mapping; marker lines.
-- [ ] Fuzz tests for both line parsers and for the banner matcher (`go test -fuzz`, run ≥ 30 s locally once, seed corpus committed).
+- [x] Regexes from §6.4 / §6.5 compiled once; parse functions return typed structs; `F` mapping; marker lines.
+- [x] Fuzz tests for both line parsers and for the banner matcher (`go test -fuzz`, run ≥ 30 s locally once, seed corpus committed).
 
 Acceptance: every LOGGER line in the mock parses; every LOGCAT line parses or is a marker; fuzzers find no panics.
 
 ### 2.6 Entry folding
-- [ ] `internal/parse/fold.go` implementing §6.6 as a streaming state machine.
+- [x] `internal/parse/fold.go` implementing §6.6 as a streaming state machine.
 
 Acceptance: the mock's `AttachmentDownloadJob` exception (five W lines: the prose line, the header `PushNetworkException: java.net.SocketTimeoutException: timeout`, three `\tat` frames) folds into **one** entry with `has_stack=true`, `exception_chain = [PushNetworkException, SocketTimeoutException]` — both names come from the single colon-chained header per §6.6; there is no `Caused by:` line — and `top_app_frame = …AttachmentDownloadJob.retrieveAttachment`; the following `JobRunner` line is a separate entry (different tag). Synthetic test: two exceptions back-to-back on the same thread fold into two entries, not one.
 
 ### 2.7 Time resolution and versions
-- [ ] §6.7 offset resolution; §6.8 per-entry version interning.
+- [x] §6.7 offset resolution; §6.8 per-entry version interning.
 
 Acceptance: mock resolves to UTC offset −240 min (EDT) and `content_start`/`content_end` match the first/last LOGGER timestamps; LOGCAT `10-05 13:18:02.230` resolves to the same instant as LOGGER `2021-10-05 13:18:02.230 EDT`; a synthetic file with `Time` missing and zone `GMT+05:30` resolves to +330.
 

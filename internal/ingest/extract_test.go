@@ -24,7 +24,7 @@ const (
 func registry(t *testing.T) *parse.Registry {
 	t.Helper()
 	reg := parse.NewRegistry()
-	if err := android.Register(reg); err != nil {
+	if err := android.Register(reg, android.Options{}); err != nil {
 		t.Fatal(err)
 	}
 	return reg

@@ -161,7 +161,7 @@ func FuzzSplit(f *testing.F) {
 	f.Add("no banner at all\n\n\n\n")
 	f.Fuzz(func(t *testing.T, s string) {
 		_, err := split(strings.NewReader(s), splitEvents{
-			Section: func(string, string) error { return nil },
+			Section: func(string, int, string) error { return nil },
 			Body:    func(parse.Section, parse.Line) error { return nil },
 		})
 		if err != nil {

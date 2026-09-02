@@ -14,7 +14,7 @@ const mockPath = "../../../testdata/android/debuglog-mock-5.24.7.txt"
 
 func TestDetectMockAsAndroidWithoutConsuming(t *testing.T) {
 	reg := parse.NewRegistry()
-	if err := Register(reg); err != nil {
+	if err := Register(reg, Options{}); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.Open(mockPath)
@@ -62,9 +62,17 @@ func TestSniff(t *testing.T) {
 	}
 }
 
-func TestParseNotImplementedYetIsHonest(t *testing.T) {
-	_, err := (&Parser{}).Parse(strings.NewReader("x"), parse.EntryFunc(func(*parse.Entry) error { return nil }))
-	if err == nil {
-		t.Fatal("Parse should fail loudly until 2.3 lands")
+func TestRegistryParserIsTheRealOne(t *testing.T) {
+	reg := parse.NewRegistry()
+	_ = Register(reg, Options{AppPrefix: "com.example"})
+	p, ok := reg.Parser(parse.Android)
+	if !ok {
+		t.Fatal("no android parser")
+	}
+	if ap, ok := p.(*Parser); !ok || ap.opts.AppPrefix != "com.example" {
+		t.Errorf("registry parser = %T with opts %+v", p, p)
+	}
+	if _, err := p.Parse(strings.NewReader("x"), parse.EntryFunc(func(*parse.Entry) error { return nil })); err == nil {
+		t.Error("a file with no LOGGER section must be an error")
 	}
 }
