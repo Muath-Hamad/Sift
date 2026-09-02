@@ -147,13 +147,14 @@ func TestFTS5RoundTripThroughTriggers(t *testing.T) {
 		t.Errorf("matched tag %q, want SignalWebSocket", tag)
 	}
 
-	// update goes through the au trigger
+	// update goes through the au trigger; query the normalized column only,
+	// because sample (also indexed) still contains the old word
 	if _, err := w.ExecContext(ctx, `UPDATE signatures SET normalized='Reconnecting <dur>' WHERE id=?`, id); err != nil {
 		t.Fatal(err)
 	}
 	var cnt int
 	if err := db.Reader().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM signatures_fts WHERE signatures_fts MATCH 'Disconnected'`).Scan(&cnt); err != nil {
+		`SELECT COUNT(*) FROM signatures_fts WHERE signatures_fts MATCH 'normalized:Disconnected'`).Scan(&cnt); err != nil {
 		t.Fatal(err)
 	}
 	if cnt != 0 {

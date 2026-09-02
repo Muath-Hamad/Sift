@@ -4,7 +4,7 @@ Every module outside the standard library, with one line saying why it earns its
 
 | Module | Added in | Why |
 |---|---|---|
-| `modernc.org/sqlite` modernc.org/sqlite | 0.3 | Pure-Go SQLite with FTS5; the only sanctioned datastore, no CGO so the binary stays static. Costs ~9 MB of binary; measured in 0.3. |
+| `modernc.org/sqlite` v1.57.0 | 0.3 | Pure-Go SQLite with FTS5; the only sanctioned datastore, no CGO so the binary stays static. Binary cost measured in 0.4, where main first links it. |
 
 Planned, not yet added: `golang.org/x/crypto/bcrypt` (1.1 — the `bcrypt:` password form).
 
