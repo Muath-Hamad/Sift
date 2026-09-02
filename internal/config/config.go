@@ -1,0 +1,171 @@
+package config
+
+import (
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config is the effective configuration after defaults and validation.
+type Config struct {
+	Port         int
+	Bind         string
+	DataDir      string
+	SessionTTL   time.Duration
+	CookieSecure bool
+	MaxUploadMB  int
+	ParseWorkers int
+	LogLevel     slog.Level
+
+	// AdminPassword is either the plaintext password or a value prefixed
+	// with "bcrypt:" followed by a bcrypt hash. It is never logged.
+	AdminPassword string
+
+	// AppPackagePrefix (Android) and IOSAppPrefix (iOS) identify the app's
+	// own stack frames; the first frame under the prefix becomes an
+	// entry's top_app_frame. IOSAppPrefix is empty until the iOS format
+	// reference settles its default.
+	AppPackagePrefix string
+	IOSAppPrefix     string
+}
+
+// Defaults are the values used when a variable is unset or empty.
+// They are exported so the settings page can show them.
+var Defaults = Config{
+	Port:             8080,
+	Bind:             "0.0.0.0",
+	DataDir:          "/data",
+	SessionTTL:       720 * time.Hour,
+	CookieSecure:     false,
+	MaxUploadMB:      64,
+	ParseWorkers:     2,
+	LogLevel:         slog.LevelInfo,
+	AppPackagePrefix: "org.thoughtcrime.securesms",
+}
+
+// Load reads configuration through getenv, which lets tests supply their
+// own environment. Every error is a complete sentence naming the variable.
+func Load(getenv func(string) string) (Config, error) {
+	c := Defaults
+	var err error
+
+	if c.Port, err = intVar(getenv, "SIFT_PORT", c.Port, 1, 65535); err != nil {
+		return Config{}, err
+	}
+	if v := getenv("SIFT_BIND"); v != "" {
+		if net.ParseIP(v) == nil {
+			return Config{}, fmt.Errorf("SIFT_BIND must be an IP address to listen on, got %q", v)
+		}
+		c.Bind = v
+	}
+	if v := getenv("SIFT_DATA_DIR"); v != "" {
+		c.DataDir = v
+	}
+	if v := getenv("SIFT_SESSION_TTL"); v != "" {
+		d, perr := time.ParseDuration(v)
+		if perr != nil || d <= 0 {
+			return Config{}, fmt.Errorf("SIFT_SESSION_TTL must be a positive duration such as 720h or 30m, got %q", v)
+		}
+		c.SessionTTL = d
+	}
+	if c.CookieSecure, err = boolVar(getenv, "SIFT_COOKIE_SECURE", c.CookieSecure); err != nil {
+		return Config{}, err
+	}
+	if c.MaxUploadMB, err = intVar(getenv, "SIFT_MAX_UPLOAD_MB", c.MaxUploadMB, 1, 4096); err != nil {
+		return Config{}, err
+	}
+	if c.ParseWorkers, err = intVar(getenv, "SIFT_PARSE_WORKERS", c.ParseWorkers, 1, 64); err != nil {
+		return Config{}, err
+	}
+	if v := getenv("SIFT_LOG_LEVEL"); v != "" {
+		lvl, ok := levels[strings.ToLower(v)]
+		if !ok {
+			return Config{}, fmt.Errorf("SIFT_LOG_LEVEL must be one of debug, info, warn, error, got %q", v)
+		}
+		c.LogLevel = lvl
+	}
+	if v := getenv("SIFT_APP_PACKAGE_PREFIX"); v != "" {
+		c.AppPackagePrefix = v
+	}
+	c.IOSAppPrefix = getenv("SIFT_IOS_APP_PREFIX")
+
+	c.AdminPassword = getenv("SIFT_ADMIN_PASSWORD")
+	if c.AdminPassword == "" {
+		return Config{}, fmt.Errorf("SIFT_ADMIN_PASSWORD is not set; Sift refuses to start without an admin password")
+	}
+	if rest, ok := strings.CutPrefix(c.AdminPassword, "bcrypt:"); ok && !strings.HasPrefix(rest, "$2") {
+		return Config{}, fmt.Errorf("SIFT_ADMIN_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…)")
+	}
+
+	return c, nil
+}
+
+// FromEnv loads configuration from the process environment.
+func FromEnv() (Config, error) { return Load(os.Getenv) }
+
+// Addr is the listen address, host:port.
+func (c Config) Addr() string {
+	return net.JoinHostPort(c.Bind, strconv.Itoa(c.Port))
+}
+
+// String renders the effective configuration for logs and the settings
+// page. The password is always redacted; the form (plain or bcrypt) is kept
+// because it is useful and not secret.
+func (c Config) String() string {
+	pw := "•••• (plain)"
+	if strings.HasPrefix(c.AdminPassword, "bcrypt:") {
+		pw = "•••• (bcrypt)"
+	}
+	ios := c.IOSAppPrefix
+	if ios == "" {
+		ios = "(unset)"
+	}
+	return fmt.Sprintf(
+		"SIFT_PORT=%d SIFT_BIND=%s SIFT_DATA_DIR=%s SIFT_ADMIN_PASSWORD=%s SIFT_SESSION_TTL=%s SIFT_COOKIE_SECURE=%t SIFT_MAX_UPLOAD_MB=%d SIFT_PARSE_WORKERS=%d SIFT_LOG_LEVEL=%s SIFT_APP_PACKAGE_PREFIX=%s SIFT_IOS_APP_PREFIX=%s",
+		c.Port, c.Bind, c.DataDir, pw, c.SessionTTL, c.CookieSecure, c.MaxUploadMB, c.ParseWorkers, levelName(c.LogLevel), c.AppPackagePrefix, ios,
+	)
+}
+
+var levels = map[string]slog.Level{
+	"debug": slog.LevelDebug,
+	"info":  slog.LevelInfo,
+	"warn":  slog.LevelWarn,
+	"error": slog.LevelError,
+}
+
+func levelName(l slog.Level) string {
+	for name, lvl := range levels {
+		if lvl == l {
+			return name
+		}
+	}
+	return l.String()
+}
+
+func intVar(getenv func(string) string, name string, def, min, max int) (int, error) {
+	v := getenv(name)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < min || n > max {
+		return 0, fmt.Errorf("%s must be a whole number between %d and %d, got %q", name, min, max, v)
+	}
+	return n, nil
+}
+
+func boolVar(getenv func(string) string, name string, def bool) (bool, error) {
+	v := getenv(name)
+	if v == "" {
+		return def, nil
+	}
+	b, err := strconv.ParseBool(strings.TrimSpace(v))
+	if err != nil {
+		return false, fmt.Errorf("%s must be true or false, got %q", name, v)
+	}
+	return b, nil
+}

@@ -57,8 +57,8 @@ Conventions for every task:
 Acceptance: `make build` produces `bin/sift` that prints its version and exits 0 with `-version`.
 
 ### 0.2 Config
-- [ ] `internal/config`: parse env per §15 — every variable in the `02-agent-instructions.md` env table, including `SIFT_BIND`, `SIFT_COOKIE_SECURE`, `SIFT_APP_PACKAGE_PREFIX`, `SIFT_IOS_APP_PREFIX` — defaults, validation, `String()` with password redacted.
-- [ ] Startup refuses to run without `SIFT_ADMIN_PASSWORD` and prints one sentence.
+- [x] `internal/config`: parse env per §15 — every variable in the `02-agent-instructions.md` env table, including `SIFT_BIND`, `SIFT_COOKIE_SECURE`, `SIFT_APP_PACKAGE_PREFIX`, `SIFT_IOS_APP_PREFIX` — defaults, validation, `String()` with password redacted.
+- [x] Startup refuses to run without `SIFT_ADMIN_PASSWORD` and prints one sentence.
 
 Acceptance: table test covering defaults, overrides, invalid port, invalid duration, missing password.
 

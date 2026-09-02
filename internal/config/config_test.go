@@ -1,0 +1,125 @@
+package config
+
+import (
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+)
+
+func env(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestLoad(t *testing.T) {
+	const pw = "hunter2"
+
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    func(t *testing.T, c Config)
+		wantErr string // substring of the error sentence
+	}{
+		{
+			name: "defaults",
+			env:  map[string]string{"SIFT_ADMIN_PASSWORD": pw},
+			want: func(t *testing.T, c Config) {
+				if c.Port != 8080 || c.Bind != "0.0.0.0" || c.DataDir != "/data" {
+					t.Errorf("port/bind/datadir = %d/%s/%s", c.Port, c.Bind, c.DataDir)
+				}
+				if c.SessionTTL != 720*time.Hour || c.CookieSecure || c.MaxUploadMB != 64 || c.ParseWorkers != 2 {
+					t.Errorf("ttl/secure/upload/workers = %s/%t/%d/%d", c.SessionTTL, c.CookieSecure, c.MaxUploadMB, c.ParseWorkers)
+				}
+				if c.LogLevel != slog.LevelInfo || c.AppPackagePrefix != "org.thoughtcrime.securesms" || c.IOSAppPrefix != "" {
+					t.Errorf("level/prefix/ios = %s/%s/%q", c.LogLevel, c.AppPackagePrefix, c.IOSAppPrefix)
+				}
+				if c.Addr() != "0.0.0.0:8080" {
+					t.Errorf("Addr() = %s", c.Addr())
+				}
+			},
+		},
+		{
+			name: "overrides",
+			env: map[string]string{
+				"SIFT_ADMIN_PASSWORD":     "bcrypt:$2a$10$abcdefghijklmnopqrstuv",
+				"SIFT_PORT":               "9090",
+				"SIFT_BIND":               "127.0.0.1",
+				"SIFT_DATA_DIR":           "/tmp/sift",
+				"SIFT_SESSION_TTL":        "30m",
+				"SIFT_COOKIE_SECURE":      "true",
+				"SIFT_MAX_UPLOAD_MB":      "128",
+				"SIFT_PARSE_WORKERS":      "4",
+				"SIFT_LOG_LEVEL":          "DEBUG",
+				"SIFT_APP_PACKAGE_PREFIX": "com.example",
+				"SIFT_IOS_APP_PREFIX":     "Example",
+			},
+			want: func(t *testing.T, c Config) {
+				if c.Port != 9090 || c.Bind != "127.0.0.1" || c.DataDir != "/tmp/sift" {
+					t.Errorf("port/bind/datadir = %d/%s/%s", c.Port, c.Bind, c.DataDir)
+				}
+				if c.SessionTTL != 30*time.Minute || !c.CookieSecure || c.MaxUploadMB != 128 || c.ParseWorkers != 4 {
+					t.Errorf("ttl/secure/upload/workers = %s/%t/%d/%d", c.SessionTTL, c.CookieSecure, c.MaxUploadMB, c.ParseWorkers)
+				}
+				if c.LogLevel != slog.LevelDebug || c.AppPackagePrefix != "com.example" || c.IOSAppPrefix != "Example" {
+					t.Errorf("level/prefix/ios = %s/%s/%q", c.LogLevel, c.AppPackagePrefix, c.IOSAppPrefix)
+				}
+				if c.Addr() != "127.0.0.1:9090" {
+					t.Errorf("Addr() = %s", c.Addr())
+				}
+			},
+		},
+		{name: "invalid port text", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_PORT": "abc"}, wantErr: "SIFT_PORT must be a whole number between 1 and 65535"},
+		{name: "invalid port range", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_PORT": "70000"}, wantErr: "SIFT_PORT must be"},
+		{name: "invalid duration", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_SESSION_TTL": "3 days"}, wantErr: "SIFT_SESSION_TTL must be a positive duration"},
+		{name: "negative duration", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_SESSION_TTL": "-1h"}, wantErr: "SIFT_SESSION_TTL must be a positive duration"},
+		{name: "missing password", env: map[string]string{}, wantErr: "SIFT_ADMIN_PASSWORD is not set"},
+		{name: "bad bcrypt prefix", env: map[string]string{"SIFT_ADMIN_PASSWORD": "bcrypt:nothash"}, wantErr: "not a bcrypt hash"},
+		{name: "invalid bind", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_BIND": "localhost"}, wantErr: "SIFT_BIND must be an IP address"},
+		{name: "invalid bool", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_COOKIE_SECURE": "yes"}, wantErr: "SIFT_COOKIE_SECURE must be true or false"},
+		{name: "invalid workers", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_PARSE_WORKERS": "0"}, wantErr: "SIFT_PARSE_WORKERS must be a whole number between 1 and 64"},
+		{name: "invalid level", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_LOG_LEVEL": "verbose"}, wantErr: "SIFT_LOG_LEVEL must be one of"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := Load(env(tc.env))
+			if tc.wantErr != "" {
+				if err == nil {
+					t.Fatalf("expected an error containing %q, got none (config %+v)", tc.wantErr, c)
+				}
+				if !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error %q does not contain %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			tc.want(t, c)
+		})
+	}
+}
+
+func TestStringRedactsPassword(t *testing.T) {
+	for _, pw := range []string{"hunter2", "bcrypt:$2a$10$abcdefghijklmnopqrstuv"} {
+		c, err := Load(env(map[string]string{"SIFT_ADMIN_PASSWORD": pw}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := c.String()
+		if strings.Contains(s, "hunter2") || strings.Contains(s, "$2a$") {
+			t.Errorf("String() leaks the password: %s", s)
+		}
+		if !strings.Contains(s, "SIFT_ADMIN_PASSWORD=••••") {
+			t.Errorf("String() should show a redacted password, got: %s", s)
+		}
+	}
+}
+
+func TestErrorsAreSentences(t *testing.T) {
+	// Every validation error should name the variable and say what is expected.
+	_, err := Load(env(map[string]string{"SIFT_ADMIN_PASSWORD": "x", "SIFT_MAX_UPLOAD_MB": "-5"}))
+	if err == nil || !strings.HasPrefix(err.Error(), "SIFT_MAX_UPLOAD_MB must") {
+		t.Errorf("want a sentence starting with the variable name, got %v", err)
+	}
+}

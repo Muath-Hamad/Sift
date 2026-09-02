@@ -5,7 +5,10 @@ package main
 import (
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
+
+	"github.com/Muath-Hamad/sift/internal/config"
 )
 
 // version is stamped at build time: -ldflags "-X main.version=…".
@@ -20,6 +23,16 @@ func main() {
 		return
 	}
 
-	fmt.Fprintln(os.Stderr, "sift: the server is not wired up yet (task 0.4); only -version works")
+	cfg, err := config.FromEnv()
+	if err != nil {
+		// One sentence, then exit. The sentence names the variable.
+		fmt.Fprintln(os.Stderr, "sift:", err)
+		os.Exit(1)
+	}
+
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
+	slog.Info("starting", "version", version, "config", cfg.String())
+
+	fmt.Fprintln(os.Stderr, "sift: the server is not wired up yet (task 0.4)")
 	os.Exit(2)
 }
