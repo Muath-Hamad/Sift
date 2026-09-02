@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/Muath-Hamad/sift/internal/files"
@@ -73,33 +72,12 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
-	f := files.Filter{Section: parse.SectionLogger}
-	switch q.Get("section") {
-	case "", "logger":
-	case "logcat":
-		f.Section = parse.SectionLogcat
-	default:
+	section, ok := sectionParam(q.Get("section"))
+	if !ok {
 		apiError(w, http.StatusBadRequest, "section must be logger or logcat.")
 		return
 	}
-	if lv := q.Get("levels"); lv != "" {
-		f.Levels = files.LevelMask(lv)
-		if f.Levels == 0 {
-			// every level deselected: nothing matches, but markers still would;
-			// treat as "none" by asking for a level that cannot exist
-			f.Levels = 1 << 7
-		}
-	}
-	if tags := q.Get("tags"); tags != "" {
-		f.Tags = map[string]bool{}
-		for _, t := range strings.Split(tags, ",") {
-			if t = strings.TrimSpace(t); t != "" {
-				f.Tags[t] = true
-			}
-		}
-	}
-	f.Thread = strings.TrimSpace(q.Get("thread"))
-	f.Version = strings.TrimSpace(q.Get("version"))
+	f := filterFromQuery(q, section)
 	limit := intParam(q.Get("limit"), defaultLimit)
 	if limit < 1 {
 		limit = 1
@@ -315,4 +293,26 @@ func timed(name string, h http.HandlerFunc) http.HandlerFunc {
 		h(w, r)
 		slog.Debug(name, "took", time.Since(start).Round(time.Microsecond), "url", r.URL.RequestURI())
 	}
+}
+
+// apiThreads answers §10's hover map: thread id → name.
+func (s *Server) apiThreads(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, err := s.deps.DB.GetSubmission(r.Context(), id); errors.Is(err, store.ErrNotFound) {
+		apiError(w, http.StatusNotFound, "There is no submission with that id.")
+		return
+	} else if err != nil {
+		s.apiFail(w, "Could not load the submission.", err)
+		return
+	}
+	threads, err := s.deps.DB.ThreadsFor(r.Context(), id)
+	if err != nil {
+		s.apiFail(w, "Could not load the threads.", err)
+		return
+	}
+	m := make(map[string]string, len(threads))
+	for _, t := range threads {
+		m[fmt.Sprint(t.TID)] = t.Name
+	}
+	writeJSON(w, m)
 }

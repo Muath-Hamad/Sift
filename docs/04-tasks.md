@@ -271,8 +271,8 @@ Acceptance: filtered offset semantics tested (offset counts matched entries); `f
 Acceptance: manual checklist in the PR description covering each interaction on the mock and on a generated 15 MB file; scrolling stays smooth (no more than ~300 DOM rows at any time); toggling `D` off changes `matched` and keeps the current top entry in view when possible.
 
 ### 4.4 In-file search and related lines
-- [ ] `GET /api/submissions/{id}/search` (plain/regex/case), `GET /api/submissions/{id}/related`, `GET /api/threads/{id}`.
-- [ ] Search box, match count with hidden-by-filter count, Enter/Shift+Enter cycling, highlight in visible rows; related-lines drawer opened from `JOB::` / `RecipientId::` buttons.
+- [x] `GET /api/submissions/{id}/search` (plain/regex/case), `GET /api/submissions/{id}/related`, `GET /api/threads/{id}`.
+- [x] Search box, match count with hidden-by-filter count, Enter/Shift+Enter cycling, highlight in visible rows; related-lines drawer opened from `JOB::` / `RecipientId::` buttons.
 
 Acceptance: searching `JOB::b8e2c4d6` with `section=logger` in the mock returns **3** lines (file lines 379, 380, 385; the two further hits are in the JOBS prefix section, not the LOGGER stream); clicking that id in the viewer opens a drawer showing the JOBS row (AttachmentDownloadJob) plus its constraint row and the same 3 lines; regex `Job (failed|finished)` returns 2 matches; 15 MB search ≤ 150 ms.
 

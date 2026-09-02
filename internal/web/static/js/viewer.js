@@ -16,7 +16,9 @@
 //            &line=N          → the window starting at the entry containing line N, with
 //                               `offset` set to that entry's index in the filtered set
 //   GET /api/submissions/{id}/search?section=&q=&regex=0|1&case=0|1&limit=500
-//     → { matches: [{n, e}], truncated }
+//       &levels=&tags=&thread=&version=   (the viewer's filters, for v)
+//     → { matches: [{n, e, v}], total, visible, truncated }
+//       v  whether the filters would show that line; total/visible count all matches
 //   GET /api/submissions/{id}/related?job=JOB::…  |  ?recipient=42
 //     → { jobs: [{job_id, factory_key, queue_key, run_attempt, max_attempts, lifespan,
 //                 next_run, is_running, memory_only, constraints:[{factory_key, memory_only}]}],
@@ -78,8 +80,13 @@ export class Viewer {
     this.matched = 0;
     this.total = 0;
     this.expanded = new Map(); // entry index → items[] (fold=0 lines)
-    this.matches = [];         // [{n, e}] from search
-    this.matchIdx = -1;
+    this.matches = [];         // [{n, e, v}] from the server; v = visible under the filters
+    this.visible = [];         // indices into matches with v
+    this.matchIdx = -1;        // index into matches of the current match
+    this.matchPos = -1;        // position within visible
+    this.searched = "";        // the query the server last answered
+    this.searchGen = 0;
+    this.lastSearch = null;
     this.cursor = -1;          // entry index with the cursor
     this.selected = new Set(); // entry indices
     this.anchor = -1;
@@ -172,21 +179,32 @@ export class Viewer {
       if (rm) { this.state.tags.delete(rm.dataset.removeTag); rm.closest(".chip").remove(); this.reload(); return; }
       if (e.target.closest("[data-wrap]")) { this.setWrap(!this.state.wrap); return; }
       if (e.target.closest("[data-events-toggle]")) { this.setEvents(!this.state.events); return; }
-      if (e.target.closest("[data-search-regex]")) { this.state.regex = !this.state.regex; e.target.closest("button").setAttribute("aria-pressed", String(this.state.regex)); this.runSearch(); return; }
-      if (e.target.closest("[data-search-case]")) { this.state.caseSensitive = !this.state.caseSensitive; e.target.closest("button").setAttribute("aria-pressed", String(this.state.caseSensitive)); this.runSearch(); return; }
+      if (e.target.closest("[data-search-regex]")) { this.state.regex = !this.state.regex; e.target.closest("button").setAttribute("aria-pressed", String(this.state.regex)); this.render(); this.runSearch(); return; }
+      if (e.target.closest("[data-search-case]")) { this.state.caseSensitive = !this.state.caseSensitive; e.target.closest("button").setAttribute("aria-pressed", String(this.state.caseSensitive)); this.render(); this.runSearch(); return; }
       if (e.target.closest("[data-search-clear]")) { this.setQuery(""); return; }
-      if (e.target.closest("[data-match-prev]")) { this.stepMatch(-1); return; }
-      if (e.target.closest("[data-match-next]")) { this.stepMatch(1); return; }
+      if (e.target.closest("[data-match-prev]")) { this.stepMatch(-1, false); return; }
+      if (e.target.closest("[data-match-next]")) { this.stepMatch(1, false); return; }
     });
     t.querySelector("#thread-select")?.addEventListener("change", (e) => { this.state.thread = e.target.value; this.reload(); });
     t.querySelector("#version-select")?.addEventListener("change", (e) => { this.state.version = e.target.value; this.reload(); });
     const q = t.querySelector("#search-input");
     if (q) {
       let timer = 0;
-      q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => this.setQuery(q.value), 250); });
+      q.addEventListener("input", () => {
+        // highlight what is on screen right away; count and jump through
+        // the server once typing pauses
+        this.state.q = q.value;
+        this.render();
+        clearTimeout(timer);
+        timer = setTimeout(() => this.setQuery(q.value), 180);
+      });
       q.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") { e.preventDefault(); if (q.value !== this.state.q) this.setQuery(q.value); else this.stepMatch(e.shiftKey ? -1 : 1); }
-        if (e.key === "Escape") { this.setQuery(""); this.root.focus(); }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          clearTimeout(timer);
+          if (q.value !== this.searched) this.setQuery(q.value); else this.stepMatch(e.shiftKey ? -1 : 1);
+        }
+        if (e.key === "Escape") { clearTimeout(timer); this.setQuery(""); this.root.focus(); }
       });
     }
     this.wrap.querySelector("[data-show-dismissed]")?.addEventListener("change", (e) => {
@@ -278,7 +296,11 @@ export class Viewer {
   async fetchJSON(path, params) {
     const res = await fetch(`/api/submissions/${encodeURIComponent(this.id)}/${path}?${params}`, { headers: { Accept: "application/json" } });
     if (res.status === 401) { location.href = "/login"; throw new Error("signed out"); }
-    if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.status });
+    if (!res.ok) {
+      let msg = await res.text();
+      try { msg = JSON.parse(msg).error || msg; } catch {}
+      throw Object.assign(new Error(msg), { status: res.status });
+    }
     return res.json();
   }
 
@@ -437,7 +459,8 @@ export class Viewer {
 
     const lc = "lvl-" + it.lvl;
     r.appendChild(el("span", "lvl " + lc, it.lvl));
-    const tag = el("span", "tag " + lc, it.tag);
+    const tag = el("span", "tag " + lc);
+    this.highlightInto(tag, it.tag);
     tag.title = "Filter by tag " + it.tag;
     tag.dataset.tag = it.tag;
     r.appendChild(tag);
@@ -619,7 +642,7 @@ export class Viewer {
 
   // jumpToLine asks the server where line n sits in the filtered stream,
   // then scrolls and puts the cursor there.
-  async jumpToLine(n, section) {
+  async jumpToLine(n, section, focus = true) {
     if (section && section !== this.state.section) this.setSection(section);
     try {
       const data = await this.fetchJSON("lines", this.params({ line: n, limit: PAGE, fold: 1 }));
@@ -631,11 +654,19 @@ export class Viewer {
       this.selected.clear(); this.selected.add(off); this.anchor = off;
       this.scrollToEntry(off, true);
       this.render();
-      this.root.focus({ preventScroll: true });
+      if (focus) this.root.focus({ preventScroll: true });
     } catch (err) { this.showError(err); }
   }
 
   // ---------- search ----------
+  // Two layers. Highlighting is client-side and instant: every render marks
+  // the query in the rows that are on screen (hitRegex), so typing shows
+  // results immediately. Counting and jumping use the server, which scans
+  // the whole log in one pass (budget 150 ms for 15 MB) and says for each
+  // match whether the current filters would show it; that call is debounced
+  // while typing and superseded by a newer query. The URL only mirrors the
+  // query so a search is shareable and survives the back button.
+
   setQuery(q) {
     this.state.q = q;
     const input = this.toolbar.querySelector("#search-input");
@@ -648,52 +679,73 @@ export class Viewer {
 
   async runSearch() {
     const box = this.toolbar.querySelector("#search-matches");
+    const q = this.state.q;
+    const gen = ++this.searchGen;
     this.matches = [];
+    this.visible = [];
     this.matchIdx = -1;
-    if (!this.state.q || this.state.q.length < 2) { if (box) { box.hidden = true; box.textContent = ""; } this.render(); return; }
+    this.matchPos = -1;
+    this.lastSearch = null;
+    this.searched = q;
+    const show = (text) => { if (box) { box.hidden = !text; box.textContent = text || ""; } };
+
+    if (!q) { show(""); this.render(); return; }
+    if (this.state.regex && !this.hitRegex()) { show("Invalid regular expression"); this.render(); return; }
+    if ([...q].length < 2) { show(""); this.render(); return; } // highlight only; counting needs 2+
+
+    let data;
     try {
-      const data = await this.fetchJSON("search", new URLSearchParams({
-        section: this.state.section, q: this.state.q,
-        regex: this.state.regex ? "1" : "0", case: this.state.caseSensitive ? "1" : "0", limit: "500",
+      data = await this.fetchJSON("search", this.params({
+        q, regex: this.state.regex ? "1" : "0", case: this.state.caseSensitive ? "1" : "0", limit: "500",
       }));
-      this.matches = data.matches || [];
-      this.renderMatchBox(box, data.truncated);
-      if (this.matches.length) this.stepMatch(1);
-      else this.render();
     } catch (err) {
-      if (box) { box.hidden = false; box.textContent = err.status === 404 || err.status === 501 ? "Search is not available yet" : "Search failed"; }
+      if (gen !== this.searchGen) return;
+      if (err.message === "signed out") return;
+      show(err.status === 404 || err.status === 501 ? "Search is not available yet" : (err.message || "Search failed"));
+      this.render();
+      return;
     }
+    if (gen !== this.searchGen) return; // a newer query took over
+    this.lastSearch = data;
+    this.matches = data.matches || [];
+    this.visible = this.matches.map((m, i) => (m.v ? i : -1)).filter((i) => i >= 0);
+    this.renderMatchBox(box);
+    if (this.visible.length) this.stepMatch(1, false); else this.render();
   }
 
-  renderMatchBox(box, truncated) {
+  renderMatchBox(box) {
     if (!box) return;
+    const data = this.lastSearch;
     box.textContent = "";
+    if (!data) { box.hidden = true; return; }
     box.hidden = false;
-    const n = this.matches.length;
+    const n = data.total, vis = data.visible, hidden = n - vis;
     if (!n) { box.appendChild(document.createTextNode("No matches")); return; }
-    const hiddenByFilter = this.hiddenMatchCount();
-    let text = `${n}${truncated ? "+" : ""} ${n === 1 ? "match" : "matches"}`;
-    if (hiddenByFilter > 0) text += `, ${hiddenByFilter} hidden by filters`;
+    let text = "";
+    if (this.matchPos >= 0 && vis) text = `${this.matchPos + 1} of `;
+    text += `${n}${data.truncated ? "+" : ""} ${n === 1 ? "match" : "matches"}`;
+    if (hidden > 0) text += `, ${hidden} hidden by filters`;
     box.appendChild(document.createTextNode(text + " "));
-    const prev = el("button", "btn btn-quiet btn-sm btn-icon"); prev.type = "button"; prev.dataset.matchPrev = "1"; prev.setAttribute("aria-label", "Previous match"); prev.appendChild(svgIcon("i-chevron-up"));
-    const next = el("button", "btn btn-quiet btn-sm btn-icon"); next.type = "button"; next.dataset.matchNext = "1"; next.setAttribute("aria-label", "Next match"); next.appendChild(svgIcon("i-chevron-down"));
-    box.append(prev, next);
-    if (hiddenByFilter > 0) {
+    if (vis) {
+      const prev = el("button", "btn btn-quiet btn-sm btn-icon"); prev.type = "button"; prev.dataset.matchPrev = "1"; prev.setAttribute("aria-label", "Previous match"); prev.appendChild(svgIcon("i-chevron-up"));
+      const next = el("button", "btn btn-quiet btn-sm btn-icon"); next.type = "button"; next.dataset.matchNext = "1"; next.setAttribute("aria-label", "Next match"); next.appendChild(svgIcon("i-chevron-down"));
+      box.append(prev, next);
+    }
+    if (hidden > 0) {
       const show = el("button", "btn btn-quiet btn-sm", "Show all"); show.type = "button";
       show.addEventListener("click", () => this.clearFilters("Filters cleared to show every match."));
       box.appendChild(show);
     }
   }
 
-  // Without filters an entry index equals its position, so a match is
-  // hidden only when a filter is active; the exact count needs the
-  // server, so this is a conservative "some" until 4.4 refines it.
-  hiddenMatchCount() {
-    return this.filtersActive() ? 0 : 0;
-  }
-
-  filtersActive() {
-    return this.state.levels.size !== LEVELS.length || this.state.tags.size > 0 || !!this.state.thread || !!this.state.version;
+  // stepMatch moves through the matches the filters show; the server tells
+  // us where the match sits under those filters, so nothing is cleared.
+  stepMatch(dir, focus = false) {
+    if (!this.visible.length) return;
+    this.matchPos = (this.matchPos + dir + this.visible.length) % this.visible.length;
+    this.matchIdx = this.visible[this.matchPos];
+    this.renderMatchBox(this.toolbar.querySelector("#search-matches"));
+    this.jumpToLine(this.matches[this.matchIdx].n, this.state.section, focus);
   }
 
   clearFilters(reason) {
@@ -707,6 +759,7 @@ export class Viewer {
     const ve = this.toolbar.querySelector("#version-select"); if (ve) ve.value = "";
     if (reason) this.flash(reason);
     this.reload();
+    if (this.state.q) this.runSearch();
   }
 
   flash(text) {
@@ -717,17 +770,19 @@ export class Viewer {
     setTimeout(() => n.remove(), 6000);
   }
 
-  stepMatch(dir) {
-    if (!this.matches.length) return;
-    this.matchIdx = (this.matchIdx + dir + this.matches.length) % this.matches.length;
-    const m = this.matches[this.matchIdx];
-    if (this.filtersActive()) {
-      // the entry index only maps to a row position when nothing is filtered
-      this.clearFilters("Filters cleared to jump to a match.");
+  // highlightInto fills container with text, wrapping every query hit in a
+  // mark — text nodes and spans only.
+  highlightInto(container, text) {
+    const re = this.hitRegex();
+    if (!re || !text) { container.textContent = text || ""; return; }
+    let pos = 0;
+    for (const m of text.matchAll(re)) {
+      if (!m[0]) continue;
+      if (m.index > pos) container.appendChild(document.createTextNode(text.slice(pos, m.index)));
+      container.appendChild(el("mark", "hit", m[0]));
+      pos = m.index + m[0].length;
     }
-    this.cursor = m.e;
-    this.scrollToEntry(m.e, true);
-    this.render();
+    if (pos < text.length) container.appendChild(document.createTextNode(text.slice(pos)));
   }
 
   // ---------- related-lines drawer ----------

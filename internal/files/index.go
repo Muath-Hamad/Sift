@@ -500,6 +500,9 @@ func LevelMask(letters string) uint8 {
 	return m
 }
 
+// Matcher compiles a Filter against this index's tables into a predicate.
+func (ix *Index) Matcher(f Filter) func(e EntryRec) bool { return ix.matcher(f) }
+
 // matcher compiles a Filter against this index's tables.
 func (ix *Index) matcher(f Filter) func(e EntryRec) bool {
 	var tagIDs map[uint16]bool

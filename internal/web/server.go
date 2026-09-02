@@ -112,6 +112,9 @@ func New(deps Deps) (*Server, error) {
 			s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(http.HandlerFunc(s.retry))))
 			// JSON API for the viewer (4.2); /api/* gets 401, not a redirect
 			s.mux.Handle("GET /api/submissions/{id}/lines", deps.Auth(timed("api lines", s.apiLines)))
+			s.mux.Handle("GET /api/submissions/{id}/search", deps.Auth(timed("api search", s.apiSearch)))
+			s.mux.Handle("GET /api/submissions/{id}/related", deps.Auth(timed("api related", s.apiRelated)))
+			s.mux.Handle("GET /api/threads/{id}", deps.Auth(timed("api threads", s.apiThreads)))
 		} else {
 			s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(s.submissionNotYet("Retry"))))
 		}
