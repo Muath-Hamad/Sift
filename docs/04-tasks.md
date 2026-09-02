@@ -1,0 +1,378 @@
+# Sift — Build Plan
+
+Ordered tasks for Claude Code. Work top to bottom. Each task lists what to build and the acceptance checks that make it done. Do not start a task until the previous one's checks pass. Check the boxes in this file as you go so progress is visible in the repo.
+
+References: `02-agent-instructions.md` (rules), `03-system-architecture.md` (design, section numbers cited as §n), `05-design-spec.md` (UI).
+
+---
+
+## Tracks
+
+v1.0.0 ships **both Android and iOS**. The work splits into two tracks worked in parallel by two people and their agents, against one shared foundation.
+
+| Track | Owner | Scope |
+|---|---|---|
+| **Android** | coworker + agent | Phases 0–7 below. Signal-format Android logs. |
+| **iOS** | owner + agent | Phase 2i and 5.3i. The iOS `Parser` implementation only. |
+| **Shared** | whoever reaches it first | Everything else. Built once, reused by both. |
+
+§18 is the rule that keeps this cheap: **iOS is one new package implementing `parse.Parser`, plus a `Detect` case, plus platform-scoped built-in rules.** The sidecar index, analyzer, normalizer, signatures, viewer, timeline, and analysis pages are platform-neutral and are never twinned — they see entries, not platforms.
+
+### What is shared, and therefore never duplicated
+
+`config` · `store` and migrations · `auth` · container · `files` and the sidecar index · ingest pipeline and worker pool · submissions list · upload UI · timeline · submission page · lines API · viewer · search · normalizer · signature writer · rescan · rules page · events/dismiss/mute · analysis page · settings.
+
+A task in that list that appears to need iOS-specific behaviour means the platform abstraction has leaked. Stop and fix the seam, do not branch on platform in a shared layer. The only sanctioned exceptions are **display and filtering** — showing which platform a submission is, and filtering by it.
+
+### The seam that makes both tracks possible
+
+Three pieces of shared foundation must exist before either parser track gets far. They are called out in the tasks below and must not be retrofitted:
+
+1. `parse.Parser` interface and `parse.Detect(r) (platform string, ok bool)` — task **2.0**.
+2. `platform` column on `submissions` and on `rules` (default `android`) — in migration `0001`, task **0.3**. Migrations are append-only; getting this wrong costs a second migration forever.
+3. Platform-neutral entry fields — section, level, tag, thread, ts, msg, stack. Anything an iOS log has that does not fit these is a design conversation, not a new column.
+
+### iOS is blocked on inputs that do not exist yet
+
+There is no iOS log format reference and no iOS mock file. Android has both (`docs/reference/signal-debuglog-anatomy.md`, `testdata/android/debuglog-mock-5.24.7.txt`), and the mock is the oracle every Android parser test asserts against. **The iOS track cannot start its parser tasks until the equivalents exist** — tasks **2i.0a** and **2i.0b**. Do not write an iOS grammar against a guessed format.
+
+Conventions for every task:
+- `make build && make test && make lint` pass.
+- New dependencies are justified in `docs/DEPENDENCIES.md`.
+- Open decisions go in `docs/DECISIONS.md`.
+- `make size` after any task in phases 0, 1, 7.
+
+---
+
+## Phase 0 — Skeleton
+
+### 0.1 Repository scaffold
+- [ ] `go mod init`, layout from `02-agent-instructions.md` §Repository layout, empty packages with doc comments.
+- [ ] `Makefile` with `build test lint run image size`.
+- [ ] `docs/` containing the five spec documents, `docs/reference/signal-debuglog-anatomy.md`, `docs/DEPENDENCIES.md`, `docs/DECISIONS.md`.
+- [ ] `testdata/android/debuglog-mock-5.24.7.gz` and `testdata/android/mock-submission.zip` (zip of the mock + a `message.txt`). The `.txt` mock, `testdata/ios/`, `.gitattributes`, `.gitignore` and `CLAUDE.md` are already in the repo — keep them.
+- [ ] Rename `Docs/` → `docs/` if it has not happened yet (`git mv Docs _d && git mv _d docs`; an open editor blocked it at review time). Go convention and every path in this contract are lowercase.
+- [ ] `README.md`: one paragraph, run instructions, env table.
+
+Acceptance: `make build` produces `bin/sift` that prints its version and exits 0 with `-version`.
+
+### 0.2 Config
+- [ ] `internal/config`: parse env per §15 — every variable in the `02-agent-instructions.md` env table, including `SIFT_BIND`, `SIFT_COOKIE_SECURE`, `SIFT_APP_PACKAGE_PREFIX`, `SIFT_IOS_APP_PREFIX` — defaults, validation, `String()` with password redacted.
+- [ ] Startup refuses to run without `SIFT_ADMIN_PASSWORD` and prints one sentence.
+
+Acceptance: table test covering defaults, overrides, invalid port, invalid duration, missing password.
+
+### 0.3 Store and migrations
+- [ ] `internal/store`: open SQLite (`modernc.org/sqlite`) with pragmas from §3; two pools (1 writer, 4 readers).
+- [ ] Embedded migrations runner, `schema_migrations` table, `migrations/0001_init.sql` = full DDL from §9 including FTS5 table and sync triggers.
+- [ ] **Both tracks.** `0001_init.sql` includes `submissions.platform TEXT NOT NULL DEFAULT 'android'` and `rules.platform TEXT` (NULL = applies to every platform), both indexed where §9 indexes their siblings. §18 defers these to "when iOS is added"; iOS is in v1, so they land in the first migration. Migrations are append-only — omitting them here costs a second migration for the life of the project.
+- [ ] `store.Migrate` is idempotent.
+
+Acceptance: test opens a temp DB, migrates twice, asserts every table in §9 exists and FTS5 is available (`SELECT fts5(?)` or insert/query round trip).
+
+### 0.4 HTTP server, static assets, health
+- [ ] `cmd/sift/main.go` wiring: config → dirs → store → migrate → server → graceful shutdown on SIGTERM.
+- [ ] `internal/web`: router, `embed` of `static/` and `templates/`, `GET /healthz`, security headers from §11.
+- [ ] Vendor `htmx.min.js` (2.x) into `static/`.
+- [ ] Base template (`layout.html`) with nav per design spec, empty pages for `/`, `/analysis`, `/rules`, `/settings` behind auth stub.
+
+Acceptance: `make run` serves `/healthz` → `200 ok`; `/static/htmx.min.js` served with correct content type; CSP header present.
+
+### 0.5 Container
+- [ ] `Dockerfile` and `docker-compose.yml` from §16, `.env.example`.
+- [ ] `make image` builds; `make size` prints binary and image size.
+
+Acceptance: `docker compose up` with `.env` containing only `SIFT_ADMIN_PASSWORD` serves `/healthz` on the configured port; image ≤ 20 MB; container runs as nonroot; `/data` is a volume.
+
+---
+
+## Phase 1 — Auth
+
+### 1.1 Password and sessions
+- [ ] `internal/auth`: password check (plain or `bcrypt:` prefix, constant-time), session create/lookup/expire against `sessions` table, cookie per §11.
+- [ ] Login page, `POST /login`, `POST /logout`, middleware redirecting unauthenticated page requests to `/login?next=` and returning 401 for `/api/*`.
+- [ ] Rate limiter: 5 failures / 15 min / IP.
+
+Acceptance: handler tests — wrong password 401 and rate-limited after 5; right password sets cookie; expired session rejected; `/healthz` and `/static/*` reachable without session; logout clears cookie and deletes row.
+
+---
+
+## Phase 2 — Ingestion and parsing
+
+### 2.0 Platform dispatch seam
+**Track: shared.** Both parser tracks build against this. It must exist before **2.2** — the zip extractor's member selection and the plain-text path both call `parse.Detect` — and must not be retrofitted afterwards.
+
+- [ ] `internal/parse`: the `Parser` interface from §18 — `Parse(r io.Reader, sink EntrySink) (*Report, error)`.
+- [ ] `parse.Detect(r io.Reader) (platform string, ok bool)`: sniffs the first lines of an extracted log and returns `"android"` or `"ios"`. Peeks through a `bufio.Reader` and rewinds — `Detect` must not consume bytes the parser then needs.
+- [ ] A registry mapping platform → `Parser`, so adding a platform is a registration, not a `switch` edited in five places.
+- [ ] `Report` holds prefix data in the generic shapes only (`kv`, `sections`, `threads`, `metrics`). Entry fields stay platform-neutral: section, level, tag, thread, ts, msg, stack.
+- [ ] An unrecognised log is rejected as a sentence — "This file does not look like an Android or iOS debug log." — not parsed on a guess.
+
+Acceptance: `Detect` returns `android` for `testdata/android/debuglog-mock-5.24.7.txt` and `false` for a random text file; the byte stream after `Detect` is byte-identical to the input; a table test registers a stub parser under a fake platform and round-trips through the registry. No package outside `parse` names a concrete parser type.
+
+### 2.1 Files layout and atomic writes
+- [ ] `internal/files`: `SubmissionDir(id)`, `WriteAtomic(path, r)`, `Remove(id)`, ULID generation.
+
+Acceptance: test that a failed write leaves no partial file; rename semantics verified.
+
+### 2.2 Container sniffing and extraction
+- [ ] `internal/ingest`: magic-byte detection (zip / gzip / text) per §5.2.
+- [ ] **Both tracks.** Container detection answers *what wrapper* only. Member selection and the plain-text path call `parse.Detect` (task 2.0) to decide whether a candidate is a log and for which platform; `ingest` never inspects the format itself. `ingest → parse` is the sanctioned direction; `parse` must not import `ingest`.
+- [ ] Zip extractor per §5.3 rules (content-based member selection, zip-slip guard, bomb guard, single-log rule, message member selection).
+- [ ] Gzip path and plain-text path.
+- [ ] Rejection reasons as sentences.
+
+Acceptance: tests with `testdata/android/mock-submission.zip`, the `.gz`, the `.txt`, a zip with two logs (reject), a zip with a `../` path (reject), a zip with a 1-byte file that gunzips to 300 MB (reject).
+
+### 2.3 Banner splitter
+- [ ] `internal/parse/sections.go`: streaming splitter per §6.2; emits `(title, body)` for prefix sections and hands the reader to the LOGGER body parser when the LOGGER banner is seen.
+
+Acceptance: mock yields exactly 16 sections in the documented order with LOGGER last; a body line shaped like a banner without 3 preceding blank lines is not treated as a banner; a file with a banner width of 31 (different longest title) still splits.
+
+### 2.4 Prefix section parsers
+- [ ] SYSINFO, JOBS (three subsections), CONSTRAINTS, CAPABILITIES (incl. fallback line), LOCAL METRICS (tree), FEATURE FLAGS (four subsections), PIN STATE, POWER (incl. `Date.toString()` history), NOTIFICATIONS (channels), KEY PREFERENCES, PERMISSIONS, TRACE, THREADS, BLOCKED THREADS (None and non-None).
+- [ ] Unknown title → raw only, no warning.
+- [ ] Per-line failures → `parse_warnings`, never abort.
+
+Acceptance: table tests per section against the mock producing the exact expected structs (e.g. SYSINFO `App` → version `5.24.7`, code `927`; JOBS → 3 jobs, 2 constraints, 0 deps because `-- Dependencies` is `None`; LOCAL METRICS → 2 events, 6 splits; THREADS → **22** threads; POWER → 4 history rows with correct epoch ms). A malformed line in SYSINFO yields one warning and the rest of the section still parses.
+
+### 2.5 LOGGER and LOGCAT line parsers
+- [ ] Regexes from §6.4 / §6.5 compiled once; parse functions return typed structs; `F` mapping; marker lines.
+- [ ] Fuzz tests for both line parsers and for the banner matcher (`go test -fuzz`, run ≥ 30 s locally once, seed corpus committed).
+
+Acceptance: every LOGGER line in the mock parses; every LOGCAT line parses or is a marker; fuzzers find no panics.
+
+### 2.6 Entry folding
+- [ ] `internal/parse/fold.go` implementing §6.6 as a streaming state machine.
+
+Acceptance: the mock's `AttachmentDownloadJob` exception (five W lines: the prose line, the header `PushNetworkException: java.net.SocketTimeoutException: timeout`, three `\tat` frames) folds into **one** entry with `has_stack=true`, `exception_chain = [PushNetworkException, SocketTimeoutException]` — both names come from the single colon-chained header per §6.6; there is no `Caused by:` line — and `top_app_frame = …AttachmentDownloadJob.retrieveAttachment`; the following `JobRunner` line is a separate entry (different tag). Synthetic test: two exceptions back-to-back on the same thread fold into two entries, not one.
+
+### 2.7 Time resolution and versions
+- [ ] §6.7 offset resolution; §6.8 per-entry version interning.
+
+Acceptance: mock resolves to UTC offset −240 min (EDT) and `content_start`/`content_end` match the first/last LOGGER timestamps; LOGCAT `10-05 13:18:02.230` resolves to the same instant as LOGGER `2021-10-05 13:18:02.230 EDT`; a synthetic file with `Time` missing and zone `GMT+05:30` resolves to +330.
+
+### 2.8 Sidecar index
+- [ ] `internal/files/index.go`: writer (streaming, from the entry callback) and reader (`Header()`, `Entries()` loaded, `Line(n)`, `Window(filter, offset, limit)`), format per §7.
+- [ ] Rebuild-on-demand when missing or magic mismatch.
+
+Acceptance: round-trip on the mock: every entry's byte range read back from `log.txt` equals the original lines; `Window(levels=W)` on the mock returns the **3** W entries in order (the mock has 7 W *lines*; the exception's five fold into one entry, then the `JobRunner` and `SignalWebSocket` lines) — with `fold=0` the same window yields 7 lines; index size = 32 + 12·lines + 32·entries + tables.
+
+### 2.9 Ingest pipeline and worker pool
+- [ ] `POST /submissions` multipart handler streaming to `tmp/`, dedup by sha256, insert `queued`, move files into place, enqueue.
+- [ ] Worker pool (`SIFT_PARSE_WORKERS`), status transitions, `parse_error` on failure, requeue on startup, retry endpoint.
+- [ ] Write `sections`, `kv`, `jobs`, `metrics`, `threads`, `power_history`, `parse_warnings`, denormalized `submissions` columns, `flags`.
+
+Acceptance: uploading `mock-submission.zip` via `curl` results in a `ready` submission with correct SYSINFO columns and `line_count`; uploading it again returns the duplicate notice; killing the process mid-parse and restarting finishes the job; a corrupted file ends `failed` with a sentence and its raw file retained. Peak RSS during a 15 MB parse ≤ 40 MB (measure with a generated large file: repeat the mock's LOGGER body until 15 MB).
+
+---
+
+## Phase 2i — iOS ingestion and parsing
+
+**Track: iOS.** Mirrors Phase 2's parser tasks for the iOS format. Everything Phase 2 built outside the grammar — files layout, container sniffing, the sidecar index, the ingest pipeline, the worker pool — is shared and is **not** rebuilt here.
+
+`internal/parse/ios/` implements `parse.Parser`. It must not import `store`, must not import `web`, and must not be reachable except through the registry from 2.0.
+
+### 2i.0a iOS log format reference
+**Blocked on owner input.** Nothing else in this phase can start.
+
+- [ ] `docs/reference/ios-debuglog-anatomy.md`, written to the same depth as the Android one: section or block structure, line grammar with every field, timestamp format and zone handling, thread identification, crash and exception shapes, continuation/wrapping rules, and the scrubbing shapes iOS uses.
+- [ ] Every claim in it traced to a real log, not inferred from the Android format. The two are not variations of one grammar.
+- [ ] Anything genuinely undecidable from the samples is listed explicitly as an open question rather than guessed.
+
+Acceptance: an agent can write the line grammar from this document alone, without opening a log file.
+
+### 2i.0b iOS mock and fixtures
+- [ ] `testdata/ios/debuglog-mock-<version>.txt` — a complete, correct, scrubbed sample, the iOS counterpart of the Android mock and the oracle every iOS parser test asserts against.
+- [ ] The `.gz` and a `mock-submission.zip` alongside it, matching the Android fixture set.
+- [ ] Synthetic fixtures for the failure shapes: a crash, an unhandled exception, a hang or watchdog termination.
+
+Acceptance: the mock is real output from a real device, scrubbed the way the app scrubs it — not hand-written to match a grammar we hope is right. `parse.Detect` returns `ios` for it.
+
+### 2i.1 iOS structure splitter
+Counterpart of 2.3.
+- [ ] Streaming splitter for whatever the iOS format uses to delimit its prefix blocks; emits `(title, body)` into the same generic `sections` shape.
+
+Acceptance: the iOS mock yields its documented blocks in order; a body line that merely resembles a delimiter is not treated as one; the splitter streams (`bufio.Scanner`, 1 MB buffer) and never holds the file.
+
+### 2i.2 iOS prefix parsers
+Counterpart of 2.4.
+- [ ] Parsers for each iOS metadata block — device, OS, app version, build, and whatever else the format carries — into `kv`, `threads`, and `metrics`.
+- [ ] Unknown block → raw only, no warning. Per-line failure → `parse_warnings`, never abort.
+- [ ] The denormalized `submissions` columns (device, os, app version) populate identically to Android, so the submissions list and analysis pages need no iOS branch.
+
+Acceptance: table tests per block against the iOS mock with exact expected structs, exact counts committed. A malformed line yields one warning and the rest of the block still parses.
+
+### 2i.3 iOS line grammar
+Counterpart of 2.5.
+- [ ] Regexes compiled once at package level; typed structs; level mapping onto the shared level set; marker lines.
+- [ ] iOS levels map onto the same set the viewer and rules use. If iOS has a level Android does not, that is a design conversation before it is a code change.
+- [ ] Fuzz tests for the line parser and the block matcher, seed corpus committed.
+
+Acceptance: every line in the iOS mock parses or is a marker; fuzzers find no panics.
+
+### 2i.4 iOS crash and exception folding
+Counterpart of 2.6.
+- [ ] Streaming state machine folding a line plus its continuations into one entry, producing `has_stack`, the exception chain, and the top app frame in the same fields Android fills.
+
+Acceptance: a crash in the iOS mock folds into exactly one entry with the correct chain and top app frame; the following unrelated line is a separate entry; two back-to-back crashes fold into two entries, not one.
+
+### 2i.5 iOS time resolution and versions
+Counterpart of 2.7.
+- [ ] UTC offset resolution from whatever the iOS format provides; per-entry version interning.
+
+Acceptance: the iOS mock resolves to its true offset and `content_start` / `content_end` match its first and last timestamps; a fixture in a non-zero, non-DST zone resolves correctly; a fixture missing the zone falls back per the documented rule rather than assuming UTC.
+
+### 2i.6 iOS end-to-end ingest
+- [ ] No new pipeline. Verify an iOS submission travels the **shared** 2.9 pipeline unchanged: upload → detect → parse → sidecar → rows.
+
+Acceptance: uploading the iOS `mock-submission.zip` yields a `ready` submission with `platform='ios'`, correct device/OS/version columns and `line_count`; the sidecar round-trips every entry's byte range; peak RSS for a 15 MB iOS log ≤ 40 MB. Any change needed in `ingest`, `files` or `store` to make this pass is a leak in the seam — fix it there and say so.
+
+---
+
+## Phase 3 — Submissions page and timeline
+
+### 3.1 Submissions list
+- [ ] `GET /` page and `GET /submissions` fragment per design spec: filter bar (mode, range, **platform**, version, OS, device, severity, text search over user message + filename), paginated table with an OS column that reads `Android 11` / `iOS 15.1` (platform is visible without a separate column), per-row severity, counts, status badge, delete with confirm.
+- [ ] Text search uses `LIKE` on `user_message`/`original_name` (no FTS needed here).
+
+Acceptance: handler tests for filters; empty state renders per design spec; a `failed` row shows the error and a retry button.
+
+### 3.2 Upload UI
+- [ ] `upload.js`: dropzone + file picker, multi-file, batches of 5, per-file progress rows, result rows swapped in from the server fragment, list refresh via `HX-Trigger`.
+
+Acceptance: dropping 20 files shows 20 rows updating independently; a rejected file shows its reason inline; the page never reloads.
+
+### 3.3 Timeline API and canvas
+- [ ] `GET /api/timeline` per §12 (both modes, day/hour buckets, tz offset).
+- [ ] `timeline.js`: stacked bars by severity, hover tooltip, click/drag range select → filters list, wheel zoom, 7d/30d/90d/all, mode toggle, state in URL.
+
+Acceptance: API test — a submission with `content_start` 23:30 and `content_end` 00:30 next day appears in two content-mode buckets and one upload-mode bucket; canvas renders with 0, 1, and 1 000 submissions without layout breakage; keyboard focusable with left/right moving the selection.
+
+---
+
+## Phase 4 — Submission page and viewer
+
+### 4.1 Submission page shell
+- [ ] Header card (platform, device, OS, app version, uploaded, content span, counts, user message, flags), tabs: Log, Logcat, Events, Sections, Jobs, Metrics. The Logcat tab appears only when the submission has a LOGCAT stream (Android); tabs whose data the platform does not produce are absent, not empty.
+- [ ] Sections tab renders raw section text with `kv` shown as a table where available; Jobs tab renders `jobs` with constraints; Metrics tab renders the tree.
+
+Acceptance: renders the mock; the `trace_url` is shown as text, not a link (offline).
+
+### 4.2 Lines API
+- [ ] `GET /api/submissions/{id}/lines` per §10 with all filters, `fold`, event ids per entry.
+
+Acceptance: filtered offset semantics tested (offset counts matched entries); `fold=0` on a stack entry returns each frame as its own item; 200-entry window on a 15 MB file ≤ 30 ms.
+
+### 4.3 Viewer
+- [ ] `viewer.js` per §13: virtualized list, level toggles, tag and thread filters, version filter, section tabs share the viewer, stack folding with expand, gutter events, `[`/`]` navigation, events side panel, thread hover names, copy raw lines.
+- [ ] Row rendering via `textContent` only; classes per design spec.
+
+Acceptance: manual checklist in the PR description covering each interaction on the mock and on a generated 15 MB file; scrolling stays smooth (no more than ~300 DOM rows at any time); toggling `D` off changes `matched` and keeps the current top entry in view when possible.
+
+### 4.4 In-file search and related lines
+- [ ] `GET /api/submissions/{id}/search` (plain/regex/case), `GET /api/submissions/{id}/related`, `GET /api/threads/{id}`.
+- [ ] Search box, match count with hidden-by-filter count, Enter/Shift+Enter cycling, highlight in visible rows; related-lines drawer opened from `JOB::` / `RecipientId::` buttons.
+
+Acceptance: searching `JOB::b8e2c4d6` with `section=logger` in the mock returns **3** lines (file lines 379, 380, 385; the two further hits are in the JOBS prefix section, not the LOGGER stream); clicking that id in the viewer opens a drawer showing the JOBS row (AttachmentDownloadJob) plus its constraint row and the same 3 lines; regex `Job (failed|finished)` returns 2 matches; 15 MB search ≤ 150 ms.
+
+---
+
+## Phase 5 — Analysis engine: signatures, rules, events
+
+### 5.1 Normalizer
+- [ ] `internal/analyze/normalize.go` per §8.1 with the exception form.
+
+Acceptance: table test — `Processing message with timestamp 1633456272103 from ********-****-****-****-**********7c` → `Processing message with timestamp <n> from <scrub>` (this is why §8.1 runs the integer step before the hex step); `Loaded 32 conversations in 87 ms` → `Loaded <n> conversations in <dur>`; the mock's exception entry → `exc: …PushNetworkException <- java.net.SocketTimeoutException @ …AttachmentDownloadJob.retrieveAttachment`; two different `JOB::` ids produce the same signature.
+
+### 5.2 Signature writer
+- [ ] Replay entries from the sidecar; upsert `signatures`, `signature_occurrences`; maintain counts and first/last seen; FTS triggers verified.
+
+Acceptance: mock produces the expected number of distinct LOGGER signatures (assert exact count once computed and commit it); uploading the mock twice under different hashes (edit one byte in SYSINFO) gives `file_count=2` for shared signatures; deleting a submission decrements counts.
+
+### 5.3 Rule engine and built-ins
+- [ ] `internal/analyze/rules.go`: compile, evaluate per entry, threshold rules, section-scope rule (blocked threads), severity mapping for the exception rule.
+- [ ] Seed the nine built-in rules from §8.2 on first start, each written to `rules` with `platform='android'`. A rule whose regex is genuinely platform-neutral gets `platform=NULL`; do not mark one neutral to save a row.
+- [ ] **Both tracks.** Rule evaluation filters by `platform`: a submission is only ever matched against rules whose platform is its own or NULL. An Android rule must never fire on an iOS log.
+- [ ] Events written with line ranges, signature links, summaries; submission counters and `worst_severity`.
+
+Acceptance: mock yields events — one `exception` (medium, W) on the AttachmentDownloadJob entry, one `rule` "Job failed" (low), zero crashes; `worst_severity=medium`. Synthetic fixtures in `testdata/`: a LOGCAT `FATAL EXCEPTION` block → one `crash` critical; an `ANR in` line → `anr`; a `BLOCKED THREADS` section with a trace → `blocked` high; 12 `Disconnected` lines → one threshold event; 9 → none.
+
+### 5.3i iOS built-in rules
+**Track: iOS.** Counterpart of 5.3. The engine itself is shared and is not rebuilt.
+
+- [ ] Built-in rules for the iOS failure shapes — crash, unhandled exception, hang/watchdog termination, and the iOS equivalents of the Android error and threshold rules — seeded with `platform='ios'`.
+- [ ] Severity mapping consistent with Android, so `worst_severity` means the same thing on both platforms and the analysis page can rank them together.
+
+Acceptance: the iOS mock yields its documented events with the right kinds and severities and zero Android rules firing; the synthetic iOS crash fixture yields one `crash` critical; loading an Android submission fires no iOS rule. Cross-check: with one Android and one iOS submission loaded, the analysis page's top-signature list contains both and neither is double-counted.
+
+### 5.4 Rescan
+- [ ] `POST /rescan` and per-submission rescan on the worker pool; deletes and rebuilds events/occurrences; job status fragment with polling.
+
+Acceptance: disable the "Job failed" rule, rescan, the event disappears; re-enable, rescan, it returns with a new id; counts on `signatures` unchanged after a rescan with no rule changes.
+
+### 5.5 Rules page
+- [ ] CRUD per §10 with validation (regex compile errors shown inline), clone built-in, toggle, "Apply to existing submissions" button that triggers rescan.
+
+Acceptance: creating a rule with an invalid regex shows the compiler message; built-in rows have no edit/delete controls; a cloned rule is editable.
+
+### 5.6 Events tab, dismiss, mute
+- [ ] Events tab on the submission page (severity, kind, summary, line link, rule, dismiss with note, show-dismissed toggle).
+- [ ] Mute/unmute on signature rows and signature page; muted signatures hidden by default in top-lists and their events hidden by default in viewer gutter and events tab.
+
+Acceptance: dismissing an event hides it from the gutter and the tab until "show dismissed"; muting the `Job failed` signature hides its event; both are reversible and nothing is deleted (row counts unchanged).
+
+---
+
+## Phase 6 — Analysis page
+
+### 6.1 Aggregates
+- [ ] Queries from §14 with shared filter parameters; top signatures (by files / by total), top exceptions, top tags, version table, summary numbers.
+- [ ] Signature page with per-version and per-model breakdown and submission links to first line.
+
+Acceptance: with the mock plus the synthetic fixtures loaded, numbers reconcile with `SELECT` checks in a test; page renders ≤ 300 ms with a generated dataset of 1 000 submissions × 200 signatures each (generator script in `testdata/gen/`, not committed output).
+
+### 6.2 Filters and cross-links
+- [ ] Filter bar identical to the submissions page; clicking a version in the version table filters everything; clicking a signature opens its page; from the signature page, "open in viewer" lands on the first line with the search pre-filled.
+
+Acceptance: URLs round-trip all filters; back button restores state.
+
+---
+
+## Phase 7 — Hardening and release
+
+### 7.1 Performance verification
+- [ ] Measure and record in `docs/PERF.md`: parse time and peak RSS for 15 MB; viewer window latency; search latency; timeline with 1 000 submissions; analysis page; idle RSS after 10 minutes; image size.
+
+Acceptance: all within §17 budgets, or a documented decision explaining the miss.
+
+### 7.2 Robustness
+- [ ] Startup with a corrupted `log.idx` rebuilds it; disk-full simulation leaves no partial files; SIGTERM during parse leaves the job `queued` and it resumes.
+- [ ] Fuzz corpora committed for line parsers and banner matcher.
+
+### 7.3 Settings page and housekeeping
+- [ ] `/settings`: effective config (redacted), storage usage (DB size, files size, counts), version/build hash, "rescan all", "rebuild missing indexes".
+- [ ] Startup clears `tmp/`.
+
+### 7.4 Accessibility and polish
+- [ ] Keyboard: all actions reachable; visible focus; viewer shortcuts documented in a `?` overlay.
+- [ ] `prefers-reduced-motion` respected; contrast checked against design tokens.
+- [ ] Every error surface shows a sentence; no raw Go errors reach the UI.
+
+### 7.5 Docs and release
+- [ ] `README.md` complete: run with compose, env table, backup (copy `/data`), restore, delete, upgrade.
+- [ ] `docs/DECISIONS.md` and `docs/DEPENDENCIES.md` up to date.
+- [ ] **Both tracks.** `v1.0.0` ships Android *and* iOS. Do not tag until Phase 2i and 5.3i are done and both parsers pass against their own mock.
+- [ ] `README.md` and `docs/reference/` cover both formats; the env table and run instructions are platform-agnostic.
+- [ ] Tag `v1.0.0`; `make image` reproducible.
+
+Acceptance: a fresh machine with Docker and the repo can be at a working login page within five minutes following only the README.
+
+---
+
+## Later (not in v1 — do not start)
+
+- Startup-metrics trend chart from `metrics`.
+- Compress `log.txt` at rest.
+- Export events/signatures as CSV.
+- Zip layout finalization once the owner provides the real structure — adjust `ingest` member selection and its tests.

@@ -4,7 +4,7 @@ Read this file completely before touching the repository. It is the contract for
 
 ## What you are building
 
-Sift is a self-hosted, single-admin web service that ingests debug-log reports from an Android app (Signal-format logs, exact grammar), parses them, detects crashes and errors, and lets the admin browse, search, and analyze them. It ships as one container that exposes one configurable port and writes to one data directory.
+Sift is a self-hosted, single-admin web service that ingests debug-log reports from a messaging app, parses them, detects crashes and errors, and lets the admin browse, search, and analyze them. v1 supports **both Android (Signal-format logs, exact grammar) and iOS**, through one platform-neutral pipeline: a per-platform `parse.Parser` behind a registry, and nothing downstream of `parse` aware of platform except display and filtering (§18). It ships as one container that exposes one configurable port and writes to one data directory.
 
 The full design is in `03-system-architecture.md`. The ordered build plan is in `04-tasks.md`. The visual spec is in `05-design-spec.md`. The business framing is in `01-product-pitch.md`. Do not re-derive architecture that those documents already settle; if you believe a settled decision is wrong, say so and wait for the owner instead of silently diverging.
 
@@ -45,20 +45,25 @@ Do not add a dependency without adding a one-line justification to `docs/DEPENDE
 │   ├── store/                  SQLite open, migrations, typed queries
 │   ├── files/                  DATA_DIR layout, atomic writes, sidecar index I/O
 │   ├── ingest/                 zip/gzip/text detection, extraction, dedup, job queue
-│   ├── parse/                  banner splitter, section parsers, LOGGER/LOGCAT grammar
+│   ├── parse/                  Parser interface, Detect, registry
+│   │   ├── android/            banner splitter, section parsers, LOGGER/LOGCAT grammar
+│   │   └── ios/                iOS block splitter, section parsers, line grammar
 │   ├── analyze/                stack folding, signature normalization, rule engine, events
 │   ├── web/                    handlers, templates, htmx fragments, JSON endpoints
 │   └── web/static/             htmx.min.js, app.css, js/{upload,timeline,viewer}.js
 ├── migrations/                 0001_init.sql, 0002_….sql
-├── testdata/                   mock logs and zips used by tests
-├── docs/                       the five spec documents + DEPENDENCIES.md + DECISIONS.md
+├── testdata/android/           Android mock logs and zips used by tests
+├── testdata/ios/               iOS mock logs and zips used by tests
+├── docs/                       the five spec documents + reference/ + DEPENDENCIES.md + DECISIONS.md
+├── .gitattributes              LF everywhere, testdata/ binary — the sidecar tests need byte-exact fixtures
 ├── Dockerfile
 ├── docker-compose.yml
 ├── Makefile                    build, test, lint, run, image
-└── README.md
+├── README.md
+└── CLAUDE.md                   agent entry point: read this file first, then the queue in Linear
 ```
 
-Keep packages small and dependency direction one-way: `web → analyze → parse → store/files`. `parse` must not import `store`. `analyze` must not import `web`.
+Keep packages small and dependency direction one-way: `web → {ingest, analyze} → parse`. `ingest`, `analyze` and `web` may import `store` and `files`. `parse` imports nothing else under `internal/`. `analyze` must not import `web`. The sidecar writer (`files`) is wired to the parser's entry callback by `ingest`; `parse` never sees it.
 
 ## Working rules
 
@@ -66,7 +71,7 @@ Keep packages small and dependency direction one-way: `web → analyze → parse
 
 **Tests are part of the task.** The parser and analyzer are the heart of the product and are pure functions over text — they must have table-driven tests against `testdata/`. HTTP handlers get tests for auth, upload, and the JSON viewer endpoint. Do not ship a task in the parser/analyzer packages without tests.
 
-**Use the mock as the oracle.** `testdata/debuglog-mock-5.24.7.txt` is a complete, correct sample. Every section parser must round-trip it. If the parser's output for the mock changes, a test must change with it and the change must be intentional.
+**Use the mock as the oracle.** `testdata/android/debuglog-mock-5.24.7.txt` is a complete, correct sample, and `testdata/ios/` holds its iOS counterpart once it exists. Every section parser must round-trip its own platform's mock. If a parser's output for a mock changes, a test must change with it and the change must be intentional. Neither mock is hand-written to match a grammar — both are real, scrubbed device output.
 
 **Prefer boring code.** Straightforward Go, explicit errors, no reflection-heavy frameworks, no clever generics. Someone reading this in two years with no context should follow it.
 
@@ -80,11 +85,16 @@ Keep packages small and dependency direction one-way: `web → analyze → parse
 
 **Errors reach the admin as sentences.** A failed parse shows "Could not parse LOGGER section: line 4021 did not match grammar" in the UI, not a stack trace and not "something went wrong".
 
-**Do not invent scope.** No dark/light toggle, no i18n, no multi-user, no export, no iOS parser, no charts library, no websocket. If a task seems to need something not in the architecture doc, stop and ask.
+**Do not invent scope.** No dark/light toggle, no i18n, no multi-user, no export, no charts library, no websocket. If a task seems to need something not in the architecture doc, stop and ask.
+
+**Two tracks, one foundation.** Android and iOS are built in parallel by two people and their agents; see `04-tasks.md` §Tracks for who owns what. The iOS parser is one package implementing `parse.Parser` — it is not a fork of the Android one and not a second pipeline. If iOS work appears to require a change in `files`, `store`, `ingest`, `analyze` or `web`, the platform seam has leaked: fix the seam and say so, rather than branching on platform in a shared layer.
+
+**Never infer one platform's grammar from the other.** They are different formats that happen to describe similar things. The iOS grammar comes from `docs/reference/ios-debuglog-anatomy.md` and real sample logs, or it does not get written yet.
 
 ## Definitions
 
-- **Submission** — one uploaded report: a zip containing an optional user message and one log file. Also used loosely for the log inside it.
+- **Submission** — one uploaded report: a zip containing an optional user message and one log file. Also used loosely for the log inside it. Carries a `platform` of `android` or `ios`, decided by `parse.Detect` after extraction.
+- **Platform** — which app produced the log. Chooses the `Parser` and scopes which built-in rules may fire. Invisible to every layer below `parse` except for display and filtering.
 - **Section** — a banner-delimited block in the log prefix (SYSINFO, JOBS, …, LOGCAT). LOGGER is a section header whose body runs to end of file.
 - **Line** — one physical line of the LOGGER or LOGCAT body.
 - **Entry** — one logical log record: a line plus any continuation lines folded into it (stack-trace frames, wrapped text).
@@ -115,6 +125,10 @@ make size       # print binary size and image size — run after every task that
 | `SIFT_MAX_UPLOAD_MB` | `64` | Per-file upload cap |
 | `SIFT_PARSE_WORKERS` | `2` | Concurrent parse jobs |
 | `SIFT_LOG_LEVEL` | `info` | slog level |
+| `SIFT_BIND` | `0.0.0.0` | Listen address |
+| `SIFT_COOKIE_SECURE` | `false` | Set `Secure` on the session cookie (LAN over HTTP is the expected deployment) |
+| `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this prefix is `top_app_frame` |
+| `SIFT_IOS_APP_PREFIX` | *(set by 2i.0a)* | iOS: same role, once the format reference names the app's module prefix |
 
 The service refuses to start without `SIFT_ADMIN_PASSWORD` and says why.
 

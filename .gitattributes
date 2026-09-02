@@ -1,0 +1,7 @@
+# Sift — line endings are part of the test contract.
+# The sidecar index stores byte offsets into log.txt; fixtures must be byte-exact on every OS.
+* text=auto eol=lf
+testdata/** -text
+*.gz  binary
+*.zip binary
+*.png binary

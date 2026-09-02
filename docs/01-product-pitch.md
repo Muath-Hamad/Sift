@@ -60,9 +60,9 @@ Sift is a self-hosted workbench for debug logs. You drop reports in; it reads th
 
 ## Scope
 
-**First release** covers Android reports end to end: upload, timeline, viewing, automatic detection, cross-report analysis, and editable detection rules.
+**First release** covers Android *and* iOS reports end to end: upload, timeline, viewing, automatic detection, cross-report analysis, and editable detection rules. The two platforms share everything except the file-reading layer — one pipeline, one database, one set of screens, two grammars — so a recurring problem can be ranked across both in the same list.
 
-**Next** is iOS report support, reusing everything except the file-reading layer. Further ideas on the shelf: performance trends per release (startup times are already in every log), and export of findings for issue trackers.
+Further ideas on the shelf: performance trends per release (startup times are already in every log), and export of findings for issue trackers.
 
 ## Cost
 

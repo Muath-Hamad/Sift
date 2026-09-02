@@ -14,6 +14,9 @@ Companion documents: `03-system-architecture.md` (what each screen shows and whi
 - Use the real content in §7 wireframes (device names, tags, messages from the mock log). No lorem ipsum, no invented app names.
 - Fill states: each screen file should include its empty state and one error state as additional sections at the bottom, clearly separated, so both are designed.
 
+**Platforms**
+- Both Android and iOS reports appear in every list. Platform is conveyed by the OS column text (`Android 11`, `iOS 15.1`) and the header line on the submission page — no icon, no colour, no extra column. The only platform-aware control is the `Platform` filter.
+
 **Constraints**
 - Offline: no webfonts, no icon fonts, no CDN, no external images. Icons are inline SVG, 16 px grid, stroke 1.5, currentColor. Keep the icon set under 20 glyphs.
 - No framework, no preprocessor. Plain CSS with variables. No JS in the mockups beyond what is needed to show a state (a class toggle is fine).
@@ -243,12 +246,12 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 │  └───────────────────────────────────────────────────────────────────────┘  │
 │  Selected: Sep 12 – Sep 18 · 41 submissions   [Clear]                       │
 │                                                                             │
-│  [Search message or filename    ] [Version ▾] [Android ▾] [Device ▾] [Severity ▾] │ ← .filter-bar, 40px
+│  [Search message or filename    ] [Platform ▾] [Version ▾] [OS ▾] [Device ▾] [Severity ▾] │ ← .filter-bar, 40px
 │                                                                             │
-│  Uploaded        Device            Android  App     Span        Crash Err Exc  Status    │
+│  Uploaded        Device            OS           App     Span        Crash Err Exc  Status    │
 │  ─────────────────────────────────────────────────────────────────────────  │
-│  Sep 18 14:02    Google Pixel 4a   11       5.24.7  Oct 3–5 ·2d  0    0   1   ready   [critical]│
-│  Sep 18 13:47    Samsung SM-G991B  12       5.24.7  Oct 4–5 ·1d  1    2   3   ready   [critical]│
+│  Sep 18 14:02    Google Pixel 4a   Android 11   5.24.7  Oct 3–5 ·2d  0    0   1   ready   [critical]│
+│  Sep 18 13:47    Apple iPhone 12   iOS 15.1     5.24.7  Oct 4–5 ·1d  1    2   3   ready   [critical]│
 │  Sep 18 11:20    …                                                                    │
 │   "Attachments keep failing to download on wifi"   ← user message, --fg-1, indented under its row, 1 line, truncated
 │                                                                             │
@@ -290,7 +293,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 - The panel is collapsible (chevron) and remembers its state per session so the viewer can take the full height.
 - The viewer region fills the remaining viewport height; the page itself does not scroll — only the viewer does.
 - "Events ▸" toggles a right-side list (not a drawer; it docks and narrows the viewer to keep both visible): each event = severity badge, kind, summary, line number; click scrolls the viewer; dismissed events shown when "Show dismissed" is on, in `--fg-3`.
-- Logcat tab reuses the viewer with the LOGCAT stream; marker lines `--------- beginning of main` render in `--fg-2` italic, full width.
+- Logcat tab reuses the viewer with the LOGCAT stream; marker lines `--------- beginning of main` render in `--fg-2` italic, full width. The tab exists only for submissions that have a LOGCAT stream (Android). iOS submissions show no Logcat tab — absent, not disabled.
 - Sections tab: a left list of section titles (SYSINFO … BLOCKED THREADS) and a right pane showing either a two-column key/value table or raw monospace text.
 - Jobs tab: table of jobs with constraints inline; the job id is a `.id-token` (see §8).
 - Metrics tab: nested table (event → splits) with p50/p90/p99 in mono.
@@ -299,7 +302,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 
 ```
 ┌ Analysis                                                                          ┐
-│ [Android ▾] [Last 30 days ▾] [Version ▾] [Android ▾] [Device ▾]  [ ] Show muted   │
+│ [Platform ▾] [Last 30 days ▾] [Version ▾] [OS ▾] [Device ▾]  [ ] Show muted        │
 │                                                                                    │
 │ ┌ panel ───────────────────────────────────────────────────────────────────────┐   │
 │ │ 41 submissions    7 with crashes    Crashes 9    Errors 63    Exceptions 118  │   │  ← numbers --t-xl mono, labels --t-sm --fg-2 beneath

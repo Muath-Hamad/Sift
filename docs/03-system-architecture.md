@@ -10,6 +10,7 @@ This document is the source of truth for how Sift is built. `04-tasks.md` sequen
 
 **Goals**
 - Ingest zipped debug-log reports in bulk, parse them fully, and store them permanently.
+- Support Android and iOS reports through one platform-neutral pipeline (see §18); v1 ships both.
 - Show a timeline of submissions by upload date and by log-content date, with severity density.
 - Render any log in a logcat-style viewer with level/tag filters, in-file search, and jump-to-event.
 - Detect crashes, ANRs, exceptions, errors, blocked threads, and admin-defined patterns automatically.
@@ -18,7 +19,7 @@ This document is the source of truth for how Sift is built. `04-tasks.md` sequen
 - Run as one static binary in one container, ≤ 30 MB idle RSS, ≤ 20 MB image, fully offline.
 
 **Non-goals (v1)**
-- iOS parsing (designed for, not implemented). Multi-user. Export. Alerting. External integrations. Realtime push. Charts library. Light theme.
+- Multi-user. Export. Alerting. External integrations. Realtime push. Charts library. Light theme.
 
 ---
 
@@ -49,7 +50,7 @@ This document is the source of truth for how Sift is built. `04-tasks.md` sequen
         └────────────────┘                  └────────────────┘
 ```
 
-Dependency direction: `web → analyze → parse → {store, files}`. `parse` is pure: text in, structs out, no I/O of its own beyond an `io.Reader`.
+Dependency direction: `web → {ingest, analyze} → parse`. `ingest`, `analyze` and `web` may import `store` and `files`; `parse` imports nothing else under `internal/` — it is pure: text in, structs out, no I/O of its own beyond an `io.Reader`. The sidecar writer lives in `files` and is wired to the parser's entry callback by `ingest`, so `parse` never knows the index exists.
 
 ---
 
@@ -102,10 +103,10 @@ Detect by magic bytes, not extension:
 |---|---|---|
 | `50 4B 03 04` | zip | extract members (§5.3) |
 | `1F 8B` | gzip | decompress → treat as text |
-| otherwise | text | must begin with a banner line or a LOGGER line, else reject: "Not a debug log" |
+| otherwise | text | handed to `parse.Detect` (§18); rejected with "Not a debug log" if no platform claims it |
 
 Zip layout is to be finalized with the owner. The extractor is written against an interface `Extractor.Extract(r) (logReader, message string, err)` with these rules until told otherwise:
-- Members are inspected by content, not name. The log member is the one whose first non-empty line matches the banner regex or the LOGGER line regex (after gunzip if the member is gzip).
+- Members are inspected by content, not name. The log member is the one for which `parse.Detect` returns `ok` (after gunzip if the member is gzip). `ingest` never inspects the format itself — that is the only way it stays platform-neutral.
 - The message member is the largest remaining `.txt`/`.md`/no-extension text member under 64 KB. Absent → empty message.
 - Nested zips are not followed. Directories are ignored. Zip-slip paths are rejected.
 - More than one log member → reject with "Zip contains more than one log".
@@ -131,7 +132,7 @@ Package `parse`. Input: `io.Reader` of the decompressed log. Output: a `Report` 
 
 ### 6.1 Format reference
 
-The exact grammar is Signal Android 5.24.7 (`org.thoughtcrime.securesms.logsubmit`). Full reference: `docs/reference/signal-debuglog-anatomy.md`. Mock: `testdata/debuglog-mock-5.24.7.txt`. Essentials reproduced here so this document is self-contained.
+The exact grammar is Signal Android 5.24.7 (`org.thoughtcrime.securesms.logsubmit`). Full reference: `docs/reference/signal-debuglog-anatomy.md`. Mock: `testdata/android/debuglog-mock-5.24.7.txt`. Essentials reproduced here so this document is self-contained.
 
 ### 6.2 Banner splitting
 
@@ -164,9 +165,11 @@ Section text = lines between banner and next banner, with trailing blank lines t
 | LOGCAT | §6.5 | body stream (LOGCAT) |
 | LOGGER | §6.4 | body stream (LOGGER) |
 
+A subsection or section whose entire body is the single line `None` (seen in `JOBS/-- Dependencies` and `BLOCKED THREADS`) is empty: it yields zero rows and no warning.
+
 Every section's raw text is also stored in `sections` regardless of structured parsing, so nothing is lost when a future app version changes a section's shape. A section parser that fails on a line records a `parse_warnings` entry (section, line, reason) and continues; it never aborts the submission.
 
-Denormalized `submissions` columns from SYSINFO: `sysinfo_time` (epoch ms from `Time`), `manufacturer`, `model`, `product`, `android_version` (release only, e.g. `11`), `android_build`, `app_version` (e.g. `5.24.7` from `App`), `app_version_code` (`927`), `build_variant`, `locale`, `days_installed`, `first_version`, `package`. Missing keys → NULL.
+Denormalized `submissions` columns from SYSINFO: `sysinfo_time` (epoch ms from `Time`), `manufacturer`, `model`, `product`, `os_version` (release only, e.g. `11` — the iOS parser fills the same column), `os_build`, `app_version` (e.g. `5.24.7` from `App`), `app_version_code` (`927`), `build_variant`, `locale`, `days_installed`, `first_version`, `package`. Missing keys → NULL.
 
 ### 6.4 LOGGER grammar
 
@@ -206,13 +209,15 @@ An **entry** is a line plus its continuations. Folding rules, applied in order w
 3. A matching LOGGER line whose `msg` looks like an exception header (`^[\w.$]+(Exception|Error|Throwable)(: .*)?$`) **and** the current entry's message is a prose line (not itself a frame) with same `thr`/`tag`/≤ 2 s → continuation (the "exploded Throwable" pattern: prose line, then exception line, then frames).
 4. Otherwise → new entry.
 
-Each entry records: `line_start`, `line_end`, `first_level`, `tag`, `thread`, `ts_ms`, `has_stack` (≥ 1 frame folded), `exception_chain` (ordered list of exception class names found in continuations, if any), and `top_app_frame` (first frame whose package matches `SIFT_APP_PACKAGE_PREFIX`, default `org.thoughtcrime.securesms`).
+Each entry records: `line_start`, `line_end`, `first_level`, `tag`, `thread`, `ts_ms`, `has_stack` (≥ 1 frame folded), `exception_chain`, and `top_app_frame` (first frame whose package matches `SIFT_APP_PACKAGE_PREFIX`, default `org.thoughtcrime.securesms`; the iOS parser uses `SIFT_IOS_APP_PREFIX`).
+
+`exception_chain` is the ordered list of exception class names, built from two sources: (a) an exception header line of the form `A: B: C: message` contributes every leading `[\w.$]+(Exception|Error|Throwable)` segment in order — the mock's `PushNetworkException: java.net.SocketTimeoutException: timeout` yields `[PushNetworkException, SocketTimeoutException]` from one line; (b) each `Caused by: X` continuation appends `X`. Class names are stored fully qualified; display may shorten them.
 
 ### 6.7 Time resolution
 
 LOGGER timestamps carry an ambiguous zone abbreviation. Resolution:
 1. Anchor = SYSINFO `Time` (epoch ms, submission time).
-2. Take the **last** LOGGER entry's wall-clock string; assume it is ≤ 60 s before the anchor. Compute `offset = anchor − parse(last_ts as UTC)`, rounded to the nearest 15 minutes. That is the device's UTC offset at submission time.
+2. Take the **last** LOGGER entry's wall-clock string; assume it is ≤ 60 s before the anchor. Compute `offset = parse(last_ts as UTC) − anchor`, rounded to the nearest 15 minutes. That is the device's UTC offset at submission time, stored in `submissions.utc_offset_min` with the conventional sign — local = UTC + offset — so EDT is `−240`.
 3. Apply `offset` to every LOGGER and LOGCAT timestamp in the file. DST changes within a 2-day file are accepted as a known inaccuracy of ≤ 1 h.
 4. If SYSINFO `Time` is missing, use the abbreviation via Go's zone tables with `time.Parse` layout `MST`; if still ambiguous, treat as UTC and set flag `time_unresolved`.
 
@@ -242,24 +247,27 @@ line records, `lines` × 12 bytes, in file order
   length    u32   byte length excluding \n
   entry     u32   index into entry records
 
-entry records, `entries` × 24 bytes
-  line_start u32
-  line_count u16
-  section    u8    0=LOGGER 1=LOGCAT
-  level      u8    0=V 1=D 2=I 3=W 4=E 5=marker
-  tag_id     u16   index into tag table
-  version_id u16   index into version table
-  flags      u16   bit0 has_stack, bit1 fatal, bit2 continuation_only
-  thread_id  u32   parsed thread id; 0xFFFFFFFF = main
-  ts_ms      i64   resolved epoch ms (i64, 0 if unknown)  → total 24 with padding
+entry records, `entries` × 32 bytes            (byte offset in the record on the right)
+  line_start u32   0
+  line_count u16   4
+  section    u8    6    0=LOGGER 1=LOGCAT  (iOS has one body stream and uses 0 only)
+  level      u8    7    0=V 1=D 2=I 3=W 4=E 5=marker
+  tag_id     u16   8    index into tag table
+  version_id u16   10   index into version table
+  flags      u16   12   bit0 has_stack, bit1 fatal, bit2 continuation_only
+  reserved   u16   14
+  thread_id  u32   16   parsed thread id; 0xFFFFFFFF = main
+  reserved   u32   20
+  ts_ms      i64   24   resolved epoch ms (0 if unknown)
+                        → 26 bytes of fields, padded to 32 so ts_ms is 8-byte aligned
 
 tag table       u16 count, then count × (u8 len, bytes)
 version table   u16 count, then count × (u8 len, bytes)
 ```
 
-Size ≈ 12 B/line + 24 B/entry → ~1.3 MB for a 150 k-line file. Read with `os.File.ReadAt`; the entry table for a single file is small enough to load fully (≤ ~4 MB worst case) when the viewer opens a file, and is released when the request ends.
+Size ≈ 12 B/line + 32 B/entry → ~2.2 MB for a 150 k-line file with ~120 k entries. Read with `os.File.ReadAt`; the entry table for a single file is small enough to load fully (≤ ~4 MB worst case) when the viewer opens a file, and is released when the request ends.
 
-Filtered window query (viewer): scan entry records sequentially applying level/tag/section predicates, collect the k-th … k+n-th matching entries, then `ReadAt` their byte ranges from `log.txt`. Sequential scan of 150 k × 24 B is ~3.6 MB — well under 5 ms. No secondary index needed at v1 scale.
+Filtered window query (viewer): scan entry records sequentially applying level/tag/section predicates, collect the k-th … k+n-th matching entries, then `ReadAt` their byte ranges from `log.txt`. Sequential scan of 120 k × 32 B is ~3.8 MB — well under 5 ms. No secondary index needed at v1 scale.
 
 ---
 
@@ -273,9 +281,9 @@ Package `analyze`. Runs after parsing, consuming the entry stream a second time 
 
 1. Scrubbed shapes → tokens: `\*{3,}[^\s]*` → `<scrub>`; `\S+\.\.\.@\.\.\.` → `<email>`; `\*\*\*\.[a-z]+` → `<domain>`.
 2. Prefixed ids: `JOB::[0-9a-f-]+` → `<job>`; `RecipientId::\d+` → `<recipient>`; `\[[0-9a-f-]{36}\]` → `<uuid>`.
-3. Hex blobs ≥ 6: `\b[0-9a-f]{6,}\b` → `<hex>`.
-4. Durations: `\b\d+ ?(ms|s|sec|m|min|h)\b` → `<dur>`.
-5. Any remaining integer or decimal: `\b\d+(\.\d+)?\b` → `<n>`.
+3. Durations: `\b\d+ ?(ms|s|sec|m|min|h)\b` → `<dur>`.
+4. Any integer or decimal: `\b\d+(\.\d+)?\b` → `<n>`. **This runs before the hex step** — otherwise a 13-digit epoch such as `1633456272103` matches `[0-9a-f]{6,}` and becomes `<hex>`, which is not what the 5.1 acceptance expects.
+5. Hex blobs ≥ 6 that survived step 4 (so they contain at least one of `a–f`): `\b[0-9a-f]{6,}\b` → `<hex>`.
 6. Collapse whitespace; trim; cap at 512 chars.
 
 For entries with `exception_chain`, the signature is instead:
@@ -296,7 +304,7 @@ Built-in rules are rows in `rules` with `builtin=1`, seeded at first start. They
 
 | id | name | kind | scope | match | severity |
 |---|---|---|---|---|---|
-| 1 | Java crash | crash | both | tag `AndroidRuntime` and message contains `FATAL EXCEPTION`, or LOGCAT level `F` | critical |
+| 1 | Java crash | crash | both | tag `AndroidRuntime` and message contains `FATAL EXCEPTION`, or a LOGCAT entry with the `fatal` flag (level `F`, mapped to `E` per §6.5) | critical |
 | 2 | Native crash | crash | logcat | message matches `^\*\*\* \*\*\* \*\*\*` or tag `DEBUG` with `signal \d+ \(SIG` | critical |
 | 3 | ANR | anr | logcat | message contains `ANR in ` | critical |
 | 4 | Blocked threads | blocked | section | `BLOCKED THREADS` ≠ `None` | high |
@@ -361,7 +369,7 @@ CREATE TABLE submissions (
   parsed_at       INTEGER,
   -- from SYSINFO
   sysinfo_time    INTEGER, manufacturer TEXT, model TEXT, product TEXT,
-  android_version TEXT, android_build TEXT,
+  os_version TEXT, os_build TEXT,            -- Android release/build id, or iOS version/build; platform-neutral names on purpose
   app_version     TEXT, app_version_code INTEGER, build_variant TEXT,
   locale TEXT, days_installed INTEGER, first_version INTEGER, package TEXT,
   trace_url       TEXT,
@@ -514,7 +522,7 @@ All routes require a session except `GET /login`, `POST /login`, `GET /static/*`
 |---|---|
 | `GET /login` · `POST /login` · `POST /logout` | login page; sets/clears cookie |
 | `GET /` | Submissions page: timeline container + filter bar + list |
-| `GET /submissions?mode=upload\|content&from&to&version&os&device&severity&q&page` | list fragment |
+| `GET /submissions?mode=upload\|content&platform&from&to&version&os&device&severity&q&page` | list fragment |
 | `POST /submissions` | multipart upload; returns per-file result fragment |
 | `GET /submissions/{id}` | Submission page: header card, tabs (Log, Logcat, Events, Sections, Jobs, Metrics) |
 | `GET /submissions/{id}/events?show_dismissed` | events list fragment |
@@ -603,7 +611,7 @@ Rendering is `document.createElement` + `textContent`; each row is `div.row > sp
 
 ## 14. Analysis queries
 
-All from SQLite; every query filtered by the same parameters (platform, date range on `uploaded_at` or `content_start`, `app_version`, `android_version`, `model`).
+All from SQLite; every query filtered by the same parameters (platform, date range on `uploaded_at` or `content_start`, `app_version`, `os_version`, `model`).
 
 - Summary: `COUNT(*)` submissions, `SUM(crash_count)`, `SUM(error_count)`, `SUM(exception_count)`, `COUNT(*) FILTER (WHERE crash_count>0)`.
 - Top signatures: join `signature_occurrences` → `signatures`, filtered by submission predicates, `GROUP BY signature_id`, order by `COUNT(DISTINCT submission_id)` or `SUM(count)`, exclude muted unless asked, exclude LOGCAT unless asked, level filter (default `WE` for the top list; separate "all levels" list for pure recurrence).
@@ -619,7 +627,7 @@ Query budget: every analysis page must render in < 300 ms with 1 000 submissions
 
 ## 15. Configuration
 
-See `02-agent-instructions.md` §Environment. Additional optional vars: `SIFT_APP_PACKAGE_PREFIX` (default `org.thoughtcrime.securesms`), `SIFT_COOKIE_SECURE` (default `false`), `SIFT_BIND` (default `0.0.0.0`). `GET /settings` displays effective values with the password redacted.
+See `02-agent-instructions.md` §Environment. Additional optional vars: `SIFT_APP_PACKAGE_PREFIX` (default `org.thoughtcrime.securesms`; Android `top_app_frame`), `SIFT_IOS_APP_PREFIX` (default settled by 2i.0a; iOS `top_app_frame`), `SIFT_COOKIE_SECURE` (default `false`), `SIFT_BIND` (default `0.0.0.0`). All of them are in the env table in `02-agent-instructions.md`. `GET /settings` displays effective values with the password redacted.
 
 ---
 
@@ -680,7 +688,9 @@ Failure behaviour:
 
 ---
 
-## 18. Extension point: iOS
+## 18. Platforms: Android and iOS
+
+**v1 ships both.** This section was written as an extension point and is now a build requirement; the design below is unchanged, only its timing is.
 
 The parser is selected by `platform`, detected at ingestion by sniffing the first lines (`Detect(r) (platform string, ok bool)`). `parse.Parser` is an interface:
 
@@ -690,7 +700,13 @@ type Parser interface {
 }
 ```
 
-`Report` holds prefix data in the same generic shapes (`kv`, `sections`, `threads`, `metrics`). Entry fields are platform-neutral (section, level, tag, thread, ts, msg, stack). The sidecar, analyzer, viewer, and analysis layer never look at platform except for display and filtering. Adding iOS = one new package implementing `Parser` + a `Detect` case + built-in rules with `scope` tied to platform (add a `platform` column to `rules` at that time; default `android`).
+`Report` holds prefix data in the same generic shapes (`kv`, `sections`, `threads`, `metrics`). Entry fields are platform-neutral (section, level, tag, thread, ts, msg, stack). The sidecar, analyzer, viewer, and analysis layer never look at platform except for display and filtering. Adding a platform = one new package implementing `Parser` + a `Detect` case + built-in rules with `scope` tied to platform.
+
+Because iOS is in v1, the schema carries platform from the first migration rather than a later one: `submissions.platform` (`NOT NULL DEFAULT 'android'`) and `rules.platform` (nullable; NULL = every platform) are in `0001_init.sql`. Migrations are append-only, so this is not deferrable.
+
+Rule evaluation filters on platform: a submission is matched only against rules whose platform is its own or NULL. Everything downstream of `parse` — sidecar, normalizer, signatures, events, viewer, timeline, analysis — stays platform-blind. Two exceptions, both cosmetic: submissions display which platform they are, and the shared filter bar can filter by it.
+
+The iOS format has no reference document or mock yet. Both are prerequisites, tracked as tasks 2i.0a and 2i.0b; the grammar is not to be inferred from the Android format.
 
 ---
 
@@ -699,3 +715,5 @@ type Parser interface {
 - Zip member names for log and user message — confirm with owner; extractor currently sniffs by content.
 - Whether LOGCAT signatures should be counted in "most recurring" by default (currently no).
 - Whether to compress `log.txt` at rest (currently no; disk is traded for RAM).
+- iOS log format: block structure, line grammar, timestamp and zone handling, crash shapes. Blocked on real sample logs from the owner — see 2i.0a.
+- Whether any iOS log level has no Android counterpart, and if so how it maps onto the shared level set used by the viewer and rules.
