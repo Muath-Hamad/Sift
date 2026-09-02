@@ -47,12 +47,12 @@ Conventions for every task:
 ## Phase 0 — Skeleton
 
 ### 0.1 Repository scaffold
-- [ ] `go mod init`, layout from `02-agent-instructions.md` §Repository layout, empty packages with doc comments.
-- [ ] `Makefile` with `build test lint run image size`.
-- [ ] `docs/` containing the five spec documents, `docs/reference/signal-debuglog-anatomy.md`, `docs/DEPENDENCIES.md`, `docs/DECISIONS.md`.
-- [ ] `testdata/android/debuglog-mock-5.24.7.gz` and `testdata/android/mock-submission.zip` (zip of the mock + a `message.txt`). The `.txt` mock, `testdata/ios/`, `.gitattributes`, `.gitignore` and `CLAUDE.md` are already in the repo — keep them.
-- [ ] Rename `Docs/` → `docs/` if it has not happened yet (`git mv Docs _d && git mv _d docs`; an open editor blocked it at review time). Go convention and every path in this contract are lowercase.
-- [ ] `README.md`: one paragraph, run instructions, env table.
+- [x] `go mod init`, layout from `02-agent-instructions.md` §Repository layout, empty packages with doc comments.
+- [x] `Makefile` with `build test lint run image size`.
+- [x] `docs/` containing the five spec documents, `docs/reference/signal-debuglog-anatomy.md`, `docs/DEPENDENCIES.md`, `docs/DECISIONS.md`.
+- [x] `testdata/android/debuglog-mock-5.24.7.gz` and `testdata/android/mock-submission.zip` (zip of the mock + a `message.txt`). The `.txt` mock, `testdata/ios/`, `.gitattributes`, `.gitignore` and `CLAUDE.md` are already in the repo — keep them.
+- [x] Rename `Docs/` → `docs/` if it has not happened yet (`git mv Docs _d && git mv _d docs`; an open editor blocked it at review time). Go convention and every path in this contract are lowercase.
+- [x] `README.md`: one paragraph, run instructions, env table.
 
 Acceptance: `make build` produces `bin/sift` that prints its version and exits 0 with `-version`.
 
