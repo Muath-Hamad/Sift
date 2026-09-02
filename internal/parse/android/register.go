@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"regexp"
 
 	"github.com/Muath-Hamad/sift/internal/parse"
 )
@@ -18,16 +17,9 @@ func Register(r *parse.Registry) error {
 	})
 }
 
-// The two shapes an Android debug log can open with: a section banner
-// (docs/03-system-architecture.md §6.2) or, for a file that is only the
-// LOGGER body, a LOGGER line (§6.4). Compiled once.
-var (
-	bannerRe     = regexp.MustCompile(`^={5,} (.+?) ={5,}$`)
-	loggerLineRe = regexp.MustCompile(`^\[[^\]]+\] \[.{5}\] \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \S+ [VDIWE] [^:]*: `)
-)
-
 // Sniff reports whether head is the start of an Android debug log: one of
-// the first few non-empty lines is a section banner or a LOGGER line.
+// the first few non-empty lines is a section banner (§6.2, bannerRe in
+// sections.go) or a LOGGER line (§6.4, loggerRe in lines.go).
 func Sniff(head []byte) bool {
 	const maxLines = 20
 	seen := 0
@@ -43,7 +35,7 @@ func Sniff(head []byte) bool {
 			continue
 		}
 		seen++
-		if bannerRe.Match(line) || loggerLineRe.Match(line) {
+		if _, ok := bannerTitle(string(line)); ok || loggerRe.Match(line) {
 			return true
 		}
 	}
