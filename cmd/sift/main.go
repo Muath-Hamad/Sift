@@ -11,11 +11,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/Muath-Hamad/sift/internal/config"
+	"github.com/Muath-Hamad/sift/internal/files"
 	"github.com/Muath-Hamad/sift/internal/store"
 	"github.com/Muath-Hamad/sift/internal/web"
 )
@@ -50,13 +50,15 @@ func run() error {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
 	slog.Info("starting", "version", version, "config", cfg.String())
 
-	for _, dir := range []string{cfg.DataDir, filepath.Join(cfg.DataDir, "files"), filepath.Join(cfg.DataDir, "tmp")} {
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return fmt.Errorf("SIFT_DATA_DIR %s cannot be created: %v", dir, err)
-		}
+	dataDir, err := files.New(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	if err := dataDir.ClearTmp(); err != nil {
+		slog.Warn("clear tmp", "err", err)
 	}
 
-	db, err := store.Open(filepath.Join(cfg.DataDir, "app.db"))
+	db, err := store.Open(dataDir.DBPath())
 	if err != nil {
 		return err
 	}
