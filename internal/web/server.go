@@ -110,6 +110,8 @@ func New(deps Deps) (*Server, error) {
 			// upload verifies CSRF itself: the token is a multipart part
 			s.mux.Handle("POST /submissions", deps.Auth(http.HandlerFunc(s.upload)))
 			s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(http.HandlerFunc(s.retry))))
+			// JSON API for the viewer (4.2); /api/* gets 401, not a redirect
+			s.mux.Handle("GET /api/submissions/{id}/lines", deps.Auth(timed("api lines", s.apiLines)))
 		} else {
 			s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(s.submissionNotYet("Retry"))))
 		}

@@ -260,7 +260,7 @@ Acceptance: API test — a submission with `content_start` 23:30 and `content_en
 Acceptance: renders the mock; the `trace_url` is shown as text, not a link (offline).
 
 ### 4.2 Lines API
-- [ ] `GET /api/submissions/{id}/lines` per §10 with all filters, `fold`, event ids per entry.
+- [x] `GET /api/submissions/{id}/lines` per §10 with all filters, `fold`, event ids per entry.
 
 Acceptance: filtered offset semantics tested (offset counts matched entries); `fold=0` on a stack entry returns each frame as its own item; 200-entry window on a 15 MB file ≤ 30 ms.
 

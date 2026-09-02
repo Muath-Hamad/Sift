@@ -118,6 +118,19 @@ func (e *Entry) LineStart() int {
 // LineCount is how many physical lines the entry spans.
 func (e *Entry) LineCount() int { return len(e.Lines) }
 
+// LineParts is a raw body line split for display: the viewer shows the
+// timestamp, thread, tag and message in separate columns. OK is false for
+// a continuation line (a stack frame in a native dump, wrapped text),
+// which is shown as message only. Marker is a logcat buffer marker.
+type LineParts struct {
+	OK     bool
+	Marker bool
+	TS     string
+	Thread string
+	Tag    string
+	Msg    string
+}
+
 // Report is everything a parser learns from the prefix sections, in the
 // generic shapes the store keeps: raw sections, key/value rows, threads,
 // metrics, and the denormalized submission fields. Android-only shapes

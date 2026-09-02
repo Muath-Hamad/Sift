@@ -19,6 +19,10 @@ type Registration struct {
 	// New returns a fresh Parser. Parsers may keep per-file state, so one
 	// is made per Parse.
 	New func() Parser
+
+	// Split breaks a raw body line into display parts for the lines API.
+	// Optional: without it the whole line is shown as the message.
+	Split func(section Section, raw string) LineParts
 }
 
 // Registry is the set of known platforms. main builds one and hands it to
@@ -73,6 +77,17 @@ func (r *Registry) Detect(br *bufio.Reader) (Platform, bool) {
 		}
 	}
 	return "", false
+}
+
+// Split returns the platform's line splitter, or a fallback that shows
+// the raw line as the message.
+func (r *Registry) Split(p Platform) func(Section, string) LineParts {
+	for _, reg := range r.regs {
+		if reg.Platform == p && reg.Split != nil {
+			return reg.Split
+		}
+	}
+	return func(_ Section, raw string) LineParts { return LineParts{Msg: raw} }
 }
 
 // Parser returns a new parser for the platform.
