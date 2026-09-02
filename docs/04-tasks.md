@@ -63,10 +63,10 @@ Acceptance: `make build` produces `bin/sift` that prints its version and exits 0
 Acceptance: table test covering defaults, overrides, invalid port, invalid duration, missing password.
 
 ### 0.3 Store and migrations
-- [ ] `internal/store`: open SQLite (`modernc.org/sqlite`) with pragmas from §3; two pools (1 writer, 4 readers).
-- [ ] Embedded migrations runner, `schema_migrations` table, `migrations/0001_init.sql` = full DDL from §9 including FTS5 table and sync triggers.
-- [ ] **Both tracks.** `0001_init.sql` includes `submissions.platform TEXT NOT NULL DEFAULT 'android'` and `rules.platform TEXT` (NULL = applies to every platform), both indexed where §9 indexes their siblings. §18 defers these to "when iOS is added"; iOS is in v1, so they land in the first migration. Migrations are append-only — omitting them here costs a second migration for the life of the project.
-- [ ] `store.Migrate` is idempotent.
+- [x] `internal/store`: open SQLite (`modernc.org/sqlite`) with pragmas from §3; two pools (1 writer, 4 readers).
+- [x] Embedded migrations runner, `schema_migrations` table, `migrations/0001_init.sql` = full DDL from §9 including FTS5 table and sync triggers.
+- [x] **Both tracks.** `0001_init.sql` includes `submissions.platform TEXT NOT NULL DEFAULT 'android'` and `rules.platform TEXT` (NULL = applies to every platform), both indexed where §9 indexes their siblings. §18 defers these to "when iOS is added"; iOS is in v1, so they land in the first migration. Migrations are append-only — omitting them here costs a second migration for the life of the project.
+- [x] `store.Migrate` is idempotent.
 
 Acceptance: test opens a temp DB, migrates twice, asserts every table in §9 exists and FTS5 is available (`SELECT fts5(?)` or insert/query round trip).
 
