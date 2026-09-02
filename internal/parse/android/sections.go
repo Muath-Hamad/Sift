@@ -40,8 +40,9 @@ func bannerTitle(s string) (string, bool) {
 // splitEvents receives what the splitter finds.
 type splitEvents struct {
 	// Section is called once per prefix section with its raw body, trailing
-	// blank lines trimmed.
-	Section func(title, body string) error
+	// blank lines trimmed. startLine is the file line of the body's first
+	// line, so warnings can cite file lines.
+	Section func(title string, startLine int, body string) error
 	// Body is called for every physical line of the LOGCAT and LOGGER
 	// bodies, in order, with the line's position in the file.
 	Body func(section parse.Section, line parse.Line) error
@@ -72,6 +73,7 @@ func split(r io.Reader, ev splitEvents) (lines int, err error) {
 		offset     int64
 		lineNo     int
 		title      string // current prefix section title; "" before the first banner
+		titleLine  int    // file line of the current section's banner
 		body       []string
 		inBody     parse.Section
 		bodyMode   bool
@@ -89,7 +91,7 @@ func split(r io.Reader, ev splitEvents) (lines int, err error) {
 		for len(body) > 0 && strings.TrimSpace(body[len(body)-1]) == "" {
 			body = body[:len(body)-1]
 		}
-		err := ev.Section(title, strings.Join(body, "\n"))
+		err := ev.Section(title, titleLine+1, strings.Join(body, "\n"))
 		body = body[:0]
 		return err
 	}
@@ -124,7 +126,7 @@ func split(r io.Reader, ev splitEvents) (lines int, err error) {
 				case "LOGGER":
 					bodyMode, inBody, title, loggerSeen = true, parse.SectionLogger, "", true
 				default:
-					title = newTitle
+					title, titleLine = newTitle, lineNo
 				}
 				blankRun = 0
 				allBlank = false

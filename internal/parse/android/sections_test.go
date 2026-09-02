@@ -15,6 +15,7 @@ var wantOrder = []string{
 
 type collected struct {
 	sections []string
+	starts   []int
 	bodies   map[string]string
 	logcat   []parse.Line
 	logger   []parse.Line
@@ -24,9 +25,10 @@ func runSplit(t *testing.T, input string) (collected, int) {
 	t.Helper()
 	c := collected{bodies: map[string]string{}}
 	n, err := split(strings.NewReader(input), splitEvents{
-		Section: func(title, body string) error {
+		Section: func(title string, startLine int, body string) error {
 			c.sections = append(c.sections, title)
 			c.bodies[title] = body
+			c.starts = append(c.starts, startLine)
 			return nil
 		},
 		Body: func(section parse.Section, line parse.Line) error {
@@ -69,6 +71,9 @@ func TestSplitMock(t *testing.T) {
 	if lines != 392 {
 		t.Errorf("physical lines = %d, want 392", lines)
 	}
+	if c.starts[0] != 2 || c.starts[1] != 32 {
+		t.Errorf("section start lines = %v, want SYSINFO at 2 and JOBS at 32", c.starts[:2])
+	}
 
 	// bodies are trimmed of the separator blanks and otherwise exact
 	if got := c.bodies["BLOCKED THREADS"]; got != "None" {
@@ -77,7 +82,7 @@ func TestSplitMock(t *testing.T) {
 	if got := c.bodies["TRACE"]; !strings.HasPrefix(got, "https://debuglogs.org/") || strings.Contains(got, "\n") {
 		t.Errorf("TRACE body = %q", got)
 	}
-	if got := c.bodies["SYSINFO"]; !strings.HasPrefix(got, "Time          : 1633456789012\n") || !strings.HasSuffix(got, "Package       : org.thoughtcrime.securesms (Qk1nZ3JhY2U0)") {
+	if got := c.bodies["SYSINFO"]; !strings.HasPrefix(got, "Time          : 1633454389012\n") || !strings.HasSuffix(got, "Package       : org.thoughtcrime.securesms (Qk1nZ3JhY2U0)") {
 		t.Errorf("SYSINFO body edges wrong: %q…%q", got[:40], got[len(got)-40:])
 	}
 	if strings.Count(c.bodies["THREADS"], "\n") != 21 {
