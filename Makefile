@@ -24,12 +24,13 @@ run:
 	@set -a; [ -f .env ] && . ./.env; set +a; $(GO) run $(PKG)
 
 image:
-	docker build -t sift:dev .
+	docker build --build-arg VERSION=$(VERSION) -t sift:dev -t sift:latest .
 
 # Prints binary size, and image size if `make image` has been run.
 size: build
 	@ls -l $(BIN) | awk '{printf "binary: %.1f MB\n", $$5/1048576}'
-	@docker image inspect sift:dev --format '{{.Size}}' 2>/dev/null | awk '{printf "image:  %.1f MB\n", $$1/1048576}' || echo "image:  not built yet (make image)"
+	@sz=$$(docker image inspect sift:dev --format '{{.Size}}' 2>/dev/null); \
+	 if [ -n "$$sz" ]; then echo "$$sz" | awk '{printf "image:  %.1f MB\n", $$1/1048576}'; else echo "image:  not built yet (make image)"; fi
 
 clean:
 	rm -rf bin

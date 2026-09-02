@@ -1,0 +1,11 @@
+# `docker compose up` with a .env that sets SIFT_ADMIN_PASSWORD is enough.
+services:
+  sift:
+    image: sift:latest
+    build: .
+    ports: ["${SIFT_PORT:-8080}:8080"]
+    volumes: ["sift-data:/data"]
+    env_file: .env
+    restart: unless-stopped
+volumes:
+  sift-data:

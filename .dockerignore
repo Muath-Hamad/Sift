@@ -1,0 +1,9 @@
+.git
+bin
+docs
+design
+testdata
+*.md
+.env
+.env.*
+!.env.example
