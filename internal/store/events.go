@@ -61,7 +61,17 @@ func (d *DB) EventsFor(ctx context.Context, id string, includeDismissed bool) (e
 // job (files.Dir.Remove), done after the row is gone so a crash between
 // the two leaves an orphan directory rather than a dangling row.
 func (d *DB) DeleteSubmission(ctx context.Context, id string) error {
-	res, err := d.w.ExecContext(ctx, `DELETE FROM submissions WHERE id = ?`, id)
+	tx, err := d.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	// give back this submission's share of the global signature counts
+	// before the cascade removes its occurrences (5.2 acceptance)
+	if err := clearAnalysis(ctx, tx, id); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM submissions WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -72,7 +82,7 @@ func (d *DB) DeleteSubmission(ctx context.Context, id string) error {
 	if n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	return tx.Commit()
 }
 
 // SubmissionStatus is the cheap read the polling fragment uses.

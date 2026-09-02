@@ -484,7 +484,7 @@ CREATE TABLE rules (
 );
 
 CREATE TABLE events (
-  id            INTEGER PRIMARY KEY,
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,  -- never reused: rescans rewrite events (migration 0002)
   submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
   rule_id       INTEGER REFERENCES rules(id) ON DELETE SET NULL,
   kind          TEXT NOT NULL,

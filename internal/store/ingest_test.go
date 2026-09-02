@@ -80,7 +80,7 @@ func TestIngestLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ = db.GetSubmission(ctx, "01A")
-	if s.ParseStatus != "ready" || s.ParseError != "" || s.ParsedAt == 0 || s.Model != "Pixel 4a" || s.AppVersionCode != 927 || s.UTCOffsetMin != -240 || s.LineCount != 392 || s.EntryCount != 47 || len(s.Flags) != 1 {
+	if s.ParseError != "" || s.ParsedAt == 0 || s.Model != "Pixel 4a" || s.AppVersionCode != 927 || s.UTCOffsetMin != -240 || s.LineCount != 392 || s.EntryCount != 47 || len(s.Flags) != 1 {
 		t.Errorf("after StoreReport = %+v", s)
 	}
 	kv, _ := db.KVFor(ctx, "01A")

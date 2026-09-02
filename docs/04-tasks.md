@@ -281,20 +281,20 @@ Acceptance: searching `JOB::b8e2c4d6` with `section=logger` in the mock returns 
 ## Phase 5 — Analysis engine: signatures, rules, events
 
 ### 5.1 Normalizer
-- [ ] `internal/analyze/normalize.go` per §8.1 with the exception form.
+- [x] `internal/analyze/normalize.go` per §8.1 with the exception form.
 
 Acceptance: table test — `Processing message with timestamp 1633456272103 from ********-****-****-****-**********7c` → `Processing message with timestamp <n> from <scrub>` (this is why §8.1 runs the integer step before the hex step); `Loaded 32 conversations in 87 ms` → `Loaded <n> conversations in <dur>`; the mock's exception entry → `exc: …PushNetworkException <- java.net.SocketTimeoutException @ …AttachmentDownloadJob.retrieveAttachment`; two different `JOB::` ids produce the same signature.
 
 ### 5.2 Signature writer
-- [ ] Replay entries from the sidecar; upsert `signatures`, `signature_occurrences`; maintain counts and first/last seen; FTS triggers verified.
+- [x] Replay entries from the sidecar; upsert `signatures`, `signature_occurrences`; maintain counts and first/last seen; FTS triggers verified.
 
 Acceptance: mock produces the expected number of distinct LOGGER signatures (assert exact count once computed and commit it); uploading the mock twice under different hashes (edit one byte in SYSINFO) gives `file_count=2` for shared signatures; deleting a submission decrements counts.
 
 ### 5.3 Rule engine and built-ins
-- [ ] `internal/analyze/rules.go`: compile, evaluate per entry, threshold rules, section-scope rule (blocked threads), severity mapping for the exception rule.
-- [ ] Seed the nine built-in rules from §8.2 on first start, each written to `rules` with `platform='android'`. A rule whose regex is genuinely platform-neutral gets `platform=NULL`; do not mark one neutral to save a row.
-- [ ] **Both tracks.** Rule evaluation filters by `platform`: a submission is only ever matched against rules whose platform is its own or NULL. An Android rule must never fire on an iOS log.
-- [ ] Events written with line ranges, signature links, summaries; submission counters and `worst_severity`.
+- [x] `internal/analyze/rules.go`: compile, evaluate per entry, threshold rules, section-scope rule (blocked threads), severity mapping for the exception rule.
+- [x] Seed the nine built-in rules from §8.2 on first start, each written to `rules` with `platform='android'`. A rule whose regex is genuinely platform-neutral gets `platform=NULL`; do not mark one neutral to save a row.
+- [x] **Both tracks.** Rule evaluation filters by `platform`: a submission is only ever matched against rules whose platform is its own or NULL. An Android rule must never fire on an iOS log.
+- [x] Events written with line ranges, signature links, summaries; submission counters and `worst_severity`.
 
 Acceptance: mock yields events — one `exception` (medium, W) on the AttachmentDownloadJob entry, one `rule` "Job failed" (low), zero crashes; `worst_severity=medium`. Synthetic fixtures in `testdata/`: a LOGCAT `FATAL EXCEPTION` block → one `crash` critical; an `ANR in` line → `anr`; a `BLOCKED THREADS` section with a trace → `blocked` high; 12 `Disconnected` lines → one threshold event; 9 → none.
 
@@ -307,7 +307,7 @@ Acceptance: mock yields events — one `exception` (medium, W) on the Attachment
 Acceptance: the iOS mock yields its documented events with the right kinds and severities and zero Android rules firing; the synthetic iOS crash fixture yields one `crash` critical; loading an Android submission fires no iOS rule. Cross-check: with one Android and one iOS submission loaded, the analysis page's top-signature list contains both and neither is double-counted.
 
 ### 5.4 Rescan
-- [ ] `POST /rescan` and per-submission rescan on the worker pool; deletes and rebuilds events/occurrences; job status fragment with polling.
+- [x] `POST /rescan` and per-submission rescan on the worker pool; deletes and rebuilds events/occurrences; job status fragment with polling.
 
 Acceptance: disable the "Job failed" rule, rescan, the event disappears; re-enable, rescan, it returns with a new id; counts on `signatures` unchanged after a rescan with no rule changes.
 

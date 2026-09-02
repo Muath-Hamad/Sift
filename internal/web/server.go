@@ -105,7 +105,6 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("GET /submissions/{id}/download", deps.Auth(http.HandlerFunc(s.submissionDownload)))
 		s.mux.Handle("GET /submissions/{id}/delete-confirm", deps.Auth(http.HandlerFunc(s.submissionDeleteConfirm)))
 		s.mux.Handle("DELETE /submissions/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.submissionDelete))))
-		s.mux.Handle("POST /submissions/{id}/rescan", deps.Auth(auth.CSRF(s.submissionNotYet("Rescan"))))
 		if deps.Pipeline != nil {
 			// upload verifies CSRF itself: the token is a multipart part
 			s.mux.Handle("POST /submissions", deps.Auth(http.HandlerFunc(s.upload)))
@@ -115,8 +114,13 @@ func New(deps Deps) (*Server, error) {
 			s.mux.Handle("GET /api/submissions/{id}/search", deps.Auth(timed("api search", s.apiSearch)))
 			s.mux.Handle("GET /api/submissions/{id}/related", deps.Auth(timed("api related", s.apiRelated)))
 			s.mux.Handle("GET /api/threads/{id}", deps.Auth(timed("api threads", s.apiThreads)))
+			// rescan (5.4): analysis only, on the worker pool
+			s.mux.Handle("POST /submissions/{id}/rescan", deps.Auth(auth.CSRF(http.HandlerFunc(s.rescan))))
+			s.mux.Handle("POST /rescan", deps.Auth(auth.CSRF(http.HandlerFunc(s.rescanAll))))
+			s.mux.Handle("GET /jobs", deps.Auth(http.HandlerFunc(s.jobs)))
 		} else {
 			s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(s.submissionNotYet("Retry"))))
+			s.mux.Handle("POST /submissions/{id}/rescan", deps.Auth(auth.CSRF(s.submissionNotYet("Rescan"))))
 		}
 	}
 

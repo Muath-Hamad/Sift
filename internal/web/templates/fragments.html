@@ -1,6 +1,8 @@
 {{define "notice"}}<div class="notice notice-{{.Kind}}" role="alert">{{.Text}}<button class="x" type="button" aria-label="Dismiss" data-notice-dismiss><svg class="icon"><use href="#i-x"/></svg></button></div>{{end}}
 
-{{define "job-status"}}<div class="notice notice-info" id="job-status" data-fragment="job-status" hx-get="/submissions/{{.ID}}/status" hx-trigger="every 2s" hx-swap="outerHTML">{{if eq .Status "queued"}}Queued for parsing…{{else}}Parsing…{{end}} <span class="badge badge-status-{{.Status}}"><i class="spinner"></i>{{.Status}}</span></div>{{end}}
+{{define "job-status"}}<div class="notice notice-info" id="job-status" data-fragment="job-status" hx-get="/submissions/{{.ID}}/status" hx-trigger="every 2s" hx-swap="outerHTML">{{if eq .Status "queued"}}Queued for parsing…{{else if eq .Status "rescanning"}}Rescanning with the current rules…{{else}}Parsing…{{end}} <span class="badge badge-status-{{if eq .Status "rescanning"}}parsing{{else}}{{.Status}}{{end}}"><i class="spinner"></i>{{.Status}}</span></div>{{end}}
+
+{{define "jobs"}}<div class="notice notice-info" id="jobs" data-fragment="jobs"{{if .Busy}} hx-get="/jobs" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>{{if .Busy}}<i class="spinner"></i> {{if .Rescanning}}Rescanning {{.Rescanning}} {{if eq .Rescanning 1}}submission{{else}}submissions{{end}}.{{end}}{{if .Queued}} {{.Queued}} queued for parsing.{{end}}{{if .Parsing}} {{.Parsing}} parsing.{{end}}{{else}}All jobs finished.{{end}}</div>{{end}}
 
 {{define "upload-results"}}<div class="upload-rows" data-fragment="upload-results">
 {{range .}}<div class="upload-row">

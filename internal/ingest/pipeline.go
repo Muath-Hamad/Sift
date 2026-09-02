@@ -34,10 +34,16 @@ type Pipeline struct {
 	// MaxUpload caps one uploaded file in bytes.
 	MaxUpload int64
 	Workers   int
+	// Analyzer runs after every successful parse and on rescan (§8). nil
+	// skips analysis, which tests without rules rely on.
+	Analyzer Analyzer
 
-	wake chan string
-	wg   sync.WaitGroup
-	stop context.CancelFunc
+	wake       chan string
+	rescanQ    chan string
+	rescanMu   sync.Mutex
+	rescanning map[string]bool // queued or running a rescan
+	wg         sync.WaitGroup
+	stop       context.CancelFunc
 	// Hooks for tests: called after a job finishes, with its id and status.
 	onDone func(id, status string)
 }
@@ -47,7 +53,7 @@ func New(db *store.DB, dir *files.Dir, reg *parse.Registry, workers int, maxUplo
 	if workers < 1 {
 		workers = 1
 	}
-	return &Pipeline{DB: db, Files: dir, Registry: reg, Limits: lim, MaxUpload: maxUpload, Workers: workers, wake: make(chan string, 1024)}
+	return &Pipeline{DB: db, Files: dir, Registry: reg, Limits: lim, MaxUpload: maxUpload, Workers: workers, wake: make(chan string, 1024), rescanQ: make(chan string, 4096), rescanning: map[string]bool{}}
 }
 
 // Start requeues anything left mid-parse by a previous process, then runs
@@ -235,6 +241,8 @@ func (p *Pipeline) worker(ctx context.Context, n int) {
 		select {
 		case <-ctx.Done():
 			return
+		case id := <-p.rescanQ:
+			p.doRescan(ctx, id)
 		case id := <-p.wake:
 			if id != "" {
 				p.tryProcess(ctx, id)
@@ -329,6 +337,15 @@ func (p *Pipeline) process(ctx context.Context, id string) (err error) {
 	if err := p.DB.StoreReport(ctx, id, rep); err != nil {
 		return fmt.Errorf("Could not store the parsed report: %v", err)
 	}
+	if p.Analyzer != nil {
+		if err := p.Analyzer.Analyze(ctx, id); err != nil {
+			return fmt.Errorf("The log parsed, but analysis failed: %v", err)
+		}
+	}
+	// ready only now: a reader that sees ready must also see the events
+	if err := p.DB.SetParseStatus(ctx, id, "ready", ""); err != nil {
+		return fmt.Errorf("Could not mark the submission ready: %v", err)
+	}
 	slog.Info("parsed", "id", id, "lines", rep.LineCount, "entries", rep.EntryCount, "warnings", len(rep.Warnings), "offset_min", rep.UTCOffsetMin, "took", time.Since(start).Round(time.Millisecond))
 	return nil
 }
@@ -364,4 +381,90 @@ func (p *Pipeline) RebuildIndex(ctx context.Context, id string) error {
 	}
 	slog.Warn("rebuilt sidecar index", "id", id)
 	return w.Finish(rep.UTCOffsetMin)
+}
+
+// Analyzer is the analysis pass run after a parse and on rescan.
+// internal/analyze implements it; ingest does not import that package.
+type Analyzer interface {
+	Analyze(ctx context.Context, id string) error
+}
+
+// Rescan queues an analysis-only pass for submissions (§8.4) and returns
+// how many were newly queued; ids already waiting are skipped. The rescan
+// queue is in memory: a rescan is a manual action the admin repeats if
+// the process restarts mid-way, unlike parsing, which is durable.
+func (p *Pipeline) Rescan(ids ...string) int {
+	n := 0
+	p.rescanMu.Lock()
+	defer p.rescanMu.Unlock()
+	for _, id := range ids {
+		if p.rescanning[id] {
+			continue
+		}
+		select {
+		case p.rescanQ <- id:
+			p.rescanning[id] = true
+			n++
+		default:
+			slog.Warn("rescan queue full; not queued", "id", id)
+		}
+	}
+	return n
+}
+
+// RescanAll queues every parsed submission.
+func (p *Pipeline) RescanAll(ctx context.Context) (int, error) {
+	ids, err := p.DB.ReadyIDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return p.Rescan(ids...), nil
+}
+
+// Rescanning reports whether a submission has a rescan queued or running.
+func (p *Pipeline) Rescanning(id string) bool {
+	p.rescanMu.Lock()
+	defer p.rescanMu.Unlock()
+	return p.rescanning[id]
+}
+
+func (p *Pipeline) doRescan(ctx context.Context, id string) {
+	defer func() {
+		p.rescanMu.Lock()
+		delete(p.rescanning, id)
+		p.rescanMu.Unlock()
+		if p.onDone != nil {
+			p.onDone(id, "rescanned")
+		}
+	}()
+	if p.Analyzer == nil {
+		return
+	}
+	start := time.Now()
+	if err := p.Analyzer.Analyze(ctx, id); err != nil {
+		slog.Warn("rescan failed", "id", id, "err", err)
+		return
+	}
+	slog.Info("rescanned", "id", id, "took", time.Since(start).Round(time.Millisecond))
+}
+
+// Status is the queue snapshot behind the /jobs fragment.
+type Status struct {
+	Queued, Parsing, Rescanning int
+}
+
+// Busy is whether anything is still waiting or running.
+func (s Status) Busy() bool { return s.Queued+s.Parsing+s.Rescanning > 0 }
+
+// Status counts queued and parsing submissions from the database and
+// rescans from memory.
+func (p *Pipeline) Status(ctx context.Context) (Status, error) {
+	q, parsing, err := p.DB.QueueCounts(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	p.rescanMu.Lock()
+	n := len(p.rescanning)
+	p.rescanMu.Unlock()
+	return Status{Queued: q, Parsing: parsing, Rescanning: n}, nil
 }

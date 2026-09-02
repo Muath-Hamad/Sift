@@ -94,9 +94,11 @@ func (d *DB) RequeueInterrupted(ctx context.Context) (int64, error) {
 }
 
 // StoreReport writes everything a parse produced for a submission, in one
-// transaction, replacing whatever a previous parse left, and marks it
-// ready. Analysis counters (crashes, errors, exceptions, worst severity)
+// transaction, replacing whatever a previous parse left.
+// Analysis counters (crashes, errors, exceptions, worst severity)
 // are the analyzer's to set; they are reset here.
+// It leaves parse_status alone: the pipeline marks the submission ready
+// after analysis, so a reader that sees ready also sees the events.
 func (d *DB) StoreReport(ctx context.Context, id string, rep *parse.Report) error {
 	tx, err := d.w.BeginTx(ctx, nil)
 	if err != nil {
@@ -169,7 +171,7 @@ func (d *DB) StoreReport(ctx context.Context, id string, rep *parse.Report) erro
 	}
 	f := rep.Fields
 	_, err = tx.ExecContext(ctx, `UPDATE submissions SET
-		parse_status = 'ready', parse_error = NULL, parsed_at = ?,
+		parse_error = NULL, parsed_at = ?,
 		sysinfo_time = NULLIF(?, 0), manufacturer = NULLIF(?, ''), model = NULLIF(?, ''), product = NULLIF(?, ''),
 		os_version = NULLIF(?, ''), os_build = NULLIF(?, ''), app_version = NULLIF(?, ''), app_version_code = NULLIF(?, 0),
 		build_variant = NULLIF(?, ''), locale = NULLIF(?, ''), days_installed = NULLIF(?, 0), first_version = NULLIF(?, 0),

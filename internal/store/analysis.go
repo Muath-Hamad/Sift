@@ -1,0 +1,298 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Rule is one row of the rules table (§8.3). Platform "" means every
+// platform (NULL in the table); HasStack nil means either.
+type Rule struct {
+	ID                 int64
+	Name               string
+	Kind               string
+	Scope              string
+	Platform           string
+	LevelIn            string
+	TagRegex           string
+	MsgRegex           string
+	HasStack           *bool
+	MatchContinuations bool
+	MinCount           int
+	Severity           string
+	Enabled            bool
+	Builtin            bool
+	CreatedAt          int64
+	UpdatedAt          int64
+}
+
+const ruleCols = `id, name, kind, scope, COALESCE(platform,''), level_in, COALESCE(tag_regex,''), COALESCE(msg_regex,''),
+	has_stack, match_continuations, min_count, severity, enabled, builtin, created_at, updated_at`
+
+func scanRule(row interface{ Scan(...any) error }) (Rule, error) {
+	var r Rule
+	var hs sql.NullInt64
+	var mc, en, bi int
+	if err := row.Scan(&r.ID, &r.Name, &r.Kind, &r.Scope, &r.Platform, &r.LevelIn, &r.TagRegex, &r.MsgRegex,
+		&hs, &mc, &r.MinCount, &r.Severity, &en, &bi, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		return r, err
+	}
+	if hs.Valid {
+		v := hs.Int64 != 0
+		r.HasStack = &v
+	}
+	r.MatchContinuations, r.Enabled, r.Builtin = mc != 0, en != 0, bi != 0
+	return r, nil
+}
+
+// Rules returns every rule, built-ins first, in id order.
+func (d *DB) Rules(ctx context.Context) ([]Rule, error) {
+	return d.queryRules(ctx, `SELECT `+ruleCols+` FROM rules ORDER BY builtin DESC, id`)
+}
+
+// RulesFor returns the rules that apply to a platform: its own and the
+// platform-neutral ones (task 5.3). An Android rule never reaches an iOS
+// log this way, and the reverse.
+func (d *DB) RulesFor(ctx context.Context, platform string) ([]Rule, error) {
+	return d.queryRules(ctx, `SELECT `+ruleCols+` FROM rules WHERE platform IS NULL OR platform = ? ORDER BY builtin DESC, id`, platform)
+}
+
+// GetRule loads one rule.
+func (d *DB) GetRule(ctx context.Context, id int64) (*Rule, error) {
+	r, err := scanRule(d.r.QueryRowContext(ctx, `SELECT `+ruleCols+` FROM rules WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+func (d *DB) queryRules(ctx context.Context, q string, args ...any) ([]Rule, error) {
+	rows, err := d.r.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Rule
+	for rows.Next() {
+		r, err := scanRule(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// InsertRule adds a rule and returns its id. Validation is the analyzer's
+// job (analyze.Validate); the store writes what it is given.
+func (d *DB) InsertRule(ctx context.Context, r Rule) (int64, error) {
+	now := time.Now().UnixMilli()
+	res, err := d.w.ExecContext(ctx, `INSERT INTO rules (name, kind, scope, platform, level_in, tag_regex, msg_regex, has_stack,
+		match_continuations, min_count, severity, enabled, builtin, created_at, updated_at)
+		VALUES (?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.Name, r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, nullBool(r.HasStack),
+		b2i(r.MatchContinuations), max(r.MinCount, 1), r.Severity, b2i(r.Enabled), b2i(r.Builtin), now, now)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func nullBool(b *bool) any {
+	if b == nil {
+		return nil
+	}
+	return b2i(*b)
+}
+
+// SeedRules writes the built-in rules once: only when no built-in row
+// exists yet. It returns how many were written.
+func (d *DB) SeedRules(ctx context.Context, rules []Rule) (int, error) {
+	var n int
+	if err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM rules WHERE builtin = 1`).Scan(&n); err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		return 0, nil
+	}
+	for _, r := range rules {
+		r.Builtin = true
+		if _, err := d.InsertRule(ctx, r); err != nil {
+			return 0, fmt.Errorf("seed rule %q: %w", r.Name, err)
+		}
+	}
+	return len(rules), nil
+}
+
+// SetRuleEnabled toggles a rule.
+func (d *DB) SetRuleEnabled(ctx context.Context, id int64, enabled bool) error {
+	res, err := d.w.ExecContext(ctx, `UPDATE rules SET enabled = ?, updated_at = ? WHERE id = ?`, b2i(enabled), time.Now().UnixMilli(), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SignatureOcc is one signature as seen in one submission (§8.1).
+type SignatureOcc struct {
+	Hash        string
+	Section     int
+	Level       string
+	Tag         string
+	Normalized  string
+	Sample      string
+	IsException bool
+	Count       int
+	FirstLine   int
+	FirstSeen   int64 // ms; 0 = unknown
+	LastSeen    int64
+	AppVersion  string
+}
+
+// NewEvent is an event to write; SigHash links it to a signature in the
+// same Analysis. A zero LineStart means the event is not on a body line
+// (a prefix-section rule).
+type NewEvent struct {
+	RuleID    int64
+	Kind      string
+	Severity  string
+	Section   int
+	LineStart int
+	LineEnd   int
+	TSMs      int64
+	SigHash   string
+	Summary   string
+}
+
+// Analysis is what one pass over a submission produces (§8).
+type Analysis struct {
+	Signatures     []SignatureOcc
+	Events         []NewEvent
+	CrashCount     int
+	ErrorCount     int
+	ExceptionCount int
+	WorstSeverity  string
+}
+
+// WriteAnalysis replaces a submission's occurrences, events and counters
+// in one transaction. The global signature counts give back what the old
+// pass contributed and take what the new one does, so a rescan with no
+// rule changes leaves them as they were (5.4 acceptance).
+func (d *DB) WriteAnalysis(ctx context.Context, id string, a *Analysis) error {
+	tx, err := d.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := clearAnalysis(ctx, tx, id); err != nil {
+		return err
+	}
+
+	upsert, err := tx.PrepareContext(ctx, `INSERT INTO signatures
+		(hash, section, level, tag, normalized, sample, is_exception, total_count, file_count, first_seen, last_seen)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, NULLIF(?, 0), NULLIF(?, 0))
+		ON CONFLICT(hash) DO UPDATE SET
+			total_count = total_count + excluded.total_count,
+			file_count  = file_count + 1,
+			first_seen  = CASE WHEN first_seen IS NULL THEN excluded.first_seen
+			                   WHEN excluded.first_seen IS NULL THEN first_seen
+			                   ELSE min(first_seen, excluded.first_seen) END,
+			last_seen   = CASE WHEN last_seen IS NULL THEN excluded.last_seen
+			                   WHEN excluded.last_seen IS NULL THEN last_seen
+			                   ELSE max(last_seen, excluded.last_seen) END
+		RETURNING id`)
+	if err != nil {
+		return err
+	}
+	defer upsert.Close()
+	occ, err := tx.PrepareContext(ctx, `INSERT INTO signature_occurrences (signature_id, submission_id, count, first_line, app_version)
+		VALUES (?, ?, ?, ?, NULLIF(?, ''))`)
+	if err != nil {
+		return err
+	}
+	defer occ.Close()
+	ids := make(map[string]int64, len(a.Signatures))
+	for _, s := range a.Signatures {
+		var sid int64
+		if err := upsert.QueryRowContext(ctx, s.Hash, s.Section, s.Level, s.Tag, s.Normalized, s.Sample, b2i(s.IsException),
+			s.Count, s.FirstSeen, s.LastSeen).Scan(&sid); err != nil {
+			return fmt.Errorf("signature %s: %w", s.Hash, err)
+		}
+		ids[s.Hash] = sid
+		if _, err := occ.ExecContext(ctx, sid, id, s.Count, s.FirstLine, s.AppVersion); err != nil {
+			return fmt.Errorf("occurrence: %w", err)
+		}
+	}
+
+	ev, err := tx.PrepareContext(ctx, `INSERT INTO events (submission_id, rule_id, kind, severity, section, line_start, line_end, ts_ms, signature_id, summary)
+		VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, 0), ?)`)
+	if err != nil {
+		return err
+	}
+	defer ev.Close()
+	for _, e := range a.Events {
+		if _, err := ev.ExecContext(ctx, id, e.RuleID, e.Kind, e.Severity, e.Section, e.LineStart, e.LineEnd, e.TSMs, ids[e.SigHash], e.Summary); err != nil {
+			return fmt.Errorf("event: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE submissions SET crash_count = ?, error_count = ?, exception_count = ?, worst_severity = NULLIF(?, '') WHERE id = ?`,
+		a.CrashCount, a.ErrorCount, a.ExceptionCount, a.WorstSeverity, id); err != nil {
+		return fmt.Errorf("counters: %w", err)
+	}
+	return tx.Commit()
+}
+
+// clearAnalysis removes a submission's analysis rows and gives back its
+// share of the global signature counts. Signature rows are never deleted
+// here, even at zero: their ids are in URLs and their mute state is the
+// admin's knowledge. Housekeeping (7.3) prunes rows nothing references.
+func clearAnalysis(ctx context.Context, tx *sql.Tx, id string) error {
+	steps := []string{
+		`UPDATE signatures SET total_count = total_count - o.count, file_count = file_count - 1
+		   FROM signature_occurrences AS o WHERE o.signature_id = signatures.id AND o.submission_id = ?`,
+		`DELETE FROM signature_occurrences WHERE submission_id = ?`,
+		`DELETE FROM events WHERE submission_id = ?`,
+	}
+	for _, q := range steps {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return fmt.Errorf("clear analysis: %w", err)
+		}
+	}
+	return nil
+}
+
+// ReadyIDs lists parsed submissions, newest first, for rescan-all.
+func (d *DB) ReadyIDs(ctx context.Context) ([]string, error) {
+	rows, err := d.r.QueryContext(ctx, `SELECT id FROM submissions WHERE parse_status = 'ready' ORDER BY uploaded_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// QueueCounts reports how many submissions are queued and parsing, for
+// the jobs fragment.
+func (d *DB) QueueCounts(ctx context.Context) (queued, parsing int, err error) {
+	err = d.r.QueryRowContext(ctx, `SELECT
+		SUM(CASE WHEN parse_status = 'queued' THEN 1 ELSE 0 END),
+		SUM(CASE WHEN parse_status = 'parsing' THEN 1 ELSE 0 END) FROM submissions`).Scan(&queued, &parsing)
+	return queued, parsing, err
+}

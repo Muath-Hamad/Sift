@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Muath-Hamad/sift/internal/analyze"
 	"github.com/Muath-Hamad/sift/internal/config"
 	"github.com/Muath-Hamad/sift/internal/files"
 	"github.com/Muath-Hamad/sift/internal/ingest"
@@ -77,6 +78,13 @@ func run() error {
 	ver, _ := db.Version(ctx)
 	slog.Info("database ready", "path", db.Path, "schema", ver, "migrations_applied", applied)
 
+	// the nine §8.2 rules, written once (task 5.3)
+	if n, err := db.SeedRules(ctx, analyze.Builtins()); err != nil {
+		return fmt.Errorf("could not seed the built-in rules: %v", err)
+	} else if n > 0 {
+		slog.Info("seeded built-in rules", "count", n)
+	}
+
 	// platforms: Android now, iOS when its parser exists (Phase 2i)
 	reg := parse.NewRegistry()
 	if err := android.Register(reg, android.Options{AppPrefix: cfg.AppPackagePrefix}); err != nil {
@@ -84,6 +92,7 @@ func run() error {
 	}
 
 	pipe := ingest.New(db, dataDir, reg, cfg.ParseWorkers, int64(cfg.MaxUploadMB)<<20, ingest.DefaultLimits)
+	pipe.Analyzer = &analyze.Analyzer{DB: db, Files: dataDir, Registry: reg}
 	if err := pipe.Start(ctx); err != nil {
 		return err
 	}

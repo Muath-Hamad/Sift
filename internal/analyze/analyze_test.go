@@ -1,0 +1,428 @@
+package analyze
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/files"
+	"github.com/Muath-Hamad/sift/internal/ingest"
+	"github.com/Muath-Hamad/sift/internal/parse"
+	"github.com/Muath-Hamad/sift/internal/parse/android"
+	"github.com/Muath-Hamad/sift/internal/store"
+)
+
+const mockPath = "../../testdata/android/debuglog-mock-5.24.7.txt"
+
+// harness is the production wiring on a temp DATA_DIR: store, files,
+// registry, pipeline with the analyzer hooked in, built-in rules seeded.
+type harness struct {
+	db   *store.DB
+	pipe *ingest.Pipeline
+	an   *Analyzer
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	ctx := context.Background()
+	dir, err := files.New(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(dir.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := db.SeedRules(ctx, Builtins()); err != nil || n != 9 {
+		t.Fatalf("seed: n=%d err=%v", n, err)
+	}
+	if n, _ := db.SeedRules(ctx, Builtins()); n != 0 {
+		t.Fatalf("seeding twice wrote %d rules", n)
+	}
+	reg := parse.NewRegistry()
+	if err := android.Register(reg, android.Options{AppPrefix: "org.thoughtcrime.securesms"}); err != nil {
+		t.Fatal(err)
+	}
+	an := &Analyzer{DB: db, Files: dir, Registry: reg}
+	pipe := ingest.New(db, dir, reg, 1, 64<<20, ingest.DefaultLimits)
+	pipe.Analyzer = an
+	cctx, cancel := context.WithCancel(ctx)
+	if err := pipe.Start(cctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		sctx, c := context.WithTimeout(context.Background(), 5*time.Second)
+		defer c()
+		pipe.Stop(sctx)
+		db.Close()
+	})
+	return &harness{db: db, pipe: pipe, an: an}
+}
+
+// ingest feeds one log through the pipeline and waits for it to be ready.
+func (h *harness) ingest(t *testing.T, name string, body []byte) *store.Submission {
+	t.Helper()
+	rc := h.pipe.Receive(context.Background(), name, bytes.NewReader(body))
+	if rc.Err != nil {
+		t.Fatalf("%s: %v", name, rc.Err)
+	}
+	if rc.Duplicate {
+		t.Fatalf("%s: duplicate of %s", name, rc.DuplicateOf)
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		sub, err := h.db.GetSubmission(context.Background(), rc.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sub.ParseStatus == "ready" {
+			return sub
+		}
+		if sub.ParseStatus == "failed" {
+			t.Fatalf("%s failed: %s", name, sub.ParseError)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("%s never became ready", name)
+	return nil
+}
+
+func readFile(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func byKind(evs []store.Event) map[string][]store.Event {
+	m := map[string][]store.Event{}
+	for _, e := range evs {
+		m[e.Kind] = append(m[e.Kind], e)
+	}
+	return m
+}
+
+func (h *harness) count(t *testing.T, q string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := h.db.Reader().QueryRowContext(context.Background(), q, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// Distinct signatures the mock produces (5.2 acceptance: asserted exactly
+// once computed). LOGGER: 35 body lines fold to 31 entries, "Connected!"
+// repeats, so 30. LOGCAT: 2 markers + 14 lines, all distinct, 16.
+const (
+	mockLoggerSignatures = 30
+	mockAllSignatures    = 46
+	mockLoggerEntries    = 31
+)
+
+// TestMockEvents is the 5.3 acceptance on the mock: one exception (medium,
+// on the W AttachmentDownloadJob entry), one "Job failed" rule event
+// (low), zero crashes, worst medium. The LOGCAT stream also carries one E
+// line (libEGL), which §8.2's error rule reports.
+func TestMockEvents(t *testing.T) {
+	h := newHarness(t)
+	sub := h.ingest(t, "mock.txt", readFile(t, mockPath))
+
+	evs, _, err := h.db.EventsFor(context.Background(), sub.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := byKind(evs)
+	if len(k["crash"]) != 0 || len(k["anr"]) != 0 || len(k["blocked"]) != 0 {
+		t.Errorf("unexpected crash-class events: %+v", evs)
+	}
+	if len(k["exception"]) != 1 {
+		t.Fatalf("exception events = %d: %+v", len(k["exception"]), evs)
+	}
+	exc := k["exception"][0]
+	if exc.Severity != "medium" || exc.LineStart != 380 || exc.LineEnd != 384 || exc.SignatureID == 0 || exc.RuleName != "Exception with stack" {
+		t.Errorf("exception event = %+v", exc)
+	}
+	if len(k["rule"]) != 1 || k["rule"][0].RuleName != "Job failed" || k["rule"][0].Severity != "low" || k["rule"][0].LineStart != 385 {
+		t.Errorf("rule events = %+v", k["rule"])
+	}
+	if len(k["error"]) != 1 || k["error"][0].Section != 1 {
+		t.Errorf("error events = %+v (want the one logcat E line)", k["error"])
+	}
+	if sub.WorstSeverity != "medium" || sub.CrashCount != 0 || sub.ExceptionCount != 1 || sub.ErrorCount != 1 {
+		t.Errorf("counters: worst=%q crash=%d exc=%d err=%d", sub.WorstSeverity, sub.CrashCount, sub.ExceptionCount, sub.ErrorCount)
+	}
+	// the event's timestamp is the resolved instant of line 380
+	if exc.TSMs != 1633453964517 {
+		t.Errorf("exception ts_ms = %d, want 1633453964517", exc.TSMs)
+	}
+
+	// 5.2: signatures, occurrences, counts, FTS
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE section = 0`); n != mockLoggerSignatures {
+		t.Errorf("LOGGER signatures = %d, want %d", n, mockLoggerSignatures)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures`); n != mockAllSignatures {
+		t.Errorf("signatures = %d, want %d", n, mockAllSignatures)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE file_count != 1`); n != 0 {
+		t.Errorf("%d signatures with file_count != 1 after one upload", n)
+	}
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures WHERE section = 0`); n != mockLoggerEntries {
+		t.Errorf("sum of LOGGER total_count = %d, want the %d LOGGER entries", n, mockLoggerEntries)
+	}
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures`); int64(n) != sub.EntryCount {
+		t.Errorf("sum of total_count = %d, want entry_count %d", n, sub.EntryCount)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signature_occurrences WHERE submission_id = ?`, sub.ID); n != mockAllSignatures {
+		t.Errorf("occurrences = %d", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE is_exception = 1 AND normalized LIKE 'exc: %PushNetworkException%'`); n != 1 {
+		t.Errorf("exception signature rows = %d", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures_fts WHERE signatures_fts MATCH 'Disconnected'`); n != 1 {
+		t.Errorf("FTS rows for Disconnected = %d", n)
+	}
+	// ids are tokens in the stored text; the repeated line is counted, not duplicated
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE tag = 'JobRunner' AND normalized LIKE '[JobRunner-<n>] Running job <job> (%'`); n != 1 {
+		t.Errorf("Running job signatures = %d, want 1", n)
+	}
+	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'SignalWebSocket' AND normalized = '[identified] Connected!'`); n != 2 {
+		t.Errorf("Connected! total_count = %d, want 2", n)
+	}
+	// first/last seen are resolved instants
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE section = 0 AND (first_seen IS NULL OR first_seen < 1633453800000 OR last_seen > 1633454400000)`); n != 0 {
+		t.Errorf("%d LOGGER signatures with unresolved timestamps", n)
+	}
+}
+
+// TestSharedSignatureCounts: the same log under a different hash counts
+// twice; deleting one gives the counts back; deleting the other drops the
+// rows (5.2 acceptance).
+func TestSharedSignatureCounts(t *testing.T) {
+	h := newHarness(t)
+	raw := readFile(t, mockPath)
+	a := h.ingest(t, "a.txt", raw)
+	// one byte in SYSINFO: a different hash, the same body
+	edited := bytes.Replace(raw, []byte("Pixel 4a"), []byte("Pixel 4b"), 1)
+	if bytes.Equal(raw, edited) {
+		t.Fatal("the edit did not apply; is 'Pixel 4a' in SYSINFO?")
+	}
+	b := h.ingest(t, "b.txt", edited)
+
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures`); n != mockAllSignatures {
+		t.Errorf("signatures after two uploads = %d, want %d (shared)", n, mockAllSignatures)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE file_count != 2`); n != 0 {
+		t.Errorf("%d signatures without file_count=2", n)
+	}
+	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'ApplicationContext'`); n != 2 {
+		t.Errorf("ApplicationContext total_count = %d, want 2", n)
+	}
+
+	if err := h.db.DeleteSubmission(context.Background(), b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE file_count != 1`); n != 0 {
+		t.Errorf("%d signatures without file_count=1 after one delete", n)
+	}
+	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'ApplicationContext'`); n != 1 {
+		t.Errorf("ApplicationContext total_count after delete = %d, want 1", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signature_occurrences WHERE submission_id = ?`, b.ID); n != 0 {
+		t.Errorf("occurrences of the deleted submission remain: %d", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, b.ID); n != 0 {
+		t.Errorf("events of the deleted submission remain: %d", n)
+	}
+	// the last delete leaves the rows at zero: ids and mute state stay
+	// stable, housekeeping (7.3) prunes what nothing references
+	if _, err := h.db.Writer().ExecContext(context.Background(), `UPDATE signatures SET muted = 1, muted_note = 'known' WHERE tag = 'ApplicationContext'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.DeleteSubmission(context.Background(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures`); n != mockAllSignatures {
+		t.Errorf("signatures after deleting both = %d, want %d rows at zero", n, mockAllSignatures)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE file_count != 0 OR total_count != 0`); n != 0 {
+		t.Errorf("%d signatures still carry counts", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE muted = 1 AND muted_note = 'known'`); n != 1 {
+		t.Errorf("the mute did not survive: %d", n)
+	}
+}
+
+// TestSyntheticFixtures is the rest of the 5.3 acceptance: crash, ANR,
+// blocked threads, and the threshold rule on either side of its count.
+func TestSyntheticFixtures(t *testing.T) {
+	cases := []struct {
+		file     string
+		kind     string
+		severity string
+		want     int
+		worst    string
+		crashes  int64
+	}{
+		{"crash.txt", "crash", "critical", 1, "critical", 1},
+		{"anr.txt", "anr", "critical", 1, "critical", 1},
+		{"blocked.txt", "blocked", "high", 1, "high", 0},
+		{"storm-12.txt", "rule", "low", 1, "low", 0},
+		{"storm-9.txt", "rule", "low", 0, "", 0},
+	}
+	h := newHarness(t)
+	for _, c := range cases {
+		t.Run(c.file, func(t *testing.T) {
+			sub := h.ingest(t, c.file, readFile(t, filepath.Join("../../testdata/android/synthetic", c.file)))
+			evs, _, err := h.db.EventsFor(context.Background(), sub.ID, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := byKind(evs)[c.kind]
+			if len(got) != c.want {
+				t.Fatalf("%s events = %d, want %d: %+v", c.kind, len(got), c.want, evs)
+			}
+			for _, e := range got {
+				if e.Severity != c.severity {
+					t.Errorf("severity = %s, want %s", e.Severity, c.severity)
+				}
+			}
+			if sub.WorstSeverity != c.worst || sub.CrashCount != c.crashes {
+				t.Errorf("worst=%q crash_count=%d, want %q/%d", sub.WorstSeverity, sub.CrashCount, c.worst, c.crashes)
+			}
+			switch c.file {
+			case "crash.txt":
+				if got[0].Section != 1 || got[0].RuleName != "Java crash" || got[0].LineStart == 0 {
+					t.Errorf("crash event = %+v", got[0])
+				}
+			case "blocked.txt":
+				if got[0].LineStart != 0 || got[0].Summary != "BLOCKED THREADS: -- [26] SignalExecutors.UNBOUNDED-1 (BLOCKED)" {
+					t.Errorf("blocked event = %+v", got[0])
+				}
+			case "storm-12.txt":
+				if got[0].RuleName != "WebSocket disconnect storm" {
+					t.Errorf("storm event = %+v", got[0])
+				}
+			}
+		})
+	}
+}
+
+// TestPlatformFilter: only platform-neutral rules reach a foreign platform
+// (5.3, both tracks).
+func TestPlatformFilter(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	if rs, _ := h.db.RulesFor(ctx, "android"); len(rs) != 9 {
+		t.Errorf("android rules = %d", len(rs))
+	}
+	ios, _ := h.db.RulesFor(ctx, "ios")
+	if len(ios) != 2 {
+		t.Fatalf("ios sees %d rules, want the 2 platform-neutral ones: %+v", len(ios), ios)
+	}
+	for _, r := range ios {
+		if r.Platform != "" || (r.Name != "Exception with stack" && r.Name != "Error line") {
+			t.Errorf("ios rule %+v", r)
+		}
+	}
+	// every built-in compiles
+	for _, r := range Builtins() {
+		if err := Validate(r); err != nil {
+			t.Errorf("%s: %v", r.Name, err)
+		}
+	}
+	// and a broken one is refused with the compiler's message
+	err := Validate(store.Rule{Name: "x", Kind: "rule", Scope: "logger", Severity: "low", MinCount: 1, MsgRegex: "Job ("})
+	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("missing closing )")) {
+		t.Errorf("bad regex error = %v", err)
+	}
+}
+
+// TestRescan is the 5.4 acceptance at the analyzer: disable "Job failed",
+// rescan, the event is gone; enable, rescan, it is back under a new id;
+// signature counts do not move.
+func TestRescan(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	sub := h.ingest(t, "mock.txt", readFile(t, mockPath))
+
+	rules, _ := h.db.Rules(ctx)
+	var jobFailed int64
+	for _, r := range rules {
+		if r.Name == "Job failed" {
+			jobFailed = r.ID
+		}
+	}
+	find := func() *store.Event {
+		evs, _, _ := h.db.EventsFor(ctx, sub.ID, true)
+		for _, e := range evs {
+			if e.RuleID == jobFailed {
+				return &e
+			}
+		}
+		return nil
+	}
+	before := find()
+	if before == nil {
+		t.Fatal("no Job failed event after ingest")
+	}
+	sigs := h.count(t, `SELECT COUNT(*) FROM signatures`)
+	total := h.count(t, `SELECT SUM(total_count) FROM signatures`)
+
+	if err := h.db.SetRuleEnabled(ctx, jobFailed, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.an.Analyze(ctx, sub.ID); err != nil {
+		t.Fatal(err)
+	}
+	if find() != nil {
+		t.Error("Job failed event survived a rescan with the rule disabled")
+	}
+	if err := h.db.SetRuleEnabled(ctx, jobFailed, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.an.Analyze(ctx, sub.ID); err != nil {
+		t.Fatal(err)
+	}
+	after := find()
+	if after == nil || after.ID <= before.ID {
+		t.Errorf("after re-enable: %+v (before id %d)", after, before.ID)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures`); n != sigs {
+		t.Errorf("signature rows changed across rescans: %d → %d", sigs, n)
+	}
+	if n := h.count(t, `SELECT SUM(total_count) FROM signatures`); n != total {
+		t.Errorf("total_count changed across rescans: %d → %d", total, n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE file_count != 1`); n != 0 {
+		t.Errorf("%d signatures with file_count != 1 after rescans", n)
+	}
+
+	// through the pipeline's queue, as the web layer does it
+	if n := h.pipe.Rescan(sub.ID); n != 1 {
+		t.Errorf("queued %d", n)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for h.pipe.Rescanning(sub.ID) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if h.pipe.Rescanning(sub.ID) {
+		t.Fatal("rescan never finished")
+	}
+	if e := find(); e == nil || e.ID <= after.ID {
+		t.Errorf("queued rescan: %+v", e)
+	}
+	st, _ := h.pipe.Status(ctx)
+	if st.Busy() {
+		t.Errorf("status busy after the rescan: %+v", st)
+	}
+}

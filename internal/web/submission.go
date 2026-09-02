@@ -260,7 +260,10 @@ func (s *Server) submissionStatus(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "Could not check the submission's status.", err)
 		return
 	}
-	if status == "queued" || status == "parsing" {
+	if status == "ready" && s.deps.Pipeline != nil && s.deps.Pipeline.Rescanning(r.PathValue("id")) {
+		status = "rescanning"
+	}
+	if status == "queued" || status == "parsing" || status == "rescanning" {
 		s.renderFragment(w, "job-status", map[string]any{"ID": r.PathValue("id"), "Status": status})
 		return
 	}
