@@ -1,0 +1,208 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/parse"
+)
+
+// NewSubmission is what the ingest pipeline knows when a file arrives.
+type NewSubmission struct {
+	ID            string
+	UploadedAt    int64
+	OriginalName  string
+	ContainerType string
+	SHA256        string
+	SizeBytes     int64
+	UserMessage   string
+	Platform      string
+}
+
+// InsertSubmission records a freshly received upload as queued.
+func (d *DB) InsertSubmission(ctx context.Context, s NewSubmission) error {
+	_, err := d.w.ExecContext(ctx, `
+		INSERT INTO submissions (id, uploaded_at, original_name, container_type, sha256, size_bytes, user_message, platform, parse_status)
+		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, 'queued')`,
+		s.ID, s.UploadedAt, s.OriginalName, s.ContainerType, s.SHA256, s.SizeBytes, s.UserMessage, s.Platform)
+	return err
+}
+
+// FindBySHA256 returns the existing submission with this content hash.
+func (d *DB) FindBySHA256(ctx context.Context, sha string) (id string, uploadedAt int64, err error) {
+	err = d.r.QueryRowContext(ctx, `SELECT id, uploaded_at FROM submissions WHERE sha256 = ?`, sha).Scan(&id, &uploadedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	return id, uploadedAt, err
+}
+
+// SetParseStatus moves a submission between queued, parsing, ready and
+// failed. parseError is stored for failed and cleared otherwise.
+func (d *DB) SetParseStatus(ctx context.Context, id, status, parseError string) error {
+	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = ?, parse_error = NULLIF(?, '') WHERE id = ?`, status, parseError, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// Claim marks a queued submission as parsing. It returns false when the
+// row is not queued (someone else took it, or it does not exist).
+func (d *DB) Claim(ctx context.Context, id string) (bool, error) {
+	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = 'parsing', parse_error = NULL WHERE id = ? AND parse_status = 'queued'`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// QueuedIDs lists submissions waiting to be parsed, oldest first.
+func (d *DB) QueuedIDs(ctx context.Context) ([]string, error) {
+	rows, err := d.r.QueryContext(ctx, `SELECT id FROM submissions WHERE parse_status = 'queued' ORDER BY uploaded_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// RequeueInterrupted puts submissions that were mid-parse when the process
+// stopped back in the queue (§3 startup step 6) and returns how many.
+func (d *DB) RequeueInterrupted(ctx context.Context) (int64, error) {
+	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = 'queued', parse_error = NULL WHERE parse_status = 'parsing'`)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// StoreReport writes everything a parse produced for a submission, in one
+// transaction, replacing whatever a previous parse left, and marks it
+// ready. Analysis counters (crashes, errors, exceptions, worst severity)
+// are the analyzer's to set; they are reset here.
+func (d *DB) StoreReport(ctx context.Context, id string, rep *parse.Report) error {
+	tx, err := d.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	for _, tbl := range []string{"sections", "kv", "jobs", "job_constraints", "job_dependencies", "metrics", "threads", "power_history", "parse_warnings"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+tbl+` WHERE submission_id = ?`, id); err != nil {
+			return fmt.Errorf("clear %s: %w", tbl, err)
+		}
+	}
+
+	for _, s := range rep.Sections {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sections (submission_id, ordinal, title, body) VALUES (?, ?, ?, ?)`, id, s.Ordinal, s.Title, s.Body); err != nil {
+			return fmt.Errorf("sections: %w", err)
+		}
+	}
+	for _, k := range rep.KV {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO kv (submission_id, section, key, value) VALUES (?, ?, ?, ?)`, id, k.Section, k.Key, k.Value); err != nil {
+			return fmt.Errorf("kv: %w", err)
+		}
+	}
+	for _, j := range rep.Jobs {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO jobs (submission_id, job_id, factory_key, queue_key, create_time, next_run, run_attempt, max_attempts, lifespan, is_running, memory_only)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, j.ID, j.FactoryKey, j.QueueKey, j.CreateTime, j.NextRun, j.RunAttempt, j.MaxAttempts, j.Lifespan, b2i(j.IsRunning), b2i(j.MemoryOnly)); err != nil {
+			return fmt.Errorf("jobs: %w", err)
+		}
+	}
+	for _, c := range rep.Constraints {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO job_constraints (submission_id, job_id, factory_key, memory_only) VALUES (?, ?, ?, ?)`, id, c.JobID, c.FactoryKey, b2i(c.MemoryOnly)); err != nil {
+			return fmt.Errorf("job_constraints: %w", err)
+		}
+	}
+	for _, dep := range rep.Dependencies {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO job_dependencies (submission_id, job_id, depends_on) VALUES (?, ?, ?)`, id, dep.JobID, dep.DependsOn); err != nil {
+			return fmt.Errorf("job_dependencies: %w", err)
+		}
+	}
+	for _, m := range rep.Metrics {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO metrics (submission_id, event, split, count, p50, p90, p99) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			id, m.Event, m.Split, nullIfZero(m.Count), m.P50, m.P90, m.P99); err != nil {
+			return fmt.Errorf("metrics: %w", err)
+		}
+	}
+	for _, t := range rep.Threads {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO threads (submission_id, tid, name) VALUES (?, ?, ?)`, id, t.ID, t.Name); err != nil {
+			return fmt.Errorf("threads: %w", err)
+		}
+	}
+	for _, p := range rep.PowerHistory {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO power_history (submission_id, at, event) VALUES (?, ?, ?)`, id, p.At, p.Event); err != nil {
+			return fmt.Errorf("power_history: %w", err)
+		}
+	}
+	for _, w := range rep.Warnings {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO parse_warnings (submission_id, section, line, reason) VALUES (?, ?, ?, ?)`, id, w.Section, w.Line, w.Reason); err != nil {
+			return fmt.Errorf("parse_warnings: %w", err)
+		}
+	}
+
+	flags := "[]"
+	if len(rep.Flags) > 0 {
+		b, err := json.Marshal(rep.Flags)
+		if err != nil {
+			return err
+		}
+		flags = string(b)
+	}
+	f := rep.Fields
+	_, err = tx.ExecContext(ctx, `UPDATE submissions SET
+		parse_status = 'ready', parse_error = NULL, parsed_at = ?,
+		sysinfo_time = NULLIF(?, 0), manufacturer = NULLIF(?, ''), model = NULLIF(?, ''), product = NULLIF(?, ''),
+		os_version = NULLIF(?, ''), os_build = NULLIF(?, ''), app_version = NULLIF(?, ''), app_version_code = NULLIF(?, 0),
+		build_variant = NULLIF(?, ''), locale = NULLIF(?, ''), days_installed = NULLIF(?, 0), first_version = NULLIF(?, 0),
+		package = NULLIF(?, ''), trace_url = NULLIF(?, ''),
+		content_start = NULLIF(?, 0), content_end = NULLIF(?, 0), utc_offset_min = ?,
+		line_count = ?, entry_count = ?,
+		crash_count = 0, error_count = 0, exception_count = 0, worst_severity = NULL,
+		flags = ?
+		WHERE id = ?`,
+		time.Now().UnixMilli(),
+		f.SysinfoTime, f.Manufacturer, f.Model, f.Product,
+		f.OSVersion, f.OSBuild, f.AppVersion, f.AppVersionCode,
+		f.BuildVariant, f.Locale, f.DaysInstalled, f.FirstVersion,
+		f.Package, f.TraceURL,
+		rep.ContentStart, rep.ContentEnd, rep.UTCOffsetMin,
+		rep.LineCount, rep.EntryCount,
+		flags, id)
+	if err != nil {
+		return fmt.Errorf("submissions: %w", err)
+	}
+	return tx.Commit()
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func nullIfZero(n int64) any {
+	if n == 0 {
+		return nil
+	}
+	return n
+}

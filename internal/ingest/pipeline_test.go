@@ -1,0 +1,360 @@
+package ingest
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/files"
+	"github.com/Muath-Hamad/sift/internal/store"
+)
+
+type harness struct {
+	p      *Pipeline
+	db     *store.DB
+	dir    *files.Dir
+	mu     sync.Mutex
+	done   map[string]string // id → status
+	cancel context.CancelFunc
+}
+
+func newHarness(t *testing.T, workers int) *harness {
+	t.Helper()
+	root := filepath.Join(t.TempDir(), "data")
+	dir, err := files.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(dir.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Migrate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	h := &harness{db: db, dir: dir, done: map[string]string{}}
+	h.p = New(db, dir, registry(t), workers, 64<<20, DefaultLimits)
+	h.p.onDone = func(id, status string) {
+		h.mu.Lock()
+		h.done[id] = status
+		h.mu.Unlock()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	h.cancel = cancel
+	if err := h.p.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		sctx, c := context.WithTimeout(context.Background(), 5*time.Second)
+		defer c()
+		h.p.Stop(sctx)
+		db.Close()
+	})
+	return h
+}
+
+// waitDone blocks until the pipeline reports id finished. Statuses are
+// kept in a map so waiting for one id never loses another's result.
+func (h *harness) waitDone(t *testing.T, id string) string {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		h.mu.Lock()
+		st, ok := h.done[id]
+		if ok {
+			delete(h.done, id) // a retry reports again
+		}
+		h.mu.Unlock()
+		if ok {
+			return st
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("submission %s never finished", id)
+	return ""
+}
+
+func receiveFile(t *testing.T, h *harness, path string) Receipt {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	return h.p.Receive(context.Background(), filepath.Base(path), f)
+}
+
+func TestReceiveParsesTheMockToReady(t *testing.T) {
+	h := newHarness(t, 2)
+	rc := receiveFile(t, h, mockZip)
+	if rc.Err != nil || rc.ID == "" || rc.Duplicate {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	if st := h.waitDone(t, rc.ID); st != "ready" {
+		sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+		t.Fatalf("status = %s (%s)", st, sub.ParseError)
+	}
+	ctx := context.Background()
+	sub, err := h.db.GetSubmission(ctx, rc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sub.ParseStatus != "ready" || sub.Platform != "android" || sub.ContainerType != "zip" || sub.OriginalName != "mock-submission.zip" {
+		t.Errorf("submission = %+v", sub)
+	}
+	if sub.Manufacturer != "Google" || sub.Model != "Pixel 4a" || sub.OSVersion != "11" || sub.AppVersion != "5.24.7" || sub.AppVersionCode != 927 || sub.Locale != "en_US" || sub.DaysInstalled != 87 {
+		t.Errorf("SYSINFO columns wrong: %+v", sub)
+	}
+	if sub.LineCount != 392 || sub.EntryCount != 47 || sub.UTCOffsetMin != -240 || sub.ContentStart != 1633453804011 || sub.ContentEnd != 1633454380455 {
+		t.Errorf("counts/span wrong: lines %d entries %d offset %d span %d–%d", sub.LineCount, sub.EntryCount, sub.UTCOffsetMin, sub.ContentStart, sub.ContentEnd)
+	}
+	if sub.UserMessage != "Attachments keep failing to download on wifi" || sub.SizeBytes != 15163 || sub.SHA256 == "" {
+		t.Errorf("message/size/sha: %q %d %q", sub.UserMessage, sub.SizeBytes, sub.SHA256)
+	}
+	if len(sub.Flags) != 0 {
+		t.Errorf("flags = %v", sub.Flags)
+	}
+
+	dir, _ := h.dir.SubmissionDir(rc.ID)
+	for _, f := range []string{"log.txt", "log.idx", "original.zip", "message.txt"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+			t.Errorf("%s missing: %v", f, err)
+		}
+	}
+	raw, _ := os.ReadFile(mockTxt)
+	got, _ := os.ReadFile(filepath.Join(dir, "log.txt"))
+	if !bytes.Equal(raw, got) {
+		t.Error("log.txt is not byte-for-byte the uploaded log")
+	}
+	ix, err := files.OpenIndex(filepath.Join(dir, "log.idx"))
+	if err != nil || ix.Header.Entries != 47 {
+		t.Errorf("index: %v %+v", err, ix)
+	}
+	secs, _ := h.db.SectionsFor(ctx, rc.ID)
+	kv, _ := h.db.KVFor(ctx, rc.ID)
+	jobs, _ := h.db.JobsFor(ctx, rc.ID)
+	th, _ := h.db.ThreadsFor(ctx, rc.ID)
+	ms, _ := h.db.MetricsFor(ctx, rc.ID)
+	if len(secs) != 14 || len(kv) < 100 || len(jobs) != 3 || len(jobs[1].Constraints) != 1 || len(th) != 22 || len(ms) != 8 {
+		t.Errorf("rows: sections %d kv %d jobs %d threads %d metrics %d", len(secs), len(kv), len(jobs), len(th), len(ms))
+	}
+	entries, _ := os.ReadDir(h.dir.TmpDir())
+	if len(entries) != 0 {
+		t.Errorf("tmp not clean after receive: %d files", len(entries))
+	}
+}
+
+func TestDuplicateIsRejectedAndDiscarded(t *testing.T) {
+	h := newHarness(t, 1)
+	first := receiveFile(t, h, mockZip)
+	h.waitDone(t, first.ID)
+	second := receiveFile(t, h, mockGz) // same log text, different container
+	if !second.Duplicate || second.DuplicateOf != first.ID || second.ID != "" || second.Err != nil {
+		t.Errorf("second receipt = %+v", second)
+	}
+	files, _ := os.ReadDir(h.dir.FilesDir())
+	if len(files) != 1 {
+		t.Errorf("files/ has %d submissions, want 1", len(files))
+	}
+	entries, _ := os.ReadDir(h.dir.TmpDir())
+	if len(entries) != 0 {
+		t.Errorf("tmp not clean after a duplicate: %d files", len(entries))
+	}
+}
+
+func TestRejectionsLeaveNothing(t *testing.T) {
+	h := newHarness(t, 1)
+	rc := h.p.Receive(context.Background(), "notes.txt", strings.NewReader("hello\nnot a log\n"))
+	if rc.Err == nil || rc.ID != "" || !strings.Contains(rc.Err.Error(), "Not a debug log") {
+		t.Errorf("receipt = %+v", rc)
+	}
+	h.p.MaxUpload = 100
+	f, _ := os.Open(mockTxt)
+	rc = h.p.Receive(context.Background(), "big.txt", f)
+	f.Close()
+	if rc.Err == nil || !strings.Contains(rc.Err.Error(), "larger than the 0 MB upload limit") {
+		t.Errorf("oversize receipt = %+v", rc)
+	}
+	entries, _ := os.ReadDir(h.dir.TmpDir())
+	if len(entries) != 0 {
+		t.Errorf("tmp not clean after rejections: %d files", len(entries))
+	}
+	subs, _ := os.ReadDir(h.dir.FilesDir())
+	if len(subs) != 0 {
+		t.Errorf("files/ not empty after rejections: %d", len(subs))
+	}
+}
+
+func TestCorruptLogEndsFailedWithSentenceAndKeepsRaw(t *testing.T) {
+	h := newHarness(t, 1)
+	// passes Sniff (a banner) but has no LOGGER section
+	rc := h.p.Receive(context.Background(), "broken.txt", strings.NewReader("===== SYSINFO =====\nTime : 1\n"))
+	if rc.Err != nil || rc.ID == "" {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	if st := h.waitDone(t, rc.ID); st != "failed" {
+		t.Fatalf("status = %s", st)
+	}
+	sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+	if sub.ParseStatus != "failed" || sub.ParseError != "The log has no LOGGER section." {
+		t.Errorf("failed submission = %q %q", sub.ParseStatus, sub.ParseError)
+	}
+	dir, _ := h.dir.SubmissionDir(rc.ID)
+	if _, err := os.Stat(filepath.Join(dir, "log.txt")); err != nil {
+		t.Error("raw log removed after failure")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "log.idx")); !os.IsNotExist(err) {
+		t.Error("a partial index was left behind")
+	}
+
+	// retry requeues and fails again the same way
+	if err := h.p.Retry(context.Background(), rc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.waitDone(t, rc.ID); st != "failed" {
+		t.Errorf("retry status = %s", st)
+	}
+}
+
+func TestInterruptedParseIsRequeuedOnStart(t *testing.T) {
+	// simulate a process killed mid-parse: a row left as 'parsing' with its
+	// files on disk, then a fresh pipeline starts
+	root := filepath.Join(t.TempDir(), "data")
+	dir, _ := files.New(root)
+	db, err := store.Open(dir.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Migrate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	id := files.NewULID()
+	sdir, _ := dir.SubmissionDir(id)
+	os.MkdirAll(sdir, 0o750)
+	raw, _ := os.ReadFile(mockTxt)
+	os.WriteFile(filepath.Join(sdir, "log.txt"), raw, 0o600)
+	if err := db.InsertSubmission(context.Background(), store.NewSubmission{ID: id, UploadedAt: 1, OriginalName: "x.txt", ContainerType: "text", SHA256: "s", SizeBytes: int64(len(raw)), Platform: "android"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Writer().Exec(`UPDATE submissions SET parse_status='parsing' WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan string, 4)
+	p := New(db, dir, registry(t), 1, 64<<20, DefaultLimits)
+	p.onDone = func(id, status string) { select { case done <- id + ":" + status: default: } }
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := p.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case s := <-done:
+		if s != id+":ready" {
+			t.Errorf("requeued job finished as %s", s)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("requeued job never ran")
+	}
+	sctx, c := context.WithTimeout(context.Background(), 5*time.Second)
+	defer c()
+	p.Stop(sctx)
+	db.Close()
+}
+
+func TestManyUploadsWithTwoWorkers(t *testing.T) {
+	h := newHarness(t, 2)
+	raw, _ := os.ReadFile(mockTxt)
+	const n = 6
+	var ids []string
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			// make each log unique by touching the Time line (same length)
+			body := bytes.Replace(raw, []byte("Time          : 1633454389012"), []byte("Time          : 163345438901"+string(rune('0'+i))), 1)
+			rc := h.p.Receive(context.Background(), "log.txt", bytes.NewReader(body))
+			if rc.Err != nil || rc.ID == "" {
+				t.Errorf("receive %d: %+v", i, rc)
+				return
+			}
+			mu.Lock()
+			ids = append(ids, rc.ID)
+			mu.Unlock()
+		}(i)
+	}
+	wg.Wait()
+	for _, id := range ids {
+		if st := h.waitDone(t, id); st != "ready" {
+			t.Errorf("%s: %s", id, st)
+		}
+	}
+	queued, _ := h.db.QueuedIDs(context.Background())
+	if len(queued) != 0 {
+		t.Errorf("queue not drained: %v", queued)
+	}
+}
+
+// TestLargeLogMemory generates a ~15 MB log by repeating the mock's LOGGER
+// body and checks the parse stays inside the §17 budget. Skipped with -short.
+func TestLargeLogMemory(t *testing.T) {
+	if testing.Short() {
+		t.Skip("large-file check")
+	}
+	raw, _ := os.ReadFile(mockTxt)
+	i := bytes.Index(raw, []byte("========= LOGGER =========="))
+	prefix := raw[:i]
+	loggerLines := bytes.Split(bytes.TrimRight(raw[i:], "\n"), []byte("\n"))
+	banner, body := loggerLines[0], loggerLines[1:]
+	var big bytes.Buffer
+	big.Write(prefix)
+	big.Write(banner)
+	big.WriteByte('\n')
+	for big.Len() < 15<<20 {
+		for _, l := range body {
+			big.Write(l)
+			big.WriteByte('\n')
+		}
+	}
+	p := filepath.Join(t.TempDir(), "big.txt")
+	if err := os.WriteFile(p, big.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	big.Reset()
+
+	h := newHarness(t, 1)
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	start := time.Now()
+	rc := receiveFile(t, h, p)
+	if rc.Err != nil {
+		t.Fatal(rc.Err)
+	}
+	if st := h.waitDone(t, rc.ID); st != "ready" {
+		t.Fatal(st)
+	}
+	took := time.Since(start)
+	runtime.ReadMemStats(&after)
+	sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+	t.Logf("15 MB log: %d lines, %d entries, %s; heap in use after %.1f MB, total allocated during %.1f MB",
+		sub.LineCount, sub.EntryCount, took.Round(time.Millisecond), float64(after.HeapInuse)/1048576, float64(after.TotalAlloc-before.TotalAlloc)/1048576)
+	if sub.LineCount < 100_000 {
+		t.Errorf("expected a large line count, got %d", sub.LineCount)
+	}
+	if after.HeapInuse > 40<<20 {
+		t.Errorf("heap in use after parse = %.1f MB, budget 40 MB", float64(after.HeapInuse)/1048576)
+	}
+	if took > 6*time.Second {
+		t.Errorf("parse took %s, budget 3 s (allowing 2× for a cold test machine)", took)
+	}
+}

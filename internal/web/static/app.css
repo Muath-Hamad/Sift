@@ -516,5 +516,10 @@ time[data-local] { cursor: default; }
 .warnings { color: var(--fg-2); font: var(--t-sm) var(--font-ui); flex: none; }
 .warnings ul { margin: var(--s-1) 0 0; padding-left: var(--s-4); color: var(--fg-1); }
 .drawer .viewer.mini { max-height: 200px; }
+
+/* plain upload form (bridge until 3.2's dropzone) */
+.visually-hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.dropzone { position: relative; cursor: pointer; }
+.upload-row .progress i.full { width: 100%; }
 .drawer-actions { display: flex; gap: var(--s-2); }
 .viewer-toolbar .notice { margin-top: 2px; }

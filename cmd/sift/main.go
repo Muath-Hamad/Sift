@@ -16,6 +16,9 @@ import (
 
 	"github.com/Muath-Hamad/sift/internal/config"
 	"github.com/Muath-Hamad/sift/internal/files"
+	"github.com/Muath-Hamad/sift/internal/ingest"
+	"github.com/Muath-Hamad/sift/internal/parse"
+	"github.com/Muath-Hamad/sift/internal/parse/android"
 	"github.com/Muath-Hamad/sift/internal/store"
 	"github.com/Muath-Hamad/sift/internal/web"
 )
@@ -40,8 +43,8 @@ func main() {
 }
 
 // run is the startup sequence from docs/03-system-architecture.md §3:
-// config → dirs → store → migrate → server, then a graceful stop on
-// SIGTERM/SIGINT.
+// config → dirs → store → migrate → workers → server, then a graceful
+// stop on SIGTERM/SIGINT that drains the server and the workers.
 func run() error {
 	cfg, err := config.FromEnv()
 	if err != nil {
@@ -74,7 +77,18 @@ func run() error {
 	ver, _ := db.Version(ctx)
 	slog.Info("database ready", "path", db.Path, "schema", ver, "migrations_applied", applied)
 
-	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dataDir, Version: version})
+	// platforms: Android now, iOS when its parser exists (Phase 2i)
+	reg := parse.NewRegistry()
+	if err := android.Register(reg, android.Options{AppPrefix: cfg.AppPackagePrefix}); err != nil {
+		return err
+	}
+
+	pipe := ingest.New(db, dataDir, reg, cfg.ParseWorkers, int64(cfg.MaxUploadMB)<<20, ingest.DefaultLimits)
+	if err := pipe.Start(ctx); err != nil {
+		return err
+	}
+
+	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dataDir, Pipeline: pipe, Version: version})
 	if err != nil {
 		return fmt.Errorf("http setup failed: %v", err)
 	}
@@ -87,7 +101,7 @@ func run() error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("listening", "addr", cfg.Addr())
+		slog.Info("listening", "addr", cfg.Addr(), "workers", cfg.ParseWorkers)
 		errCh <- httpServer.ListenAndServe()
 	}()
 
@@ -103,6 +117,7 @@ func run() error {
 		if err := httpServer.Shutdown(shutdownCtx); err != nil {
 			slog.Warn("http shutdown", "err", err)
 		}
+		pipe.Stop(shutdownCtx)
 	}
 	return nil
 }

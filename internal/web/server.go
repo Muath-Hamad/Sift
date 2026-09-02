@@ -12,15 +12,17 @@ import (
 	"github.com/Muath-Hamad/sift/internal/auth"
 	"github.com/Muath-Hamad/sift/internal/config"
 	"github.com/Muath-Hamad/sift/internal/files"
+	"github.com/Muath-Hamad/sift/internal/ingest"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
 // Deps is everything the HTTP layer needs from the rest of the program.
 type Deps struct {
-	Config  config.Config
-	DB      *store.DB
-	Files   *files.Dir
-	Version string
+	Config   config.Config
+	DB       *store.DB
+	Files    *files.Dir
+	Pipeline *ingest.Pipeline
+	Version  string
 
 	// Auth, when set, replaces the session middleware built from Config
 	// and DB. Tests use it; main leaves it nil.
@@ -86,7 +88,11 @@ func New(deps Deps) (*Server, error) {
 	}
 
 	// Pages. Each is an empty shell until its phase-3+ task fills it.
-	s.mux.Handle("GET /{$}", deps.Auth(s.page("submissions")))
+	if deps.DB != nil {
+		s.mux.Handle("GET /{$}", deps.Auth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.submissionsPage(w, r, nil) })))
+	} else {
+		s.mux.Handle("GET /{$}", deps.Auth(s.page("submissions")))
+	}
 	s.mux.Handle("GET /analysis", deps.Auth(s.page("analysis")))
 	s.mux.Handle("GET /rules", deps.Auth(s.page("rules")))
 	s.mux.Handle("GET /settings", deps.Auth(s.page("settings")))
@@ -100,7 +106,13 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("GET /submissions/{id}/delete-confirm", deps.Auth(http.HandlerFunc(s.submissionDeleteConfirm)))
 		s.mux.Handle("DELETE /submissions/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.submissionDelete))))
 		s.mux.Handle("POST /submissions/{id}/rescan", deps.Auth(auth.CSRF(s.submissionNotYet("Rescan"))))
-		s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(s.submissionNotYet("Retry"))))
+		if deps.Pipeline != nil {
+			// upload verifies CSRF itself: the token is a multipart part
+			s.mux.Handle("POST /submissions", deps.Auth(http.HandlerFunc(s.upload)))
+			s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(http.HandlerFunc(s.retry))))
+		} else {
+			s.mux.Handle("POST /submissions/{id}/retry", deps.Auth(auth.CSRF(s.submissionNotYet("Retry"))))
+		}
 	}
 
 	return s, nil
@@ -209,6 +221,9 @@ func (s *Server) renderFragment(w http.ResponseWriter, name string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	s.renderFragmentTo(w, name, data)
 }
+
+// The submissions page template needs the same fragments the page set
+// has; parseTemplates includes fragments.html in every set.
 
 // renderFragmentTo writes a fragment after the caller set the status.
 func (s *Server) renderFragmentTo(w http.ResponseWriter, name string, data any) {

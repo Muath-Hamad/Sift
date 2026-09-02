@@ -1,0 +1,367 @@
+package ingest
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/files"
+	"github.com/Muath-Hamad/sift/internal/parse"
+	"github.com/Muath-Hamad/sift/internal/store"
+)
+
+// Pipeline turns uploads into parsed submissions (docs/03-system-architecture.md
+// §3 and §5): Receive stages a file, extracts and hashes it, rejects
+// duplicates, files it under DATA_DIR/files/<id>/ and queues it; N workers
+// parse queued submissions into a sidecar index and database rows. The
+// queue is durable — parse_status in the database — and the channel is
+// only a wake-up.
+type Pipeline struct {
+	DB       *store.DB
+	Files    *files.Dir
+	Registry *parse.Registry
+	Limits   Limits
+	// MaxUpload caps one uploaded file in bytes.
+	MaxUpload int64
+	Workers   int
+
+	wake chan string
+	wg   sync.WaitGroup
+	stop context.CancelFunc
+	// Hooks for tests: called after a job finishes, with its id and status.
+	onDone func(id, status string)
+}
+
+// New wires a pipeline. Start must be called before Receive.
+func New(db *store.DB, dir *files.Dir, reg *parse.Registry, workers int, maxUpload int64, lim Limits) *Pipeline {
+	if workers < 1 {
+		workers = 1
+	}
+	return &Pipeline{DB: db, Files: dir, Registry: reg, Limits: lim, MaxUpload: maxUpload, Workers: workers, wake: make(chan string, 1024)}
+}
+
+// Start requeues anything left mid-parse by a previous process, then runs
+// the workers until Stop.
+func (p *Pipeline) Start(ctx context.Context) error {
+	ctx, p.stop = context.WithCancel(ctx)
+	if n, err := p.DB.RequeueInterrupted(ctx); err != nil {
+		return fmt.Errorf("requeue interrupted submissions: %w", err)
+	} else if n > 0 {
+		slog.Info("requeued interrupted submissions", "count", n)
+	}
+	for i := 0; i < p.Workers; i++ {
+		p.wg.Add(1)
+		go p.worker(ctx, i)
+	}
+	p.Wake()
+	return nil
+}
+
+// Stop lets running jobs finish (bounded by ctx) and returns.
+func (p *Pipeline) Stop(ctx context.Context) {
+	if p.stop != nil {
+		p.stop()
+	}
+	done := make(chan struct{})
+	go func() { p.wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		slog.Warn("pipeline stop timed out; a parse may be left as parsing and will be requeued at next start")
+	}
+}
+
+// Wake nudges the workers to look for queued work.
+func (p *Pipeline) Wake() {
+	select {
+	case p.wake <- "":
+	default:
+	}
+}
+
+// Receipt is the outcome of one received file.
+type Receipt struct {
+	Name        string
+	ID          string
+	Duplicate   bool
+	DuplicateOf string // existing id
+	DuplicateAt int64  // its uploaded_at
+	Err         error  // a sentence for the admin
+}
+
+// Receive stores one uploaded file. It never returns a partial submission:
+// on any failure the staging files are removed and Err says why.
+func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receipt {
+	rc := Receipt{Name: name}
+	tmpUpload := filepath.Join(p.Files.TmpDir(), files.NewULID()+"-upload")
+	defer os.Remove(tmpUpload)
+
+	limit := p.MaxUpload
+	if limit <= 0 {
+		limit = 64 << 20
+	}
+	n, err := files.WriteAtomic(tmpUpload, io.LimitReader(r, limit+1))
+	if err != nil {
+		rc.Err = fmt.Errorf("Could not store the upload: %v", err)
+		return rc
+	}
+	if n > limit {
+		rc.Err = fmt.Errorf("The file is larger than the %d MB upload limit.", limit>>20)
+		return rc
+	}
+
+	res, err := Extract(tmpUpload, p.Registry, p.Limits)
+	if err != nil {
+		rc.Err = err
+		return rc
+	}
+
+	// stream the log to staging while hashing it (§5.3: hash of the
+	// decompressed text)
+	tmpLog := filepath.Join(p.Files.TmpDir(), files.NewULID()+"-log.txt")
+	defer os.Remove(tmpLog)
+	h := sha256.New()
+	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(res.Log, h))
+	_ = res.Log.Close()
+	if err != nil {
+		rc.Err = errors.New(strings.TrimSpace(err.Error()))
+		if !strings.HasPrefix(rc.Err.Error(), "The ") {
+			rc.Err = fmt.Errorf("Could not extract the log: %v", err)
+		}
+		return rc
+	}
+	sha := hex.EncodeToString(h.Sum(nil))
+
+	if id, at, err := p.DB.FindBySHA256(ctx, sha); err == nil {
+		rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, id, at
+		return rc
+	} else if !errors.Is(err, store.ErrNotFound) {
+		rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+		return rc
+	}
+
+	id := files.NewULID()
+	dir, err := p.Files.SubmissionDir(id)
+	if err != nil {
+		rc.Err = err
+		return rc
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		rc.Err = fmt.Errorf("Could not create the submission directory: %v", err)
+		return rc
+	}
+	cleanup := func() { _ = p.Files.Remove(id) }
+
+	if err := os.Rename(tmpLog, filepath.Join(dir, "log.txt")); err != nil {
+		cleanup()
+		rc.Err = fmt.Errorf("Could not file the log: %v", err)
+		return rc
+	}
+	if err := os.Rename(tmpUpload, filepath.Join(dir, "original."+originalExt(res.Container))); err != nil {
+		cleanup()
+		rc.Err = fmt.Errorf("Could not file the upload: %v", err)
+		return rc
+	}
+	if res.Message != "" {
+		if _, err := files.WriteAtomic(filepath.Join(dir, "message.txt"), strings.NewReader(res.Message)); err != nil {
+			cleanup()
+			rc.Err = fmt.Errorf("Could not file the message: %v", err)
+			return rc
+		}
+	}
+
+	err = p.DB.InsertSubmission(ctx, store.NewSubmission{
+		ID:            id,
+		UploadedAt:    time.Now().UnixMilli(),
+		OriginalName:  filepath.Base(name),
+		ContainerType: string(res.Container),
+		SHA256:        sha,
+		SizeBytes:     logSize,
+		UserMessage:   res.Message,
+		Platform:      string(res.Platform),
+	})
+	if err != nil {
+		cleanup()
+		rc.Err = fmt.Errorf("Could not record the submission: %v", err)
+		return rc
+	}
+	rc.ID = id
+	slog.Info("submission received", "id", id, "name", rc.Name, "container", res.Container, "platform", res.Platform, "bytes", logSize)
+	p.enqueue(id)
+	return rc
+}
+
+func originalExt(c Container) string {
+	switch c {
+	case Zip:
+		return "zip"
+	case Gzip:
+		return "gz"
+	default:
+		return "txt"
+	}
+}
+
+// Retry requeues a failed submission.
+func (p *Pipeline) Retry(ctx context.Context, id string) error {
+	if err := p.DB.SetParseStatus(ctx, id, "queued", ""); err != nil {
+		return err
+	}
+	p.enqueue(id)
+	return nil
+}
+
+func (p *Pipeline) enqueue(id string) {
+	select {
+	case p.wake <- id:
+	default:
+		// the durable queue has it; a worker picks it up when it drains
+	}
+}
+
+func (p *Pipeline) worker(ctx context.Context, n int) {
+	defer p.wg.Done()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case id := <-p.wake:
+			if id != "" {
+				p.tryProcess(ctx, id)
+			}
+			// drain the durable queue
+			for {
+				ids, err := p.DB.QueuedIDs(ctx)
+				if err != nil || len(ids) == 0 {
+					break
+				}
+				worked := false
+				for _, qid := range ids {
+					if ctx.Err() != nil {
+						return
+					}
+					if p.tryProcess(ctx, qid) {
+						worked = true
+					}
+				}
+				if !worked {
+					break
+				}
+			}
+		}
+	}
+}
+
+// tryProcess claims and parses one submission; false if it was not queued.
+func (p *Pipeline) tryProcess(ctx context.Context, id string) bool {
+	ok, err := p.DB.Claim(ctx, id)
+	if err != nil {
+		slog.Error("claim submission", "id", id, "err", err)
+		return false
+	}
+	if !ok {
+		return false
+	}
+	status := "ready"
+	if err := p.process(ctx, id); err != nil {
+		status = "failed"
+		slog.Warn("parse failed", "id", id, "err", err)
+		if serr := p.DB.SetParseStatus(context.WithoutCancel(ctx), id, "failed", err.Error()); serr != nil {
+			slog.Error("record failure", "id", id, "err", serr)
+		}
+	}
+	if p.onDone != nil {
+		p.onDone(id, status)
+	}
+	return true
+}
+
+// process parses files/<id>/log.txt into log.idx and the database. Any
+// error is a sentence for the admin; the raw files stay where they are.
+func (p *Pipeline) process(ctx context.Context, id string) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("parser panic", "id", id, "panic", r, "stack", string(debug.Stack()))
+			err = fmt.Errorf("The parser crashed on this file: %v", r)
+		}
+	}()
+	sub, err := p.DB.GetSubmission(ctx, id)
+	if err != nil {
+		return fmt.Errorf("Could not load the submission: %v", err)
+	}
+	parser, ok := p.Registry.Parser(parse.Platform(sub.Platform))
+	if !ok {
+		return fmt.Errorf("No parser is registered for platform %q.", sub.Platform)
+	}
+	dir, err := p.Files.SubmissionDir(id)
+	if err != nil {
+		return err
+	}
+	f, err := os.Open(filepath.Join(dir, "log.txt"))
+	if err != nil {
+		return fmt.Errorf("The log file is missing from disk: %v", err)
+	}
+	defer f.Close()
+
+	start := time.Now()
+	w, err := files.NewIndexWriter(filepath.Join(dir, "log.idx"))
+	if err != nil {
+		return fmt.Errorf("Could not create the index: %v", err)
+	}
+	rep, err := parser.Parse(f, w)
+	if err != nil {
+		w.Abort()
+		return err
+	}
+	if err := w.Finish(rep.UTCOffsetMin); err != nil {
+		return fmt.Errorf("Could not write the index: %v", err)
+	}
+	if err := p.DB.StoreReport(ctx, id, rep); err != nil {
+		return fmt.Errorf("Could not store the parsed report: %v", err)
+	}
+	slog.Info("parsed", "id", id, "lines", rep.LineCount, "entries", rep.EntryCount, "warnings", len(rep.Warnings), "offset_min", rep.UTCOffsetMin, "took", time.Since(start).Round(time.Millisecond))
+	return nil
+}
+
+// RebuildIndex regenerates log.idx from log.txt for a ready submission
+// whose index is missing or corrupt (§17), without touching the database.
+func (p *Pipeline) RebuildIndex(ctx context.Context, id string) error {
+	sub, err := p.DB.GetSubmission(ctx, id)
+	if err != nil {
+		return err
+	}
+	parser, ok := p.Registry.Parser(parse.Platform(sub.Platform))
+	if !ok {
+		return fmt.Errorf("no parser for platform %q", sub.Platform)
+	}
+	dir, err := p.Files.SubmissionDir(id)
+	if err != nil {
+		return err
+	}
+	f, err := os.Open(filepath.Join(dir, "log.txt"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	w, err := files.NewIndexWriter(filepath.Join(dir, "log.idx"))
+	if err != nil {
+		return err
+	}
+	rep, err := parser.Parse(f, w)
+	if err != nil {
+		w.Abort()
+		return err
+	}
+	slog.Warn("rebuilt sidecar index", "id", id)
+	return w.Finish(rep.UTCOffsetMin)
+}

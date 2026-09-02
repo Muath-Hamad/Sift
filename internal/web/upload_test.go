@@ -1,0 +1,264 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/auth"
+	"github.com/Muath-Hamad/sift/internal/config"
+	"github.com/Muath-Hamad/sift/internal/files"
+	"github.com/Muath-Hamad/sift/internal/ingest"
+	"github.com/Muath-Hamad/sift/internal/parse"
+	"github.com/Muath-Hamad/sift/internal/parse/android"
+	"github.com/Muath-Hamad/sift/internal/store"
+)
+
+const mockZipPath = "../../testdata/android/mock-submission.zip"
+
+// newPipelineServer is the full stack: files, store, registry, pipeline
+// with one worker, server.
+func newPipelineServer(t *testing.T) (*Server, *http.Cookie) {
+	t.Helper()
+	dir, err := files.New(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(dir.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Migrate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	reg := parse.NewRegistry()
+	if err := android.Register(reg, android.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	pipe := ingest.New(db, dir, reg, 1, 64<<20, ingest.DefaultLimits)
+	ctx, cancel := context.WithCancel(context.Background())
+	if err := pipe.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		sctx, c := context.WithTimeout(context.Background(), 5*time.Second)
+		defer c()
+		pipe.Stop(sctx)
+		db.Close()
+	})
+	cfg := config.Defaults
+	cfg.AdminPassword = testPassword
+	s, err := New(Deps{Config: cfg, DB: db, Files: dir, Pipeline: pipe, Version: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, login(t, s)
+}
+
+// multipartUpload builds a multipart body: optional _csrf first, then files.
+func multipartUpload(t *testing.T, csrf string, filesByName map[string][]byte) (*bytes.Buffer, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	if csrf != "" {
+		_ = mw.WriteField("_csrf", csrf)
+	}
+	for name, content := range filesByName {
+		fw, err := mw.CreateFormFile("files[]", name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fw.Write(content)
+	}
+	mw.Close()
+	return &buf, mw.FormDataContentType()
+}
+
+func postUpload(t *testing.T, s *Server, c *http.Cookie, body *bytes.Buffer, ctype string, headers map[string]string) *http.Response {
+	t.Helper()
+	req := httptest.NewRequest("POST", "/submissions", body)
+	req.Header.Set("Content-Type", ctype)
+	req.AddCookie(c)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	return rec.Result()
+}
+
+func waitReady(t *testing.T, s *Server, id string) *store.Submission {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		sub, err := s.deps.DB.GetSubmission(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sub.ParseStatus == "ready" || sub.ParseStatus == "failed" {
+			return sub
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("submission %s never settled", id)
+	return nil
+}
+
+func TestUploadMockZipEndToEnd(t *testing.T) {
+	s, c := newPipelineServer(t)
+	zipBytes, err := os.ReadFile(mockZipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// curl-style: htmx header for CSRF, JSON back
+	body, ctype := multipartUpload(t, "", map[string][]byte{"mock-submission.zip": zipBytes})
+	res := postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true", "Accept": "application/json"})
+	if res.StatusCode != 200 {
+		t.Fatalf("upload = %d: %s", res.StatusCode, readBody(res))
+	}
+	var out []struct{ Name, Status, ID, Error string }
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].Status != "queued" || out[0].ID == "" || out[0].Name != "mock-submission.zip" {
+		t.Fatalf("results = %+v", out)
+	}
+	if res.Header.Get("HX-Trigger") != "submission-updated" {
+		t.Error("missing HX-Trigger")
+	}
+	id := out[0].ID
+
+	sub := waitReady(t, s, id)
+	if sub.ParseStatus != "ready" {
+		t.Fatalf("status %s: %s", sub.ParseStatus, sub.ParseError)
+	}
+	if sub.Model != "Pixel 4a" || sub.AppVersion != "5.24.7" || sub.LineCount != 392 || sub.EntryCount != 47 || sub.UserMessage == "" {
+		t.Errorf("parsed submission = %+v", sub)
+	}
+
+	// the page now renders from real rows
+	page := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c}))
+	for _, want := range []string{
+		"Google Pixel 4a · Android 11 · Signal 5.24.7 (927)",
+		"Oct 5 2021 13:10:04 – 13:19:40 (UTC−4)",
+		`Sections <span class="count">14</span>`,
+		`Jobs <span class="count">3</span>`,
+		`<td class="kv-k">Manufacturer</td><td class="mono">Google</td>`,
+		"“Attachments keep failing to download on wifi”",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	if !strings.Contains(page, "<td class=\"mono\">cold-start-conversation-list</td>") {
+		t.Error("metrics tab missing")
+	}
+
+	// the home page lists it
+	home := readBody(do(t, s, "GET", "/", opts{cookie: c}))
+	if !strings.Contains(home, "/submissions/"+id) || !strings.Contains(home, "Pixel 4a") {
+		t.Error("home page does not list the submission")
+	}
+
+	// uploading it again is a duplicate
+	body, ctype = multipartUpload(t, "", map[string][]byte{"again.zip": zipBytes})
+	res = postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true"})
+	frag := readBody(res)
+	if res.StatusCode != 200 || !strings.Contains(frag, "Already uploaded on") || !strings.Contains(frag, "/submissions/"+id) {
+		t.Errorf("duplicate upload = %d %q", res.StatusCode, frag)
+	}
+}
+
+func TestUploadPlainFormRedirectsAndNeedsToken(t *testing.T) {
+	s, c := newPipelineServer(t)
+	zipBytes, _ := os.ReadFile(mockZipPath)
+
+	// no token, no htmx → 403 before any file is read
+	body, ctype := multipartUpload(t, "", map[string][]byte{"a.zip": zipBytes})
+	res := postUpload(t, s, c, body, ctype, nil)
+	if res.StatusCode != 403 {
+		t.Errorf("upload without token = %d, want 403", res.StatusCode)
+	}
+	if recent, _ := s.deps.DB.RecentSubmissions(context.Background(), 5); len(recent) != 0 {
+		t.Error("a file was accepted despite the missing token")
+	}
+
+	// with the token first: one file → 303 to its page
+	body, ctype = multipartUpload(t, auth.CSRFToken(c.Value), map[string][]byte{"a.zip": zipBytes})
+	res = postUpload(t, s, c, body, ctype, nil)
+	if res.StatusCode != 303 || !strings.HasPrefix(res.Header.Get("Location"), "/submissions/") {
+		t.Errorf("plain form upload = %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	id := strings.TrimPrefix(res.Header.Get("Location"), "/submissions/")
+	waitReady(t, s, id)
+}
+
+func TestUploadRejectionAndRetry(t *testing.T) {
+	s, c := newPipelineServer(t)
+	body, ctype := multipartUpload(t, "", map[string][]byte{
+		"notes.txt":  []byte("just notes\n"),
+		"broken.txt": []byte("===== SYSINFO =====\nTime : 1\n"),
+	})
+	res := postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true"})
+	frag := readBody(res)
+	if !strings.Contains(frag, "Not a debug log. Expected a zip, gzip, or text report.") {
+		t.Errorf("rejection sentence missing: %q", frag)
+	}
+	if !strings.Contains(frag, "Queued") {
+		t.Errorf("the sniffable file should be queued: %q", frag)
+	}
+	recent, _ := s.deps.DB.RecentSubmissions(context.Background(), 5)
+	if len(recent) != 1 {
+		t.Fatalf("recent = %d", len(recent))
+	}
+	id := recent[0].ID
+	sub := waitReady(t, s, id)
+	if sub.ParseStatus != "failed" || sub.ParseError != "The log has no LOGGER section." {
+		t.Errorf("broken file = %q %q", sub.ParseStatus, sub.ParseError)
+	}
+	page := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c}))
+	if !strings.Contains(page, "The log has no LOGGER section.") || !strings.Contains(page, `hx-post="/submissions/`+id+`/retry"`) {
+		t.Error("failed page lacks the sentence or Retry")
+	}
+
+	res = do(t, s, "POST", "/submissions/"+id+"/retry", opts{cookie: c, htmx: true})
+	if res.StatusCode != 200 || !strings.Contains(readBody(res), "hx-trigger=\"every 2s\"") {
+		t.Errorf("retry = %d", res.StatusCode)
+	}
+	sub = waitReady(t, s, id)
+	if sub.ParseStatus != "failed" {
+		t.Errorf("after retry status = %s", sub.ParseStatus)
+	}
+	res = do(t, s, "POST", "/submissions/01ARZ3NDEKTSV4RRFFQ69G5FAX/retry", opts{cookie: c, htmx: true})
+	if res.StatusCode != 404 {
+		t.Errorf("retry unknown = %d", res.StatusCode)
+	}
+}
+
+func TestUploadWithoutSessionRedirects(t *testing.T) {
+	s, _ := newPipelineServer(t)
+	body, ctype := multipartUpload(t, "", map[string][]byte{"a.txt": []byte("x")})
+	req := httptest.NewRequest("POST", "/submissions", body)
+	req.Header.Set("Content-Type", ctype)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != 303 {
+		t.Errorf("upload without session = %d", rec.Code)
+	}
+}
+
+func readBody(res *http.Response) string {
+	b, _ := io.ReadAll(res.Body)
+	return string(b)
+}

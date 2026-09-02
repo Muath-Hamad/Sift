@@ -159,9 +159,9 @@ Acceptance: mock resolves to UTC offset −240 min (EDT) and `content_start`/`co
 Acceptance: round-trip on the mock: every entry's byte range read back from `log.txt` equals the original lines; `Window(levels=W)` on the mock returns the **3** W entries in order (the mock has 7 W *lines*; the exception's five fold into one entry, then the `JobRunner` and `SignalWebSocket` lines) — with `fold=0` the same window yields 7 lines; index size = 32 + 12·lines + 32·entries + tables.
 
 ### 2.9 Ingest pipeline and worker pool
-- [ ] `POST /submissions` multipart handler streaming to `tmp/`, dedup by sha256, insert `queued`, move files into place, enqueue.
-- [ ] Worker pool (`SIFT_PARSE_WORKERS`), status transitions, `parse_error` on failure, requeue on startup, retry endpoint.
-- [ ] Write `sections`, `kv`, `jobs`, `metrics`, `threads`, `power_history`, `parse_warnings`, denormalized `submissions` columns, `flags`.
+- [x] `POST /submissions` multipart handler streaming to `tmp/`, dedup by sha256, insert `queued`, move files into place, enqueue.
+- [x] Worker pool (`SIFT_PARSE_WORKERS`), status transitions, `parse_error` on failure, requeue on startup, retry endpoint.
+- [x] Write `sections`, `kv`, `jobs`, `metrics`, `threads`, `power_history`, `parse_warnings`, denormalized `submissions` columns, `flags`.
 
 Acceptance: uploading `mock-submission.zip` via `curl` results in a `ready` submission with correct SYSINFO columns and `line_count`; uploading it again returns the duplicate notice; killing the process mid-parse and restarting finishes the job; a corrupted file ends `failed` with a sentence and its raw file retained. Peak RSS during a 15 MB parse ≤ 40 MB (measure with a generated large file: repeat the mock's LOGGER body until 15 MB).
 

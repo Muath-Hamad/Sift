@@ -1,4 +1,35 @@
 {{define "content"}}
-<h1>Submissions</h1>
+<div class="title-row">
+  <h1>Submissions</h1>
+</div>
+
+{{/* Plain upload form — the dropzone and per-file progress rows are task 3.2. */}}
+<form class="upload" method="post" action="/submissions" enctype="multipart/form-data" data-fragment="upload">
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <label class="dropzone">Drop report zips here or <span class="choose">choose files</span><input type="file" name="files[]" multiple accept=".zip,.gz,.txt,application/zip,application/gzip,text/plain" class="visually-hidden-input"></label>
+  <div><button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>
+</form>
+
+{{if .Results}}{{template "upload-results" .Results}}{{end}}
+
+{{if .Recent}}
+<div class="table-wrap" data-fragment="submissions-list">
+<table class="table">
+  <thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th class="num">Lines</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    {{range .Recent}}<tr class="link-row">
+      <td><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
+      <td>{{.Manufacturer}} {{.Model}}</td>
+      <td>{{if .OSVersion}}{{if eq .Platform "ios"}}iOS{{else}}Android{{end}} {{.OSVersion}}{{end}}</td>
+      <td class="mono">{{.AppVersion}}</td>
+      <td class="num">{{if .LineCount}}{{n .LineCount}}{{end}}</td>
+      <td><span class="badge badge-status-{{.ParseStatus}}">{{.ParseStatus}}</span></td>
+      <td><a href="/submissions/{{.ID}}">Open</a></td>
+    </tr>{{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
 <p class="empty">No reports yet. Drop a zip to get started.</p>
+{{end}}
 {{end}}

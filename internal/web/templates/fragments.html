@@ -2,4 +2,15 @@
 
 {{define "job-status"}}<div class="notice notice-info" id="job-status" data-fragment="job-status" hx-get="/submissions/{{.ID}}/status" hx-trigger="every 2s" hx-swap="outerHTML">{{if eq .Status "queued"}}Queued for parsing…{{else}}Parsing…{{end}} <span class="badge badge-status-{{.Status}}"><i class="spinner"></i>{{.Status}}</span></div>{{end}}
 
+{{define "upload-results"}}<div class="upload-rows" data-fragment="upload-results">
+{{range .}}<div class="upload-row">
+  <span class="name">{{.Name}}</span>
+  <span class="size"></span>
+  <span class="progress"><i class="full"></i></span>
+  {{if .Err}}<span class="result reject">{{.Err}}</span>
+  {{else if .Duplicate}}<span class="result">Already uploaded on {{utc .DuplicateAt}} — <a href="/submissions/{{.DuplicateOf}}">Open</a></span>
+  {{else}}<span class="result">Queued — <a href="/submissions/{{.ID}}">Open</a></span>{{end}}
+</div>{{end}}
+</div>{{end}}
+
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
