@@ -1,0 +1,599 @@
+package files
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+
+	"github.com/Muath-Hamad/sift/internal/parse"
+)
+
+// The sidecar index (log.idx) from docs/03-system-architecture.md §7: per
+// line, the byte range in log.txt; per entry, the fields the viewer
+// filters on. It is derived data — regenerable from log.txt — and it is
+// what lets Sift page through a 15 MB log without a table of lines.
+//
+//	header      32 B   magic, version, flags, line count, entry count,
+//	                   utc_offset_min (i32), reserved
+//	lines       12 B × lines    offset u32, length u32, entry u32
+//	entries     32 B × entries  see EntryRec
+//	tag table   u16 count, then count × (u8 len, bytes)
+//	version table               same
+//
+// Line records cover the LOGCAT and LOGGER bodies only; prefix sections
+// live in the database. Entry records store their first line record's
+// index so Line(n) is a binary search over entries plus an offset.
+
+var (
+	indexMagic = [8]byte{'S', 'I', 'F', 'T', 'I', 'D', 'X', 0}
+
+	// ErrBadIndex means the file is missing, truncated, or not ours; the
+	// caller rebuilds it from log.txt.
+	ErrBadIndex = errors.New("the sidecar index is missing or corrupt")
+)
+
+const (
+	indexVersion   = 1
+	headerSize     = 32
+	lineRecSize    = 12
+	entryRecSize   = 32
+	mainThreadID   = 0xFFFFFFFF
+	maxTableString = 255
+
+	// entry flags
+	FlagHasStack         = 1 << 0
+	FlagFatal            = 1 << 1
+	FlagContinuationOnly = 1 << 2
+)
+
+// LineRec locates one physical line in log.txt.
+type LineRec struct {
+	Offset uint32
+	Length uint32
+	Entry  uint32 // index into the entry table
+}
+
+// EntryRec is one entry's index record.
+type EntryRec struct {
+	LineStart uint32 // 1-based file line of the first line
+	LineCount uint16
+	Section   uint8 // 0 LOGGER 1 LOGCAT
+	Level     uint8 // parse.Level
+	TagID     uint16
+	VersionID uint16
+	Flags     uint16
+	ThreadID  uint32 // numeric thread id; mainThreadID for "main"; tid for logcat
+	LineRec   uint32 // index of the first line record
+	TSMs      int64  // resolved epoch ms, 0 if unknown
+}
+
+// Header is the fixed part of the index.
+type Header struct {
+	Lines        uint32
+	Entries      uint32
+	UTCOffsetMin int32
+}
+
+// ---------- writer ----------
+
+// IndexWriter implements parse.EntrySink. Line records stream to a temp
+// file as entries arrive; entry records stay in memory (32 B each) because
+// their timestamps can only be resolved once the parse is over.
+type IndexWriter struct {
+	path     string
+	tmp      *os.File
+	tmpW     *bufio.Writer
+	lines    uint32
+	entries  []EntryRec
+	tags     *table
+	versions *table
+	done     bool
+}
+
+// NewIndexWriter prepares to write path. Nothing appears at path until
+// Finish succeeds.
+func NewIndexWriter(path string) (*IndexWriter, error) {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".idx-lines-*")
+	if err != nil {
+		return nil, err
+	}
+	return &IndexWriter{
+		path:     path,
+		tmp:      tmp,
+		tmpW:     bufio.NewWriterSize(tmp, 64<<10),
+		tags:     newTable(),
+		versions: newTable(),
+	}, nil
+}
+
+// Entry records one entry and its lines. Timestamps arrive naive.
+func (w *IndexWriter) Entry(e *parse.Entry) error {
+	if len(e.Lines) == 0 {
+		return nil
+	}
+	rec := EntryRec{
+		LineStart: uint32(e.Lines[0].Number),
+		LineCount: uint16(min(len(e.Lines), 0xFFFF)),
+		Section:   uint8(e.Section),
+		Level:     uint8(e.Level),
+		TagID:     w.tags.id(e.Tag),
+		VersionID: w.versions.id(e.Version),
+		ThreadID:  threadID(e.Section, e.Thread),
+		LineRec:   w.lines,
+		TSMs:      e.TSMs,
+	}
+	if e.HasStack {
+		rec.Flags |= FlagHasStack
+	}
+	if e.Fatal {
+		rec.Flags |= FlagFatal
+	}
+	if e.Level != parse.LevelMarker && e.Tag == "" && e.TS == "" {
+		rec.Flags |= FlagContinuationOnly
+	}
+	entryIdx := uint32(len(w.entries))
+	w.entries = append(w.entries, rec)
+
+	var buf [lineRecSize]byte
+	for _, ln := range e.Lines {
+		binary.LittleEndian.PutUint32(buf[0:], uint32(ln.Offset))
+		binary.LittleEndian.PutUint32(buf[4:], uint32(ln.Length))
+		binary.LittleEndian.PutUint32(buf[8:], entryIdx)
+		if _, err := w.tmpW.Write(buf[:]); err != nil {
+			return err
+		}
+		w.lines++
+	}
+	return nil
+}
+
+// Finish resolves every timestamp with the device's offset and writes the
+// index atomically.
+func (w *IndexWriter) Finish(utcOffsetMin int) (err error) {
+	if w.done {
+		return errors.New("index writer already finished")
+	}
+	w.done = true
+	defer func() {
+		_ = w.tmp.Close()
+		_ = os.Remove(w.tmp.Name())
+	}()
+	if err := w.tmpW.Flush(); err != nil {
+		return err
+	}
+	if _, err := w.tmp.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+
+	var hdr [headerSize]byte
+	copy(hdr[0:], indexMagic[:])
+	binary.LittleEndian.PutUint16(hdr[8:], indexVersion)
+	binary.LittleEndian.PutUint16(hdr[10:], 0)
+	binary.LittleEndian.PutUint32(hdr[12:], w.lines)
+	binary.LittleEndian.PutUint32(hdr[16:], uint32(len(w.entries)))
+	binary.LittleEndian.PutUint32(hdr[20:], uint32(int32(utcOffsetMin)))
+
+	ents := make([]byte, len(w.entries)*entryRecSize)
+	for i, e := range w.entries {
+		if e.TSMs != 0 {
+			e.TSMs -= int64(utcOffsetMin) * 60_000
+		}
+		putEntry(ents[i*entryRecSize:], e)
+	}
+	tables := append(w.tags.encode(), w.versions.encode()...)
+
+	whole := io.MultiReader(bytes.NewReader(hdr[:]), w.tmp, bytes.NewReader(ents), bytes.NewReader(tables))
+	_, err = WriteAtomic(w.path, whole)
+	return err
+}
+
+// Abort discards everything; safe after Finish.
+func (w *IndexWriter) Abort() {
+	if !w.done {
+		w.done = true
+		_ = w.tmp.Close()
+		_ = os.Remove(w.tmp.Name())
+	}
+}
+
+func putEntry(b []byte, e EntryRec) {
+	le := binary.LittleEndian
+	le.PutUint32(b[0:], e.LineStart)
+	le.PutUint16(b[4:], e.LineCount)
+	b[6] = e.Section
+	b[7] = e.Level
+	le.PutUint16(b[8:], e.TagID)
+	le.PutUint16(b[10:], e.VersionID)
+	le.PutUint16(b[12:], e.Flags)
+	le.PutUint16(b[14:], 0)
+	le.PutUint32(b[16:], e.ThreadID)
+	le.PutUint32(b[20:], e.LineRec)
+	le.PutUint64(b[24:], uint64(e.TSMs))
+}
+
+func getEntry(b []byte) EntryRec {
+	le := binary.LittleEndian
+	return EntryRec{
+		LineStart: le.Uint32(b[0:]),
+		LineCount: le.Uint16(b[4:]),
+		Section:   b[6],
+		Level:     b[7],
+		TagID:     le.Uint16(b[8:]),
+		VersionID: le.Uint16(b[10:]),
+		Flags:     le.Uint16(b[12:]),
+		ThreadID:  le.Uint32(b[16:]),
+		LineRec:   le.Uint32(b[20:]),
+		TSMs:      int64(le.Uint64(b[24:])),
+	}
+}
+
+// threadID maps an entry's thread string to the record field. Logger
+// threads are numeric ids or "main"; logcat threads are "pid tid" and
+// the tid is kept.
+func threadID(section parse.Section, thread string) uint32 {
+	if thread == "main" || thread == "" {
+		return mainThreadID
+	}
+	s := thread
+	if section == parse.SectionLogcat {
+		if i := lastSpace(s); i >= 0 {
+			s = s[i+1:]
+		}
+	}
+	var n uint32
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < '0' || c > '9' {
+			return mainThreadID
+		}
+		n = n*10 + uint32(c-'0')
+	}
+	return n
+}
+
+func lastSpace(s string) int {
+	for i := len(s) - 1; i >= 0; i-- {
+		if s[i] == ' ' {
+			return i
+		}
+	}
+	return -1
+}
+
+// table interns strings into small ids in first-seen order.
+type table struct {
+	ids  map[string]uint16
+	strs []string
+}
+
+// newTable reserves id 0 for "" so an entry without a tag or version maps
+// to the same id regardless of file order.
+func newTable() *table {
+	return &table{ids: map[string]uint16{"": 0}, strs: []string{""}}
+}
+
+func (t *table) id(s string) uint16 {
+	if len(s) > maxTableString {
+		s = s[:maxTableString]
+	}
+	if id, ok := t.ids[s]; ok {
+		return id
+	}
+	if len(t.strs) >= 0xFFFF {
+		return 0xFFFF // overflow bucket; unrealistic for tags/versions
+	}
+	id := uint16(len(t.strs))
+	t.ids[s] = id
+	t.strs = append(t.strs, s)
+	return id
+}
+
+func (t *table) encode() []byte {
+	var b bytes.Buffer
+	var n [2]byte
+	binary.LittleEndian.PutUint16(n[:], uint16(len(t.strs)))
+	b.Write(n[:])
+	for _, s := range t.strs {
+		b.WriteByte(byte(len(s)))
+		b.WriteString(s)
+	}
+	return b.Bytes()
+}
+
+func decodeTable(b []byte) ([]string, []byte, error) {
+	if len(b) < 2 {
+		return nil, nil, ErrBadIndex
+	}
+	n := int(binary.LittleEndian.Uint16(b))
+	b = b[2:]
+	out := make([]string, 0, n)
+	for i := 0; i < n; i++ {
+		if len(b) < 1 {
+			return nil, nil, ErrBadIndex
+		}
+		l := int(b[0])
+		if len(b) < 1+l {
+			return nil, nil, ErrBadIndex
+		}
+		out = append(out, string(b[1:1+l]))
+		b = b[1+l:]
+	}
+	return out, b, nil
+}
+
+// ---------- reader ----------
+
+// Index is a loaded sidecar. The line table and entry table are read in
+// full (≈ 12 B and 32 B per record) for the life of the request.
+type Index struct {
+	Header   Header
+	lines    []byte
+	entries  []EntryRec
+	tags     []string
+	versions []string
+}
+
+// OpenIndex reads and validates path. A missing or foreign file is
+// ErrBadIndex so the caller can rebuild.
+func OpenIndex(path string) (*Index, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, ErrBadIndex
+		}
+		return nil, err
+	}
+	return parseIndex(b)
+}
+
+func parseIndex(b []byte) (*Index, error) {
+	if len(b) < headerSize || !bytes.Equal(b[:8], indexMagic[:]) {
+		return nil, ErrBadIndex
+	}
+	le := binary.LittleEndian
+	if le.Uint16(b[8:]) != indexVersion {
+		return nil, ErrBadIndex
+	}
+	ix := &Index{Header: Header{
+		Lines:        le.Uint32(b[12:]),
+		Entries:      le.Uint32(b[16:]),
+		UTCOffsetMin: int32(le.Uint32(b[20:])),
+	}}
+	p := headerSize
+	ln := int(ix.Header.Lines) * lineRecSize
+	en := int(ix.Header.Entries) * entryRecSize
+	if len(b) < p+ln+en {
+		return nil, ErrBadIndex
+	}
+	ix.lines = b[p : p+ln]
+	p += ln
+	ix.entries = make([]EntryRec, ix.Header.Entries)
+	for i := range ix.entries {
+		ix.entries[i] = getEntry(b[p+i*entryRecSize:])
+	}
+	p += en
+	var err error
+	rest := b[p:]
+	if ix.tags, rest, err = decodeTable(rest); err != nil {
+		return nil, err
+	}
+	if ix.versions, _, err = decodeTable(rest); err != nil {
+		return nil, err
+	}
+	return ix, nil
+}
+
+// Entries is the full entry table in file order.
+func (ix *Index) Entries() []EntryRec { return ix.entries }
+
+// Entry returns entry i.
+func (ix *Index) Entry(i int) (EntryRec, bool) {
+	if i < 0 || i >= len(ix.entries) {
+		return EntryRec{}, false
+	}
+	return ix.entries[i], true
+}
+
+// Tag and Version resolve interned ids; unknown ids are "".
+func (ix *Index) Tag(id uint16) string {
+	if int(id) < len(ix.tags) {
+		return ix.tags[id]
+	}
+	return ""
+}
+
+// Version resolves a version id.
+func (ix *Index) Version(id uint16) string {
+	if int(id) < len(ix.versions) {
+		return ix.versions[id]
+	}
+	return ""
+}
+
+// Tags and Versions list the interned strings, in first-seen order.
+func (ix *Index) Tags() []string     { return ix.tags }
+func (ix *Index) Versions() []string { return ix.versions }
+
+// LineRec returns line record i.
+func (ix *Index) LineRec(i int) (LineRec, bool) {
+	if i < 0 || i >= int(ix.Header.Lines) {
+		return LineRec{}, false
+	}
+	le := binary.LittleEndian
+	b := ix.lines[i*lineRecSize:]
+	return LineRec{Offset: le.Uint32(b), Length: le.Uint32(b[4:]), Entry: le.Uint32(b[8:])}, true
+}
+
+// EntryLines returns the line records of entry i.
+func (ix *Index) EntryLines(i int) []LineRec {
+	e, ok := ix.Entry(i)
+	if !ok {
+		return nil
+	}
+	out := make([]LineRec, 0, e.LineCount)
+	for k := 0; k < int(e.LineCount); k++ {
+		r, ok := ix.LineRec(int(e.LineRec) + k)
+		if !ok {
+			break
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// EntryAt returns the index of the entry containing file line n.
+func (ix *Index) EntryAt(n int) (int, bool) {
+	i := sort.Search(len(ix.entries), func(i int) bool { return int(ix.entries[i].LineStart) > n }) - 1
+	if i < 0 {
+		return 0, false
+	}
+	e := ix.entries[i]
+	if n >= int(e.LineStart)+int(e.LineCount) {
+		return 0, false
+	}
+	return i, true
+}
+
+// Line locates file line n, if it is a body line.
+func (ix *Index) Line(n int) (LineRec, bool) {
+	i, ok := ix.EntryAt(n)
+	if !ok {
+		return LineRec{}, false
+	}
+	e := ix.entries[i]
+	return ix.LineRec(int(e.LineRec) + n - int(e.LineStart))
+}
+
+// Filter selects entries for a Window. Zero values mean "any".
+type Filter struct {
+	Section  parse.Section
+	Levels   uint8 // bitmask: 1<<Level; 0 = all
+	Tags     map[string]bool
+	Thread   string // "main", a numeric id, or a logcat tid
+	Version  string
+	AllSects bool // ignore Section
+}
+
+// LevelMask builds a Levels bitmask from letters, e.g. "WE".
+func LevelMask(letters string) uint8 {
+	var m uint8
+	for _, c := range letters {
+		switch c {
+		case 'V':
+			m |= 1 << parse.LevelV
+		case 'D':
+			m |= 1 << parse.LevelD
+		case 'I':
+			m |= 1 << parse.LevelI
+		case 'W':
+			m |= 1 << parse.LevelW
+		case 'E':
+			m |= 1 << parse.LevelE
+		}
+	}
+	return m
+}
+
+// matcher compiles a Filter against this index's tables.
+func (ix *Index) matcher(f Filter) func(e EntryRec) bool {
+	var tagIDs map[uint16]bool
+	if len(f.Tags) > 0 {
+		tagIDs = map[uint16]bool{}
+		for id, t := range ix.tags {
+			if f.Tags[t] {
+				tagIDs[uint16(id)] = true
+			}
+		}
+	}
+	versionID, hasVersion := -1, f.Version != ""
+	if hasVersion {
+		for id, v := range ix.versions {
+			if v == f.Version {
+				versionID = id
+			}
+		}
+	}
+	thread, hasThread := uint32(0), f.Thread != ""
+	if hasThread {
+		thread = threadID(f.Section, f.Thread)
+	}
+	return func(e EntryRec) bool {
+		if !f.AllSects && parse.Section(e.Section) != f.Section {
+			return false
+		}
+		// markers and continuation-only entries always show unless a level
+		// filter is active and hides everything else in their neighbourhood;
+		// they follow the "all levels" rule
+		if f.Levels != 0 && e.Level <= uint8(parse.LevelE) && f.Levels&(1<<e.Level) == 0 {
+			return false
+		}
+		if tagIDs != nil && !tagIDs[e.TagID] {
+			return false
+		}
+		if hasVersion && int(e.VersionID) != versionID {
+			return false
+		}
+		if hasThread && e.ThreadID != thread {
+			return false
+		}
+		return true
+	}
+}
+
+// Window returns the indices of the matching entries from the offset-th
+// match, at most limit of them, plus the total number of matches.
+func (ix *Index) Window(f Filter, offset, limit int) (indices []int, matched int) {
+	match := ix.matcher(f)
+	for i, e := range ix.entries {
+		if !match(e) {
+			continue
+		}
+		if matched >= offset && len(indices) < limit {
+			indices = append(indices, i)
+		}
+		matched++
+	}
+	return indices, matched
+}
+
+// Locate finds the entry containing file line n and its position among
+// the entries f matches, so the viewer can scroll to it. When the entry
+// itself does not match f, the position is that of the next match.
+func (ix *Index) Locate(f Filter, n int) (entry, position int, ok bool) {
+	i, ok := ix.EntryAt(n)
+	if !ok {
+		return 0, 0, false
+	}
+	match := ix.matcher(f)
+	pos := 0
+	for k := 0; k < i; k++ {
+		if match(ix.entries[k]) {
+			pos++
+		}
+	}
+	return i, pos, true
+}
+
+// ReadLines reads line records from log.txt.
+func ReadLines(log io.ReaderAt, recs []LineRec) ([]string, error) {
+	out := make([]string, len(recs))
+	for i, r := range recs {
+		buf := make([]byte, r.Length)
+		if _, err := log.ReadAt(buf, int64(r.Offset)); err != nil && !errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("read line at %d: %w", r.Offset, err)
+		}
+		out[i] = string(bytes.TrimSuffix(buf, []byte("\r")))
+	}
+	return out, nil
+}
+
+// Size is what an index with these counts occupies, before the tables.
+func Size(lines, entries int) int {
+	return headerSize + lines*lineRecSize + entries*entryRecSize
+}

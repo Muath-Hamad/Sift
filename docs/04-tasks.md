@@ -153,8 +153,8 @@ Acceptance: the mock's `AttachmentDownloadJob` exception (five W lines: the pros
 Acceptance: mock resolves to UTC offset −240 min (EDT) and `content_start`/`content_end` match the first/last LOGGER timestamps; LOGCAT `10-05 13:18:02.230` resolves to the same instant as LOGGER `2021-10-05 13:18:02.230 EDT`; a synthetic file with `Time` missing and zone `GMT+05:30` resolves to +330.
 
 ### 2.8 Sidecar index
-- [ ] `internal/files/index.go`: writer (streaming, from the entry callback) and reader (`Header()`, `Entries()` loaded, `Line(n)`, `Window(filter, offset, limit)`), format per §7.
-- [ ] Rebuild-on-demand when missing or magic mismatch.
+- [x] `internal/files/index.go`: writer (streaming, from the entry callback) and reader (`Header()`, `Entries()` loaded, `Line(n)`, `Window(filter, offset, limit)`), format per §7.
+- [x] Rebuild-on-demand when missing or magic mismatch.
 
 Acceptance: round-trip on the mock: every entry's byte range read back from `log.txt` equals the original lines; `Window(levels=W)` on the mock returns the **3** W entries in order (the mock has 7 W *lines*; the exception's five fold into one entry, then the `JobRunner` and `SignalWebSocket` lines) — with `fold=0` the same window yields 7 lines; index size = 32 + 12·lines + 32·entries + tables.
 
