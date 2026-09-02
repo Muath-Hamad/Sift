@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in — Sift</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 16 16"><path d="M10 4L6 8l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8h5.6l.7-8"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 11V3M4.5 6.5 8 3l3.5 3.5M3 13h10"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 3v8M4.5 7.5 8 11l3.5-3.5M3 13h10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 3v3h-3"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M9.5 3v10"/></symbol>
+</svg>
+
+<div class="login" style="min-height:100vh">
+  <div style="width:100%;max-width:320px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s-3)">
+    <span class="wordmark" style="font:600 var(--t-md) var(--font-ui)">Sift</span>
+    <div class="field"><label for="pw">Password</label><input class="input" id="pw" type="password" value="correct-horse-battery" autocomplete="current-password" style="width:100%;font-family:var(--font-mono);letter-spacing:1px"></div>
+    <button class="btn btn-primary" type="submit" style="align-self:flex-start">Sign in</button>
+  </div>
+</div>
+
+<div class="mock-states">
+  <section class="mock-state">
+    <p class="mock-label">Signed out after inactivity</p>
+    <div style="max-width:320px;display:flex;flex-direction:column;gap:var(--s-3)">
+      <span class="wordmark" style="font:600 var(--t-md) var(--font-ui)">Sift</span>
+      <div class="notice notice-info">Signed out after inactivity.</div>
+      <div class="field"><label for="pw2">Password</label><input class="input" id="pw2" type="password" placeholder="" style="width:100%"></div>
+      <button class="btn btn-primary" style="align-self:flex-start">Sign in</button>
+    </div>
+  </section>
+  <section class="mock-state">
+    <p class="mock-label">Error state — wrong password</p>
+    <div style="max-width:320px;display:flex;flex-direction:column;gap:var(--s-3)">
+      <span class="wordmark" style="font:600 var(--t-md) var(--font-ui)">Sift</span>
+      <div class="field"><label for="pw3">Password</label><input class="input" id="pw3" type="password" value="wrong" aria-invalid="true" style="width:100%;font-family:var(--font-mono);letter-spacing:1px"></div>
+      <button class="btn btn-primary" style="align-self:flex-start">Sign in</button>
+      <div class="notice notice-error">Wrong password. 3 attempts left.</div>
+    </div>
+  </section>
+  <section class="mock-state">
+    <p class="mock-label">Rate-limited</p>
+    <div style="max-width:320px;display:flex;flex-direction:column;gap:var(--s-3)">
+      <span class="wordmark" style="font:600 var(--t-md) var(--font-ui)">Sift</span>
+      <div class="field"><label for="pw4">Password</label><input class="input" id="pw4" type="password" disabled style="width:100%"></div>
+      <button class="btn btn-primary" disabled style="align-self:flex-start">Sign in</button>
+      <div class="notice notice-error">Too many attempts. Try again in 14 minutes.</div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

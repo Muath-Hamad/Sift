@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings — Sift</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 16 16"><path d="M10 4L6 8l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8h5.6l.7-8"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 11V3M4.5 6.5 8 3l3.5 3.5M3 13h10"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 3v8M4.5 7.5 8 11l3.5-3.5M3 13h10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 3v3h-3"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M9.5 3v10"/></symbol>
+</svg>
+
+<div class="artboard">
+  <nav class="nav">
+    <a class="wordmark" href="submissions.html">Sift</a>
+    <a class="nav-item" href="submissions.html">Submissions</a>
+    <a class="nav-item" href="analysis.html">Analysis</a>
+    <a class="nav-item" href="rules.html">Rules</a>
+    <a class="nav-item" href="settings.html" aria-current="page">Settings</a>
+    <div class="nav-end"><a class="btn btn-quiet btn-sm" href="login.html">Log out</a></div>
+  </nav>
+  <div class="page">
+    <div class="title-row"><h1>Settings</h1><div class="actions"><button class="btn">Rescan all</button><button class="btn">Rebuild missing indexes</button></div></div>
+    <p class="muted">Configuration is read from environment variables at start; there is nothing to edit here.</p>
+    <div class="cols" style="max-width:1100px">
+      <div class="block"><h2>Configuration</h2>
+        <table class="table"><tbody>
+          <tr><td class="kv-k">SIFT_LISTEN</td><td class="mono">127.0.0.1:8080</td></tr>
+          <tr><td class="kv-k">SIFT_DATA_DIR</td><td class="mono">/var/lib/sift</td></tr>
+          <tr><td class="kv-k">SIFT_PASSWORD</td><td class="mono">••••</td></tr>
+          <tr><td class="kv-k">SIFT_SESSION_TTL</td><td class="mono">12h</td></tr>
+          <tr><td class="kv-k">SIFT_MAX_UPLOAD</td><td class="mono">64 MB</td></tr>
+          <tr><td class="kv-k">SIFT_TIMEZONE</td><td class="mono">America/New_York</td></tr>
+          <tr><td class="kv-k">SIFT_RETENTION</td><td class="mono">unlimited</td></tr>
+          <tr><td class="kv-k">SIFT_LOG_LEVEL</td><td class="mono">info</td></tr>
+        </tbody></table>
+      </div>
+      <div class="block"><h2>Storage</h2>
+        <table class="table"><tbody>
+          <tr><td class="kv-k">Database</td><td class="mono">214 MB</td></tr>
+          <tr><td class="kv-k">Files</td><td class="mono">1.9 GB</td></tr>
+          <tr><td class="kv-k">Submissions</td><td class="mono">41</td></tr>
+          <tr><td class="kv-k">Signatures</td><td class="mono">187</td></tr>
+          <tr><td class="kv-k">Events</td><td class="mono">2,311</td></tr>
+          <tr><td class="kv-k">Last rescan</td><td class="mono">Sep 18 14:03 · 41 submissions · 2 m 14 s</td></tr>
+        </tbody></table>
+        <h2 style="margin-top:var(--s-3)">About</h2>
+        <table class="table"><tbody>
+          <tr><td class="kv-k">Version</td><td class="mono">0.4.2</td></tr>
+          <tr><td class="kv-k">Build</td><td class="mono">2026-08-30 · go1.25 · a91c3f0</td></tr>
+          <tr><td class="kv-k">Rules</td><td class="mono">3 built-in · 1 custom</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mock-states">
+  <section class="mock-state">
+    <p class="mock-label">Running state — “Rescan all” in progress, updated in place</p>
+    <div class="notice notice-info" data-fragment="job-status" style="flex-direction:column;align-items:stretch;gap:4px">Rescanning 41 submissions… 12 done<span class="progress"><i style="width:29%"></i></span></div>
+  </section>
+  <section class="mock-state">
+    <p class="mock-label">Empty state — fresh install, nothing stored yet</p>
+    <div class="block" style="max-width:540px"><h2>Storage</h2>
+      <table class="table"><tbody><tr><td class="kv-k">Database</td><td class="mono">96 KB</td></tr><tr><td class="kv-k">Files</td><td class="mono dim">0 B</td></tr><tr><td class="kv-k">Submissions</td><td class="mono dim">0</td></tr><tr><td class="kv-k">Signatures</td><td class="mono dim">0</td></tr><tr><td class="kv-k">Events</td><td class="mono dim">0</td></tr><tr><td class="kv-k">Last rescan</td><td class="dim">never</td></tr></tbody></table>
+    </div>
+  </section>
+  <section class="mock-state">
+    <p class="mock-label">Error state — index rebuild failed</p>
+    <div class="notice notice-error" data-fragment="job-status">Could not rebuild indexes: /var/lib/sift/files is not writable<span class="actions"><button class="btn btn-sm">Retry</button></span></div>
+  </section>
+</div>
+</body>
+</html>

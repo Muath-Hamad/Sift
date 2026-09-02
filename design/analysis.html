@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis — Sift</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 16 16"><path d="M10 4L6 8l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8h5.6l.7-8"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 11V3M4.5 6.5 8 3l3.5 3.5M3 13h10"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 3v8M4.5 7.5 8 11l3.5-3.5M3 13h10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 3v3h-3"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M9.5 3v10"/></symbol>
+</svg>
+
+<div class="artboard">
+  <nav class="nav">
+    <a class="wordmark" href="submissions.html">Sift</a>
+    <a class="nav-item" href="submissions.html">Submissions</a>
+    <a class="nav-item" href="analysis.html" aria-current="page">Analysis</a>
+    <a class="nav-item" href="rules.html">Rules</a>
+    <a class="nav-item" href="settings.html">Settings</a>
+    <div class="nav-end"><a class="btn btn-quiet btn-sm" href="login.html">Log out</a></div>
+  </nav>
+  <div class="page">
+    <div class="title-row"><h1>Analysis</h1></div>
+    <div class="filter-bar"><button class="select"><span class="label">Platform</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Range</span> Last 30 days<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Version</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">OS</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Device</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><label class="check"><input type="checkbox" checked>Show muted</label><span class="spacer"></span><span class="count">41 submissions</span></div>
+    <section class="panel"><div class="stats">
+        <div class="stat"><span class="n">41</span><span class="l">submissions</span></div>
+        <div class="stat"><span class="n">7</span><span class="l">with crashes</span></div>
+        <div class="stat"><span class="n">9</span><span class="l">crashes</span></div>
+        <div class="stat"><span class="n">63</span><span class="l">errors</span></div>
+        <div class="stat"><span class="n">118</span><span class="l">exceptions</span></div>
+      </div></section>
+    <div class="block">
+      <div class="table-title"><h2>Recurring problems</h2><div class="seg" role="group" aria-label="Sort"><button aria-pressed="true">by files</button><button aria-pressed="false">by occurrences</button></div></div>
+      <div class="table-wrap"><table class="table" data-fragment="signatures-list"><thead><tr><th class="num">Files</th><th class="num">Total</th><th class="lvl-cell">Lvl</th><th>Tag</th><th>Signature</th><th class="row-actions"></th></tr></thead>
+        <tbody>
+          <tr><td class="num">31</td><td class="num">2,140</td><td class="lvl-cell lvl-W">W</td><td>SignalWebSocket</td><td class="trunc mono" title="[identified] Disconnected. Reconnecting in <dur>."><a href="signature.html" class="">[identified] Disconnected. Reconnecting in <span class="ph">&lt;dur&gt;</span>.</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Mute</button></td></tr>
+          <tr><td class="num">18</td><td class="num">44</td><td class="lvl-cell lvl-W">W</td><td>AttachmentDownloadJob</td><td class="trunc mono" title="exc: PushNetworkException <- SocketTimeoutException @ org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment"><a href="signature.html" class="">exc: PushNetworkException &lt;- SocketTimeoutException @ …retrieveAttachment</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Mute</button></td></tr>
+          <tr><td class="num">7</td><td class="num">9</td><td class="lvl-cell lvl-E">E</td><td>AndroidRuntime</td><td class="trunc mono" title="FATAL EXCEPTION: main"><a href="signature.html" class="">FATAL EXCEPTION: main …</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Mute</button></td></tr>
+          <tr><td class="num">12</td><td class="num">26</td><td class="lvl-cell lvl-W">W</td><td>JobRunner</td><td class="trunc mono" title="[JobRunner-<n>] Job failed with a retryable exception. Retrying in <dur>."><a href="signature.html" class="">[JobRunner-<span class="ph">&lt;n&gt;</span>] Job failed with a retryable exception. Retrying in <span class="ph">&lt;dur&gt;</span>.</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Mute</button></td></tr>
+          <tr><td class="num">9</td><td class="num">9</td><td class="lvl-cell lvl-W">W</td><td>Looper</td><td class="trunc mono" title="Slow Looper main: doFrame is <dur> late because of <n> msg"><a href="signature.html" class="">Slow Looper main: doFrame is <span class="ph">&lt;dur&gt;</span> late because of <span class="ph">&lt;n&gt;</span> msg</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Mute</button></td></tr>
+          <tr class="muted-row"><td class="num">5</td><td class="num">17</td><td class="lvl-cell lvl-I">I</td><td>Choreographer</td><td class="trunc mono" title="Skipped <n> frames!"><a href="signature.html" class="dim">Skipped <span class="ph">&lt;n&gt;</span> frames!  The application may be doing too much work on its main thread.</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Unmute</button></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="cols-3">
+      <div class="block">
+        <h2>Exceptions</h2>
+        <table class="table"><thead><tr><th class="num">Files</th><th class="num">Total</th><th class="lvl-cell">Lvl</th><th>Tag</th><th>Signature</th><th class="row-actions"></th></tr></thead>
+          <tbody>
+          <tr><td class="num">18</td><td class="num">44</td><td class="lvl-cell lvl-W">W</td><td>AttachmentDownloadJob</td><td class="trunc mono" title="exc: PushNetworkException <- SocketTimeoutException @ org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment"><a href="signature.html" class="">exc: PushNetworkException &lt;- SocketTimeoutException @ …retrieveAttachment</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Mute</button></td></tr>
+          <tr><td class="num">7</td><td class="num">9</td><td class="lvl-cell lvl-E">E</td><td>AndroidRuntime</td><td class="trunc mono" title="FATAL EXCEPTION: main"><a href="signature.html" class="">FATAL EXCEPTION: main …</a></td><td class="row-actions"><button class="btn btn-quiet btn-sm">Mute</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="block">
+        <h2>Tags</h2>
+        <table class="table"><thead><tr><th>Tag</th><th class="num">Files</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            <tr><td>SignalWebSocket</td><td class="num">31</td><td class="num">2,140</td></tr>
+            <tr><td>JobRunner</td><td class="num">29</td><td class="num">412</td></tr>
+            <tr><td>AttachmentDownloadJob</td><td class="num">18</td><td class="num">44</td></tr>
+            <tr><td>Looper</td><td class="num">9</td><td class="num">9</td></tr>
+            <tr><td>AndroidRuntime</td><td class="num">7</td><td class="num">9</td></tr>
+          </tbody></table>
+      </div>
+      <div class="block">
+        <h2>By version</h2>
+        <table class="table"><thead><tr><th>Version</th><th class="num">Subs</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><a href="#">5.24.7</a></td><td class="num">30</td><td class="num">6</td><td class="num">41</td><td class="num">90</td></tr>
+            <tr><td class="mono"><a href="#">5.24.6</a></td><td class="num">11</td><td class="num">3</td><td class="num">22</td><td class="num">28</td></tr>
+          </tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mock-states">
+  <section class="mock-state">
+    <p class="mock-label">Empty state — no submissions in range</p>
+    <div class="filter-bar"><button class="select"><span class="label">Platform</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Range</span> Last 30 days<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Version</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">OS</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Device</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><label class="check"><input type="checkbox" checked>Show muted</label><span class="spacer"></span><span class="count">0 submissions</span></div>
+    <section class="panel"><div class="stats">
+        <div class="stat"><span class="n dim">0</span><span class="l">submissions</span></div>
+        <div class="stat"><span class="n dim">0</span><span class="l">with crashes</span></div>
+        <div class="stat"><span class="n dim">0</span><span class="l">crashes</span></div>
+        <div class="stat"><span class="n dim">0</span><span class="l">errors</span></div>
+        <div class="stat"><span class="n dim">0</span><span class="l">exceptions</span></div>
+      </div></section>
+    <div class="block"><h2>Recurring problems</h2><div class="empty" data-fragment="signatures-list">No reports yet. Drop a zip to get started.<a class="btn" href="submissions.html">Upload reports</a></div></div>
+  </section>
+  <section class="mock-state">
+    <p class="mock-label">Error state — signature query failed; the panel keeps its last numbers</p>
+    <div class="filter-bar"><button class="select"><span class="label">Platform</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Range</span> Last 30 days<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Version</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">OS</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="select"><span class="label">Device</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button><label class="check"><input type="checkbox" checked>Show muted</label><span class="spacer"></span><span class="count">41 submissions</span></div>
+    <section class="panel"><div class="stats">
+        <div class="stat"><span class="n">41</span><span class="l">submissions</span></div>
+        <div class="stat"><span class="n">7</span><span class="l">with crashes</span></div>
+        <div class="stat"><span class="n">9</span><span class="l">crashes</span></div>
+        <div class="stat"><span class="n">63</span><span class="l">errors</span></div>
+        <div class="stat"><span class="n">118</span><span class="l">exceptions</span></div>
+      </div></section>
+    <div class="block"><h2>Recurring problems</h2><div class="notice notice-error" data-fragment="signatures-list">Could not load signatures: database is locked (another rescan is running)<span class="actions"><button class="btn btn-sm">Retry</button></span></div></div>
+  </section>
+</div>
+</body>
+</html>

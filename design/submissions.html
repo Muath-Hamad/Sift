@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submissions — Sift</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 16 16"><path d="M10 4L6 8l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8h5.6l.7-8"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 11V3M4.5 6.5 8 3l3.5 3.5M3 13h10"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 3v8M4.5 7.5 8 11l3.5-3.5M3 13h10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 3v3h-3"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M9.5 3v10"/></symbol>
+</svg>
+
+<!-- ============ MAIN STATE: upload section open, range selected, hover tooltip on Sep 14 ============ -->
+<div class="artboard">
+  <nav class="nav">
+    <a class="wordmark" href="submissions.html">Sift</a>
+    <a class="nav-item" href="submissions.html" aria-current="page">Submissions</a>
+    <a class="nav-item" href="analysis.html">Analysis</a>
+    <a class="nav-item" href="rules.html">Rules</a>
+    <a class="nav-item" href="settings.html">Settings</a>
+    <div class="nav-end"><a class="btn btn-quiet btn-sm" href="login.html">Log out</a></div>
+  </nav>
+  <div class="page">
+    <div class="title-row">
+      <h1>Submissions</h1>
+      <div class="actions"><button class="btn btn-primary" aria-pressed="true"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>
+    </div>
+    <section class="upload" data-fragment="upload">
+      <div class="upload-head"><h2>Upload reports</h2><button class="btn btn-quiet btn-sm btn-icon" aria-label="Close upload"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dropzone"><svg class="icon"><use href="#i-upload"/></svg>Drop report zips here or <button class="choose">choose files</button></div>
+      <div class="upload-rows">
+        <div class="upload-row"><span class="name">debuglog-pixel4a-2021-10-05.zip</span><span class="size">2.4 MB</span><span class="progress"><i style="width:100%"></i></span><span class="result"><a href="submission.html">Open</a></span></div>
+        <div class="upload-row"><span class="name">signal-log-iphone12-1005.zip</span><span class="size">1.1 MB</span><span class="progress"><i style="width:60%"></i></span><span class="result">Uploading 12 of 20…</span></div>
+        <div class="upload-row"><span class="name">debuglog-pixel4a-2021-10-01.zip</span><span class="size">2.2 MB</span><span class="progress"><i style="width:100%"></i></span><span class="result">Already uploaded on Sep 12 — <a href="submission.html">Open</a></span></div>
+        <div class="upload-row"><span class="name">screenshot.png</span><span class="size">318 KB</span><span class="progress"><i style="width:0"></i></span><span class="result reject">Not a debug log. Expected a zip, gzip, or text report.</span></div>
+        <div class="upload-row"><span class="name">debuglog-pixel4a-2021-10-04.zip</span><span class="size">2.5 MB</span><span class="progress"><i style="width:100%"></i></span><span class="result"><span class="badge badge-status-parsing"><i class="spinner"></i>parsing</span> Parsing…</span></div>
+      </div>
+    </section>
+    <section class="timeline" data-fragment="timeline">
+      <div class="timeline-toolbar">
+        <div class="seg" role="group" aria-label="Timeline mode"><button aria-pressed="true">By upload date</button><button aria-pressed="false">By log date</button></div>
+        <div class="range" role="group" aria-label="Range"><button aria-pressed="false">7d</button><button aria-pressed="true">30d</button><button aria-pressed="false">90d</button><button aria-pressed="false">All</button></div>
+        <div class="month-nav"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Previous month"><svg class="icon"><use href="#i-chevron-left"/></svg></button>Sep 2026<button class="btn btn-quiet btn-sm btn-icon" aria-label="Next month"><svg class="icon"><use href="#i-chevron-right"/></svg></button></div>
+      </div>
+      <div class="timeline-canvas" tabindex="0" role="img" aria-label="Submissions per day, Sep 2026">
+        <div class="tl-max" style="bottom:144px"><span>9</span></div>
+        <div class="tl-sel" style="left:calc(2px + 11 * (100% - 4px) / 30);width:calc(7 * (100% - 4px) / 30)"></div>
+        <div class="tl-col month" title="Sep 1 · 2 submissions · 2 clean"><i class="clean" style="height:28px"></i><span class="x">1</span></div>
+        <div class="tl-col" title="Sep 2 · 2 submissions · 1 low, 1 clean"><i class="low" style="height:14px"></i><i class="clean" style="height:14px"></i></div>
+        <div class="tl-col" title="Sep 3 · 4 submissions · 1 medium, 3 clean"><i class="medium" style="height:14px"></i><i class="clean" style="height:42px"></i><span class="x">3</span></div>
+        <div class="tl-col" title="Sep 4 · 0 submissions · "></div>
+        <div class="tl-col" title="Sep 5 · 4 submissions · 1 high, 1 low, 2 clean"><i class="high" style="height:14px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:28px"></i><span class="x">5</span></div>
+        <div class="tl-col" title="Sep 6 · 1 submissions · 1 clean"><i class="clean" style="height:14px"></i></div>
+        <div class="tl-col" title="Sep 7 · 6 submissions · 1 medium, 1 low, 4 clean"><i class="medium" style="height:14px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:56px"></i><span class="x">7</span></div>
+        <div class="tl-col" title="Sep 8 · 3 submissions · 1 critical, 2 clean"><i class="critical" style="height:14px"></i><i class="clean" style="height:28px"></i></div>
+        <div class="tl-col" title="Sep 9 · 2 submissions · 1 low, 1 clean"><i class="low" style="height:14px"></i><i class="clean" style="height:14px"></i><span class="x">9</span></div>
+        <div class="tl-col" title="Sep 10 · 4 submissions · 1 high, 3 clean"><i class="high" style="height:14px"></i><i class="clean" style="height:42px"></i></div>
+        <div class="tl-col" title="Sep 11 · 2 submissions · 1 medium, 1 clean"><i class="medium" style="height:14px"></i><i class="clean" style="height:14px"></i><span class="x">11</span></div>
+        <div class="tl-col" title="Sep 12 · 5 submissions · 1 high, 1 low, 3 clean"><i class="high" style="height:14px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:42px"></i></div>
+        <div class="tl-col" title="Sep 13 · 7 submissions · 1 high, 1 medium, 1 low, 4 clean"><i class="high" style="height:14px"></i><i class="medium" style="height:14px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:56px"></i><span class="x">13</span></div>
+        <div class="tl-col hover" title="Sep 14 · 6 submissions · 1 critical, 2 high, 3 clean"><i class="critical" style="height:14px"></i><i class="high" style="height:28px"></i><i class="clean" style="height:42px"></i></div>
+        <div class="tl-col" title="Sep 15 · 9 submissions · 1 high, 2 medium, 1 low, 5 clean"><i class="high" style="height:14px"></i><i class="medium" style="height:28px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:70px"></i><span class="x">15</span></div>
+        <div class="tl-col" title="Sep 16 · 4 submissions · 1 high, 1 low, 2 clean"><i class="high" style="height:14px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:28px"></i></div>
+        <div class="tl-col" title="Sep 17 · 6 submissions · 1 critical, 1 medium, 1 low, 3 clean"><i class="critical" style="height:14px"></i><i class="medium" style="height:14px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:42px"></i><span class="x">17</span></div>
+        <div class="tl-col" title="Sep 18 · 4 submissions · 1 high, 1 low, 2 clean"><i class="high" style="height:14px"></i><i class="low" style="height:14px"></i><i class="clean" style="height:28px"></i></div>
+        <div class="tl-col" title="Sep 19 · 1 submissions · 1 clean"><i class="clean" style="height:14px"></i><span class="x">19</span></div>
+        <div class="tl-col" title="Sep 20 · 3 submissions · 1 low, 2 clean"><i class="low" style="height:14px"></i><i class="clean" style="height:28px"></i></div>
+        <div class="tl-col" title="Sep 21 · 4 submissions · 1 medium, 3 clean"><i class="medium" style="height:14px"></i><i class="clean" style="height:42px"></i><span class="x">21</span></div>
+        <div class="tl-col" title="Sep 22 · 2 submissions · 1 high, 1 clean"><i class="high" style="height:14px"></i><i class="clean" style="height:14px"></i></div>
+        <div class="tl-col" title="Sep 23 · 2 submissions · 2 clean"><i class="clean" style="height:28px"></i><span class="x">23</span></div>
+        <div class="tl-col" title="Sep 24 · 0 submissions · "></div>
+        <div class="tl-col" title="Sep 25 · 2 submissions · 1 low, 1 clean"><i class="low" style="height:14px"></i><i class="clean" style="height:14px"></i><span class="x">25</span></div>
+        <div class="tl-col" title="Sep 26 · 4 submissions · 1 medium, 3 clean"><i class="medium" style="height:14px"></i><i class="clean" style="height:42px"></i></div>
+        <div class="tl-col" title="Sep 27 · 3 submissions · 1 high, 2 clean"><i class="high" style="height:14px"></i><i class="clean" style="height:28px"></i><span class="x">27</span></div>
+        <div class="tl-col" title="Sep 28 · 1 submissions · 1 clean"><i class="clean" style="height:14px"></i></div>
+        <div class="tl-col" title="Sep 29 · 3 submissions · 1 low, 2 clean"><i class="low" style="height:14px"></i><i class="clean" style="height:28px"></i><span class="x">29</span></div>
+        <div class="tl-col" title="Sep 30 · 4 submissions · 1 critical, 3 clean"><i class="critical" style="height:14px"></i><i class="clean" style="height:42px"></i></div>
+        <div class="tooltip" style="left:calc(2px + 13.5 * (100% - 4px) / 30);top:26px;transform:translateX(-50%)">Sep 14 · 6 submissions · 1 critical, 2 high, 3 clean</div>
+      </div>
+      <div class="tl-selected">Selected: Sep 12 – Sep 18 · 41 submissions<button class="btn btn-quiet btn-sm">Clear</button></div>
+    </section>
+    <div class="filter-bar">
+      <div class="search"><svg class="icon"><use href="#i-search"/></svg><input type="text" placeholder="Search message or filename" aria-label="Search message or filename"></div>
+      <button class="select"><span class="label">Platform</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">Version</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">OS</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">Device</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">Severity</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <span class="spacer"></span>
+      <span class="count">41 submissions</span>
+    </div>
+    <div>
+      <div class="table-wrap"><table class="table" data-fragment="submissions-list"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
+      <tbody>
+        <tr class="sel"><td class="mono">Sep 18 14:02</td><td><a href="submission.html">Google Pixel 4a</a></td><td>Android 11</td><td class="mono">5.24.7</td><td class="mono">Oct 3–5 · 2d</td><td class="num dim">0</td><td class="num dim">0</td><td class="num">1</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-medium">medium</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class="sub"><td colspan="11"><span class="msg-line">“Attachments keep failing to download on wifi”</span></td></tr>
+        <tr class=""><td class="mono">Sep 18 13:47</td><td><a href="submission.html">Apple iPhone 12</a></td><td>iOS 15.1</td><td class="mono">5.24.7</td><td class="mono">Oct 4–5 · 1d</td><td class="num">1</td><td class="num">2</td><td class="num">3</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-critical">critical</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class=""><td class="mono">Sep 18 11:20</td><td><a href="submission.html">Google Pixel 4a</a></td><td>Android 11</td><td class="mono">5.24.7</td><td class="mono">Oct 1–5 · 4d</td><td class="num dim">0</td><td class="num">1</td><td class="num">2</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-high">high</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class=""><td class="mono">Sep 17 19:05</td><td><a href="submission.html">Apple iPhone 12</a></td><td>iOS 15.0</td><td class="mono">5.24.6</td><td class="mono">Sep 30–Oct 4 · 4d</td><td class="num dim">0</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-clean">clean</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class=""><td class="mono">Sep 17 09:31</td><td><a href="submission.html">Google Pixel 4a</a></td><td>Android 11</td><td class="mono">5.24.6</td><td class="mono">Oct 2–4 · 2d</td><td class="num dim">0</td><td class="num dim">0</td><td class="num">4</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-medium">medium</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class="sub"><td colspan="11"><span class="msg-line">“App gets slow after opening a conversation with lots of images”</span></td></tr>
+        <tr class=""><td class="mono">Sep 16 22:14</td><td><a href="submission.html">Apple iPhone 12</a></td><td>iOS 15.1</td><td class="mono">5.24.7</td><td class="mono">Oct 4 · 0d</td><td class="num dim">0</td><td class="num dim">0</td><td class="num">1</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-low">low</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class=""><td class="mono">Sep 16 08:40</td><td><a href="submission.html">Google Pixel 4a</a></td><td>Android 11</td><td class="mono">5.24.7</td><td class="mono">Sep 29–Oct 3 · 4d</td><td class="num dim">0</td><td class="num">3</td><td class="num">5</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-high">high</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class=""><td class="mono">Sep 15 17:58</td><td><a href="submission.html">Google Pixel 4a</a></td><td>Android 11</td><td class="mono">5.24.6</td><td class="mono">Oct 1–3 · 2d</td><td class="num">2</td><td class="num">4</td><td class="num">7</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-critical">critical</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class="sub"><td colspan="11"><span class="msg-line">“Crashed twice while sending a voice note”</span></td></tr>
+      </tbody>
+      </table></div>
+      <div class="pager">1–50 of 41<button class="btn btn-quiet btn-sm" disabled>Older</button></div></div>
+  </div>
+</div>
+
+<!-- ============ STATES ============ -->
+<div class="mock-states">
+  <section class="mock-state">
+    <p class="mock-label">Interaction: delete confirm appears inline under the row (no modal)</p>
+    <table class="table" style="max-width:1100px"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
+      <tbody>
+        <tr class="show-actions"><td class="mono">Sep 16 22:14</td><td><a href="submission.html">Apple iPhone 12</a></td><td>iOS 15.1</td><td class="mono">5.24.7</td><td class="mono">Oct 4 · 0d</td><td class="num dim">0</td><td class="num dim">0</td><td class="num">1</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-low">low</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class="sub"><td colspan="11" style="height:auto;padding:4px var(--s-1)"><div class="notice notice-error">Delete this submission and its files?<span class="actions"><button class="btn btn-danger btn-sm">Delete</button><button class="btn btn-sm">Keep</button></span></div></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="mock-state">
+    <p class="mock-label">Empty state — no submissions; timeline shows an empty axis, not hidden</p>
+    <div class="title-row"><h1>Submissions</h1><div class="actions"><button class="btn btn-primary"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div></div>
+    <section class="timeline" data-fragment="timeline">
+      <div class="timeline-toolbar">
+        <div class="seg" role="group" aria-label="Timeline mode"><button aria-pressed="true">By upload date</button><button aria-pressed="false">By log date</button></div>
+        <div class="range" role="group" aria-label="Range"><button aria-pressed="false">7d</button><button aria-pressed="true">30d</button><button aria-pressed="false">90d</button><button aria-pressed="false">All</button></div>
+        <div class="month-nav"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Previous month"><svg class="icon"><use href="#i-chevron-left"/></svg></button>Sep 2026<button class="btn btn-quiet btn-sm btn-icon" aria-label="Next month"><svg class="icon"><use href="#i-chevron-right"/></svg></button></div>
+      </div>
+      <div class="timeline-canvas" tabindex="0" role="img" aria-label="Submissions per day, Sep 2026, none">
+        <div class="tl-empty">No submissions in this range</div>
+        <div class="tl-col month" style="height:0"><span class="x">1</span></div><div class="tl-col" style="height:0"></div><div class="tl-col"><span class="x">3</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">5</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">7</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">9</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">11</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">13</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">15</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">17</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">19</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">21</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">23</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">25</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">27</span></div><div class="tl-col"></div><div class="tl-col"><span class="x">29</span></div><div class="tl-col"></div>
+      </div>
+
+    </section>
+    <div class="filter-bar">
+      <div class="search"><svg class="icon"><use href="#i-search"/></svg><input type="text" placeholder="Search message or filename" aria-label="Search message or filename"></div>
+      <button class="select"><span class="label">Platform</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">Version</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">OS</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">Device</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button class="select"><span class="label">Severity</span> any<svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <span class="spacer"></span>
+      <span class="count">0 submissions</span>
+    </div>
+    <div class="empty" data-fragment="submissions-list">No reports yet. Drop a zip to get started.<button class="btn"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>
+  </section>
+
+  <section class="mock-state">
+    <p class="mock-label">Error state — a submission failed to parse</p>
+    <div class="table-wrap"><table class="table" data-fragment="submissions-list"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
+      <tbody>
+        <tr class=""><td class="mono">Sep 18 14:02</td><td><a href="submission.html">Google Pixel 4a</a></td><td>Android 11</td><td class="mono">5.24.7</td><td class="mono">Oct 3–5 · 2d</td><td class="num dim">0</td><td class="num dim">0</td><td class="num">1</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-medium">medium</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class=""><td class="mono">Sep 18 13:52</td><td>—</td><td>—</td><td class="mono">—</td><td class="mono">—</td><td class="num dim">0</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="badge badge-status-failed">failed</span></td><td></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+        <tr class="sub"><td colspan="11" style="height:auto;padding:4px var(--s-1)"><div class="notice notice-error">Could not parse LOGGER section: line 4021 did not match grammar<span class="actions"><button class="btn btn-sm">Retry</button></span></div></td></tr>
+        <tr class=""><td class="mono">Sep 18 13:47</td><td><a href="submission.html">Apple iPhone 12</a></td><td>iOS 15.1</td><td class="mono">5.24.7</td><td class="mono">Oct 4–5 · 1d</td><td class="num">1</td><td class="num">2</td><td class="num">3</td><td><span class="badge badge-status-ready">ready</span></td><td><span class="badge badge-sev-critical">critical</span></td><td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+</body>
+</html>
