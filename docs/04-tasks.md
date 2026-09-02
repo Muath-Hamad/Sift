@@ -102,16 +102,16 @@ Acceptance: handler tests — wrong password 401 and rate-limited after 5; right
 ### 2.0 Platform dispatch seam
 **Track: shared.** Both parser tracks build against this. It must exist before **2.2** — the zip extractor's member selection and the plain-text path both call `parse.Detect` — and must not be retrofitted afterwards.
 
-- [ ] `internal/parse`: the `Parser` interface from §18 — `Parse(r io.Reader, sink EntrySink) (*Report, error)`.
-- [ ] `parse.Detect(r io.Reader) (platform string, ok bool)`: sniffs the first lines of an extracted log and returns `"android"` or `"ios"`. Peeks through a `bufio.Reader` and rewinds — `Detect` must not consume bytes the parser then needs.
-- [ ] A registry mapping platform → `Parser`, so adding a platform is a registration, not a `switch` edited in five places.
-- [ ] `Report` holds prefix data in the generic shapes only (`kv`, `sections`, `threads`, `metrics`). Entry fields stay platform-neutral: section, level, tag, thread, ts, msg, stack.
-- [ ] An unrecognised log is rejected as a sentence — "This file does not look like an Android or iOS debug log." — not parsed on a guess.
+- [x] `internal/parse`: the `Parser` interface from §18 — `Parse(r io.Reader, sink EntrySink) (*Report, error)`.
+- [x] `parse.Detect(r io.Reader) (platform string, ok bool)`: sniffs the first lines of an extracted log and returns `"android"` or `"ios"`. Peeks through a `bufio.Reader` and rewinds — `Detect` must not consume bytes the parser then needs.
+- [x] A registry mapping platform → `Parser`, so adding a platform is a registration, not a `switch` edited in five places.
+- [x] `Report` holds prefix data in the generic shapes only (`kv`, `sections`, `threads`, `metrics`). Entry fields stay platform-neutral: section, level, tag, thread, ts, msg, stack.
+- [x] An unrecognised log is rejected as a sentence — "This file does not look like an Android or iOS debug log." — not parsed on a guess.
 
 Acceptance: `Detect` returns `android` for `testdata/android/debuglog-mock-5.24.7.txt` and `false` for a random text file; the byte stream after `Detect` is byte-identical to the input; a table test registers a stub parser under a fake platform and round-trips through the registry. No package outside `parse` names a concrete parser type.
 
 ### 2.1 Files layout and atomic writes
-- [ ] `internal/files`: `SubmissionDir(id)`, `WriteAtomic(path, r)`, `Remove(id)`, ULID generation.
+- [x] `internal/files`: `SubmissionDir(id)`, `WriteAtomic(path, r)`, `Remove(id)`, ULID generation.
 
 Acceptance: test that a failed write leaves no partial file; rename semantics verified.
 
