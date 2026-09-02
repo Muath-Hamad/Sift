@@ -86,4 +86,21 @@ h1 { font: 600 var(--t-xl) var(--font-ui); margin: 0 0 var(--s-4); }
   font: var(--t-md) var(--font-ui); cursor: pointer;
 }
 .btn-quiet { background: transparent; border-color: transparent; color: var(--fg-1); }
+.btn-primary { background: var(--bg-3); border-color: var(--fg-0); font-weight: 600; }
+.btn:disabled { color: var(--fg-3); cursor: default; }
+.input {
+  height: 30px; padding: 0 var(--s-2); border-radius: var(--r-1);
+  background: var(--bg-2); color: var(--fg-0); border: 1px solid var(--line-1);
+  font: var(--t-md) var(--font-ui); width: 100%; box-sizing: border-box;
+}
+.notice { font: var(--t-sm) var(--font-ui); padding: var(--s-1) var(--s-2); margin: 0; border-left: 2px solid var(--fg-2); }
+.notice-error { border-left-color: var(--danger); }
+.notice-info { color: var(--fg-1); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* login (§7.1): vertically centred block, max 320px, left-aligned within */
+.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--s-4); box-sizing: border-box; }
+.login-form { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: var(--s-2); }
+.login-form .wordmark { font: 600 var(--t-md) var(--font-ui); margin: 0 0 var(--s-3); }
+.login-form label { color: var(--fg-1); font: var(--t-sm) var(--font-ui); }
+.login-form .btn { align-self: flex-start; }

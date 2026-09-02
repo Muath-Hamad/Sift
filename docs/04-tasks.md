@@ -79,8 +79,8 @@ Acceptance: test opens a temp DB, migrates twice, asserts every table in §9 exi
 Acceptance: `make run` serves `/healthz` → `200 ok`; `/static/htmx.min.js` served with correct content type; CSP header present.
 
 ### 0.5 Container
-- [ ] `Dockerfile` and `docker-compose.yml` from §16, `.env.example`.
-- [ ] `make image` builds; `make size` prints binary and image size.
+- [x] `Dockerfile` and `docker-compose.yml` from §16, `.env.example`.
+- [x] `make image` builds; `make size` prints binary and image size.
 
 Acceptance: `docker compose up` with `.env` containing only `SIFT_ADMIN_PASSWORD` serves `/healthz` on the configured port; image ≤ 20 MB; container runs as nonroot; `/data` is a volume.
 
@@ -89,9 +89,9 @@ Acceptance: `docker compose up` with `.env` containing only `SIFT_ADMIN_PASSWORD
 ## Phase 1 — Auth
 
 ### 1.1 Password and sessions
-- [ ] `internal/auth`: password check (plain or `bcrypt:` prefix, constant-time), session create/lookup/expire against `sessions` table, cookie per §11.
-- [ ] Login page, `POST /login`, `POST /logout`, middleware redirecting unauthenticated page requests to `/login?next=` and returning 401 for `/api/*`.
-- [ ] Rate limiter: 5 failures / 15 min / IP.
+- [x] `internal/auth`: password check (plain or `bcrypt:` prefix, constant-time), session create/lookup/expire against `sessions` table, cookie per §11.
+- [x] Login page, `POST /login`, `POST /logout`, middleware redirecting unauthenticated page requests to `/login?next=` and returning 401 for `/api/*`.
+- [x] Rate limiter: 5 failures / 15 min / IP.
 
 Acceptance: handler tests — wrong password 401 and rate-limited after 5; right password sets cookie; expired session rejected; `/healthz` and `/static/*` reachable without session; logout clears cookie and deletes row.
 

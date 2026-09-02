@@ -15,7 +15,7 @@
   <a href="/rules" {{if eq .Nav "rules"}}aria-current="page"{{end}}>Rules</a>
   <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
   <span class="spacer"></span>
-  <form method="post" action="/logout"><button class="btn btn-quiet" type="submit">Log out</button></form>
+  <form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="btn btn-quiet" type="submit">Log out</button></form>
 </nav>
 <main class="page">
 {{template "content" .}}
