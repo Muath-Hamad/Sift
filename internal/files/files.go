@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -55,17 +56,53 @@ func (d *Dir) Remove(id string) error {
 	return os.RemoveAll(p)
 }
 
-// ClearTmp empties the staging directory; called at startup.
-func (d *Dir) ClearTmp() error {
+// Usage totals what DATA_DIR holds, for the settings page (§7.7): the
+// database with its WAL and shared-memory companions, and every byte under
+// files/. The walk is one stat per file, which is fine for the thousands of
+// files a single-admin install holds.
+func (d *Dir) Usage() (db, logs int64, err error) {
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if st, serr := os.Stat(d.DBPath() + suffix); serr == nil {
+			db += st.Size()
+		}
+	}
+	err = filepath.WalkDir(d.FilesDir(), func(_ string, e fs.DirEntry, werr error) error {
+		if werr != nil {
+			return werr
+		}
+		if e.IsDir() {
+			return nil
+		}
+		info, ierr := e.Info()
+		if ierr != nil {
+			return ierr
+		}
+		logs += info.Size()
+		return nil
+	})
+	return db, logs, err
+}
+
+// ClearTmp empties the staging directory and reports how many entries it
+// removed. Nothing under tmp/ outlives the process that put it there (§4):
+// whatever is found at startup is the wreckage of an upload a killed
+// process was in the middle of. Only the startup sequence may call this —
+// a second Sift over the same DATA_DIR would delete a live upload — which
+// is why cmd/sift owns the call and neither New nor the pipeline does it.
+func (d *Dir) ClearTmp() (removed int, err error) {
 	entries, err := os.ReadDir(d.TmpDir())
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var errs []error
 	for _, e := range entries {
-		errs = append(errs, os.RemoveAll(filepath.Join(d.TmpDir(), e.Name())))
+		if rerr := os.RemoveAll(filepath.Join(d.TmpDir(), e.Name())); rerr != nil {
+			errs = append(errs, rerr)
+			continue
+		}
+		removed++
 	}
-	return errors.Join(errs...)
+	return removed, errors.Join(errs...)
 }
 
 // WriteAtomic writes r to path so that a reader never sees a partial file:

@@ -76,3 +76,8 @@ time[data-local] { cursor: default; }
 .event-row .note { color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
 .event-row.muted-row .kind, .event-row.muted-row .summary, .event-row.muted-row .line { color: var(--fg-3); }
 .events .foot span + span::before { content: "·"; margin: 0 var(--s-2); color: var(--fg-3); }
+/* settings page (7.3): the mockup's inline widths and spacing, and the two
+   notice slots, which must not open a flex gap while they are empty */
+.settings-cols { max-width: 1100px; }
+.block h2.spaced { margin-top: var(--s-3); }
+#jobs:empty, #rebuild-notice:empty { display: none; }

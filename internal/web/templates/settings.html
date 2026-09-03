@@ -1,4 +1,32 @@
 {{define "content"}}
-<h1>Settings</h1>
-<p class="empty">Sift {{.Version}}. Configuration is environment-only; the effective values appear here in task 7.3.</p>
+<div class="title-row">
+  <h1>Settings</h1>
+  {{if .CanAct}}<div class="actions">
+    <button class="btn" id="rescan-all" type="button" hx-post="/rescan" hx-target="#jobs" hx-swap="outerHTML"><svg class="icon"><use href="#i-refresh"/></svg>Rescan all</button>
+    <button class="btn" id="rebuild-indexes" type="button" hx-post="/rebuild-indexes" hx-target="#rebuild-notice" hx-swap="innerHTML">Rebuild missing indexes</button>
+  </div>{{end}}
+</div>
+<p class="muted">Configuration is read from environment variables at start; there is nothing to edit here.</p>
+
+{{if .Jobs.Busy}}{{template "jobs" .Jobs}}{{else}}<div id="jobs"></div>{{end}}
+<div id="rebuild-notice"></div>
+
+<div class="cols settings-cols">
+  <div class="block">
+    <h2>Configuration</h2>
+    <table class="table"><tbody>
+      {{range .Config}}<tr><td class="kv-k">{{.K}}</td><td class="mono{{if .Dim}} dim{{end}}">{{.V}}</td></tr>{{end}}
+    </tbody></table>
+  </div>
+  <div class="block">
+    <h2>Storage</h2>
+    <table class="table"><tbody>
+      {{range .Storage}}<tr><td class="kv-k">{{.K}}</td><td class="mono{{if .Dim}} dim{{end}}">{{.V}}</td></tr>{{end}}
+    </tbody></table>
+    <h2 class="spaced">About</h2>
+    <table class="table"><tbody>
+      {{range .About}}<tr><td class="kv-k">{{.K}}</td><td class="mono{{if .Dim}} dim{{end}}">{{.V}}</td></tr>{{end}}
+    </tbody></table>
+  </div>
+</div>
 {{end}}

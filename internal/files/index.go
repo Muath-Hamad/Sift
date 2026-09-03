@@ -352,6 +352,43 @@ func OpenIndex(path string) (*Index, error) {
 	return parseIndex(b)
 }
 
+// CheckIndex reports whether path is a usable sidecar without loading it:
+// it reads the 32-byte header and compares the file's length with what the
+// header claims. That is cheap enough to run over every ready submission at
+// startup (task 7.2), where OpenIndex would read every index into memory.
+// A missing, truncated or foreign file is ErrBadIndex — the caller
+// rebuilds; anything else is a real I/O error worth surfacing.
+func CheckIndex(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return ErrBadIndex
+		}
+		return err
+	}
+	defer f.Close()
+
+	var h [headerSize]byte
+	if _, err := io.ReadFull(f, h[:]); err != nil {
+		return ErrBadIndex
+	}
+	le := binary.LittleEndian
+	if !bytes.Equal(h[:8], indexMagic[:]) || le.Uint16(h[8:]) != indexVersion {
+		return ErrBadIndex
+	}
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	lines := int64(le.Uint32(h[12:]))
+	entries := int64(le.Uint32(h[16:]))
+	// +4: the tag and version tables are at least their two u16 counts.
+	if st.Size() < headerSize+lines*lineRecSize+entries*entryRecSize+4 {
+		return ErrBadIndex
+	}
+	return nil
+}
+
 func parseIndex(b []byte) (*Index, error) {
 	if len(b) < headerSize || !bytes.Equal(b[:8], indexMagic[:]) {
 		return nil, ErrBadIndex

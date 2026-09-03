@@ -15,6 +15,11 @@
 </div>{{end}}
 </div>{{end}}
 
+{{/* settings and housekeeping (7.3): the answer to "Rebuild missing indexes".
+     No dismiss ×: the settings page loads no JavaScript, and the next click
+     replaces this sentence anyway. */}}
+{{define "rebuild-result"}}<div class="notice notice-{{.Kind}}" role="status">{{.Text}}{{if .Retry}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/rebuild-indexes" hx-target="#rebuild-notice" hx-swap="innerHTML">Retry</button></span>{{end}}</div>{{end}}
+
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
 
 {{define "submissions-list"}}<div id="submissions-list" data-fragment="submissions-list" hx-get="{{.RefreshURL}}" hx-trigger="submission-updated from:body{{if .Poll}}, every 3s{{end}}" hx-swap="outerHTML">
