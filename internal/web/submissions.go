@@ -1,0 +1,218 @@
+package web
+
+import (
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/auth"
+	"github.com/Muath-Hamad/sift/internal/ingest"
+	"github.com/Muath-Hamad/sift/internal/store"
+)
+
+// The submissions page (task 3.1, §10, design spec §7.2): the upload
+// section, the timeline toolbar, the filter bar and the paginated list.
+// GET / and GET /submissions render the whole page; an htmx GET of
+// /submissions answers the list fragment alone. Every filter lives in
+// the query string, so the URL round-trips and the back button works.
+
+const (
+	listDefaultSize = 50
+	listMaxSize     = 200
+)
+
+// listQuery is the filter bar's state as parsed from the request.
+type listQuery struct {
+	store.ListFilter
+	Range string // 7d | 30d | 90d | all
+}
+
+// listParams parses the query string. Unknown values fall back to the
+// defaults rather than erroring: a stale link still renders a page.
+func listParams(r *http.Request) listQuery {
+	q := r.URL.Query()
+	lq := listQuery{Range: q.Get("range")}
+	f := &lq.ListFilter
+	f.Mode = "upload"
+	if q.Get("mode") == "content" {
+		f.Mode = "content"
+	}
+	f.Platform = oneOf(q.Get("platform"), "android", "ios")
+	f.Version = q.Get("version")
+	f.OS = q.Get("os")
+	f.Device = q.Get("device")
+	f.Severity = oneOf(q.Get("severity"), "clean", "low", "medium", "high", "critical")
+	f.Query = strings.TrimSpace(q.Get("q"))
+	f.Page = intParam(q.Get("page"), 1)
+	if f.Page < 1 {
+		f.Page = 1
+	}
+	f.PageSize = intParam(q.Get("limit"), listDefaultSize)
+	if f.PageSize < 1 {
+		f.PageSize = listDefaultSize
+	}
+	if f.PageSize > listMaxSize {
+		f.PageSize = listMaxSize
+	}
+	f.From, f.To = timeParam(q.Get("from")), timeParam(q.Get("to"))
+	if f.From == 0 && f.To == 0 {
+		switch lq.Range {
+		case "7d", "30d", "90d":
+			days, _ := strconv.Atoi(strings.TrimSuffix(lq.Range, "d"))
+			f.From = time.Now().AddDate(0, 0, -days).UnixMilli()
+		case "all":
+		default:
+			lq.Range = "all"
+		}
+	} else if lq.Range == "" {
+		lq.Range = "custom"
+	}
+	return lq
+}
+
+// timeParam accepts epoch milliseconds or a YYYY-MM-DD day (its start).
+func timeParam(s string) int64 {
+	if s == "" {
+		return 0
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return n
+	}
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		return t.UnixMilli()
+	}
+	return 0
+}
+
+func oneOf(v string, allowed ...string) string {
+	for _, a := range allowed {
+		if v == a {
+			return v
+		}
+	}
+	return ""
+}
+
+// Values renders the filter back into a query string, for the pager and
+// the fragment's polling URL.
+func (lq listQuery) Values(page int) url.Values {
+	v := url.Values{}
+	set := func(k, s string) {
+		if s != "" {
+			v.Set(k, s)
+		}
+	}
+	if lq.Mode == "content" {
+		v.Set("mode", "content")
+	}
+	if lq.Range != "all" && lq.Range != "custom" {
+		set("range", lq.Range)
+	}
+	if lq.Range == "custom" {
+		if lq.From != 0 {
+			v.Set("from", strconv.FormatInt(lq.From, 10))
+		}
+		if lq.To != 0 {
+			v.Set("to", strconv.FormatInt(lq.To, 10))
+		}
+	}
+	set("platform", lq.Platform)
+	set("version", lq.Version)
+	set("os", lq.OS)
+	set("device", lq.Device)
+	set("severity", lq.Severity)
+	set("q", lq.Query)
+	if page > 1 {
+		v.Set("page", strconv.Itoa(page))
+	}
+	if lq.PageSize != listDefaultSize {
+		v.Set("limit", strconv.Itoa(lq.PageSize))
+	}
+	return v
+}
+
+// Active is whether any narrowing filter is set (the empty state differs).
+func (lq listQuery) Active() bool {
+	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Query != "" || lq.Range != "all"
+}
+
+// ListData is what the list fragment renders.
+type ListData struct {
+	Filter     listQuery
+	List       *store.ListResult
+	Any        bool   // the database has submissions at all
+	RefreshURL string // this page under the current filters
+	Poll       bool   // rows are queued or parsing: poll
+	NextURL    string // set while another page exists
+}
+
+type submissionsPage struct {
+	pageData
+	ListData
+	Options    *store.FilterOptions
+	Results    []ingest.Receipt
+	UploadOpen bool
+}
+
+// submissionsPage renders the home page; results, when set, come from a
+// plain-form upload that landed here.
+func (s *Server) submissionsPage(w http.ResponseWriter, r *http.Request, results []ingest.Receipt) {
+	ld, err := s.ListData(r)
+	if err != nil {
+		s.fail(w, "Could not list submissions.", err)
+		return
+	}
+	opts, err := s.deps.DB.SubmissionFilterOptions(r.Context())
+	if err != nil {
+		s.fail(w, "Could not list submissions.", err)
+		return
+	}
+	s.renderPage(w, "submissions", submissionsPage{
+		pageData:   pageData{Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
+		ListData:   ld,
+		Options:    opts,
+		Results:    results,
+		UploadOpen: len(results) > 0 || !ld.Any || r.URL.Query().Get("upload") == "1",
+	})
+}
+
+// submissionsList is GET /submissions: the fragment for htmx, the page
+// for a browser.
+func (s *Server) submissionsList(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("HX-Request") != "true" {
+		s.submissionsPage(w, r, nil)
+		return
+	}
+	ld, err := s.ListData(r)
+	if err != nil {
+		s.fail(w, "Could not list submissions.", err)
+		return
+	}
+	s.renderFragment(w, "submissions-list", ld)
+}
+
+func (s *Server) ListData(r *http.Request) (ListData, error) {
+	lq := listParams(r)
+	res, err := s.deps.DB.ListSubmissions(r.Context(), lq.ListFilter)
+	if err != nil {
+		return ListData{}, err
+	}
+	any := res.Total > 0
+	if !any && lq.Active() {
+		// an empty filtered list is not an empty database
+		var n int
+		if err := s.deps.DB.Reader().QueryRowContext(r.Context(), `SELECT COUNT(*) FROM submissions`).Scan(&n); err != nil {
+			return ListData{}, err
+		}
+		any = n > 0
+	}
+	ld := ListData{Filter: lq, List: res, Any: any}
+	ld.RefreshURL = "/submissions?" + lq.Values(res.Page).Encode()
+	ld.Poll = res.Pending()
+	if res.HasMore() {
+		ld.NextURL = "/submissions?" + lq.Values(res.Page+1).Encode()
+	}
+	return ld, nil
+}

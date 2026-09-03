@@ -13,14 +13,18 @@ import (
 // Template helpers. Dates render server-side in UTC with a datetime
 // attribute; submission.js re-renders them in the browser's zone.
 var funcs = template.FuncMap{
-	"utc":     fmtUTC,
-	"span":    fmtSpan,
-	"offset":  fmtOffset,
-	"n":       fmtInt,
-	"json":    toJSON,
-	"tab":     tabTitle,
-	"plural":  pluralize,
-	"secname": sectionShort,
+	"utc":       fmtUTC,
+	"span":      fmtSpan,
+	"offset":    fmtOffset,
+	"n":         fmtInt,
+	"json":      toJSON,
+	"tab":       tabTitle,
+	"plural":    pluralize,
+	"secname":   sectionShort,
+	"list":      func(v ...string) []string { return v },
+	"device":    deviceName,
+	"osname":    osLabel,
+	"spanshort": fmtSpanShort,
 }
 
 // fmtUTC renders epoch milliseconds as "Sep 18 14:02 UTC"; zero is "—".
@@ -111,4 +115,42 @@ func pluralize(n int, one, many string) string {
 // sectionShort lowercases a section title for use in ids: "LOCAL METRICS" → "local-metrics".
 func sectionShort(title string) string {
 	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(title), " ", "-"))
+}
+
+// deviceName is "Google Pixel 4a": manufacturer and model, whichever exist.
+func deviceName(s *store.Submission) string {
+	return strings.TrimSpace(s.Manufacturer + " " + s.Model)
+}
+
+// osLabel is the OS column: "Android 11" or "iOS 15.1". The platform is
+// visible without a column of its own (task 3.1).
+func osLabel(s *store.Submission) string {
+	if s.OSVersion == "" {
+		return ""
+	}
+	if s.Platform == "ios" {
+		return "iOS " + s.OSVersion
+	}
+	return "Android " + s.OSVersion
+}
+
+// fmtSpanShort is the list's Span column, in the device's zone:
+// "Oct 3–5 · 2d", "Sep 30–Oct 4 · 4d", "Oct 4 · 0d"; unknown is "—".
+func fmtSpanShort(s *store.Submission) string {
+	if s.ContentStart == 0 || s.ContentEnd == 0 {
+		return "—"
+	}
+	loc := time.FixedZone("", int(s.UTCOffsetMin)*60)
+	a, b := time.UnixMilli(s.ContentStart).In(loc), time.UnixMilli(s.ContentEnd).In(loc)
+	days := int(b.Sub(a).Hours() / 24)
+	var span string
+	switch {
+	case a.Year() == b.Year() && a.YearDay() == b.YearDay():
+		span = a.Format("Jan 2")
+	case a.Year() == b.Year() && a.Month() == b.Month():
+		span = a.Format("Jan 2") + "–" + b.Format("2")
+	default:
+		span = a.Format("Jan 2") + "–" + b.Format("Jan 2")
+	}
+	return fmt.Sprintf("%s · %dd", span, days)
 }

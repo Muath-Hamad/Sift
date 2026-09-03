@@ -123,6 +123,11 @@ func (s *Server) retry(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("retry requested", "id", id)
 	if r.Header.Get("HX-Request") == "true" {
+		if fromList(r) {
+			w.Header().Set("HX-Trigger", "submission-updated")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		s.renderFragment(w, "job-status", map[string]any{"ID": id, "Status": "queued"})
 		return
 	}
@@ -134,26 +139,4 @@ func (s *Server) notice(w http.ResponseWriter, status int, sentence string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	s.renderFragmentTo(w, "notice", map[string]any{"Kind": "error", "Text": sentence})
-}
-
-// submissionsPage is the home page: the upload form, any upload results,
-// and the recent submissions. The filterable list and timeline are 3.1
-// and 3.3; this is the bridge that makes uploads reachable until then.
-type submissionsPage struct {
-	pageData
-	Results []ingest.Receipt
-	Recent  []store.Submission
-}
-
-func (s *Server) submissionsPage(w http.ResponseWriter, r *http.Request, results []ingest.Receipt) {
-	recent, err := s.deps.DB.RecentSubmissions(r.Context(), 50)
-	if err != nil {
-		s.fail(w, "Could not list submissions.", err)
-		return
-	}
-	s.renderPage(w, "submissions", submissionsPage{
-		pageData: pageData{Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
-		Results:  results,
-		Recent:   recent,
-	})
 }

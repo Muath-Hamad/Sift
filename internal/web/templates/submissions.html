@@ -1,35 +1,47 @@
+{{define "head"}}<script type="module" src="/static/js/submissions.js"></script>{{end}}
 {{define "content"}}
 <div class="title-row">
   <h1>Submissions</h1>
+  <div class="actions"><button class="btn btn-primary" type="button" data-upload-toggle aria-controls="upload" aria-pressed="{{if .UploadOpen}}true{{else}}false{{end}}"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>
 </div>
 
-{{/* Plain upload form — the dropzone and per-file progress rows are task 3.2. */}}
-<form class="upload" method="post" action="/submissions" enctype="multipart/form-data" data-fragment="upload">
+{{/* the dropzone and per-file progress rows are task 3.2; until then a plain form */}}
+<form class="upload" id="upload" data-fragment="upload" method="post" action="/submissions" enctype="multipart/form-data"{{if not .UploadOpen}} hidden{{end}}>
+  <div class="upload-head"><h2>Upload reports</h2><button class="btn btn-quiet btn-sm btn-icon" type="button" data-upload-close aria-label="Close upload"><svg class="icon"><use href="#i-x"/></svg></button></div>
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
-  <label class="dropzone">Drop report zips here or <span class="choose">choose files</span><input type="file" name="files[]" multiple accept=".zip,.gz,.txt,application/zip,application/gzip,text/plain" class="visually-hidden-input"></label>
-  <div><button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>
+  <label class="dropzone"><svg class="icon"><use href="#i-upload"/></svg>Drop report zips here or <span class="choose">choose files</span><input type="file" name="files[]" multiple accept=".zip,.gz,.txt,application/zip,application/gzip,text/plain" class="visually-hidden-input"></label>
+  <div class="upload-actions"><button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg>Upload</button></div>
+  {{if .Results}}{{template "upload-results" .Results}}{{end}}
 </form>
 
-{{if .Results}}{{template "upload-results" .Results}}{{end}}
+<form id="filters" class="filters" hx-get="/submissions" hx-target="#submissions-list" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change, submit, input changed delay:300ms from:#list-search">
+  <input type="hidden" name="mode" value="{{.Filter.Mode}}">
+  <input type="hidden" name="range" value="{{.Filter.Range}}">
+  {{if eq .Filter.Range "custom"}}{{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}{{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}{{end}}
+  <section class="timeline" data-fragment="timeline">
+    <div class="timeline-toolbar">
+      <div class="seg" role="group" aria-label="Timeline mode">
+        <button type="button" data-set="mode" value="upload" aria-pressed="{{if eq .Filter.Mode "upload"}}true{{else}}false{{end}}">By upload date</button>
+        <button type="button" data-set="mode" value="content" aria-pressed="{{if eq .Filter.Mode "content"}}true{{else}}false{{end}}">By log date</button>
+      </div>
+      <div class="range" role="group" aria-label="Range">
+        {{range $r := list "7d" "30d" "90d" "all"}}<button type="button" data-set="range" value="{{$r}}" aria-pressed="{{if eq $.Filter.Range $r}}true{{else}}false{{end}}">{{if eq $r "all"}}All{{else}}{{$r}}{{end}}</button>{{end}}
+      </div>
+    </div>
+    {{/* the canvas is task 3.3; the toolbar above already drives the list */}}
+    <div class="timeline-canvas placeholder" role="img" aria-label="Timeline arrives with task 3.3" data-timeline hidden></div>
+  </section>
+  <div class="filter-bar">
+    <div class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="list-search" name="q" value="{{.Filter.Query}}" placeholder="Search message or filename" aria-label="Search message or filename"></div>
+    <label class="select"><span class="label">Platform</span><select name="platform" aria-label="Platform"><option value="">any</option><option value="android"{{if eq .Filter.Platform "android"}} selected{{end}}>Android</option><option value="ios"{{if eq .Filter.Platform "ios"}} selected{{end}}>iOS</option></select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select"><span class="label">Version</span><select name="version" aria-label="Version"><option value="">any</option>{{range .Options.Versions}}<option{{if eq . $.Filter.Version}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select"><span class="label">OS</span><select name="os" aria-label="OS"><option value="">any</option>{{range .Options.OSes}}<option{{if eq . $.Filter.OS}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select"><span class="label">Device</span><select name="device" aria-label="Device"><option value="">any</option>{{range .Options.Devices}}<option{{if eq . $.Filter.Device}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select"><span class="label">Severity</span><select name="severity" aria-label="Severity"><option value="">any</option>{{range $s := list "critical" "high" "medium" "low" "clean"}}<option value="{{$s}}"{{if eq $s $.Filter.Severity}} selected{{end}}>{{$s}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <span class="spacer"></span>
+    <span class="count" id="list-count">{{.List.Total}} {{plural .List.Total "submission" "submissions"}}</span>
+  </div>
+</form>
 
-{{if .Recent}}
-<div class="table-wrap" data-fragment="submissions-list">
-<table class="table">
-  <thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th class="num">Lines</th><th>Status</th><th></th></tr></thead>
-  <tbody>
-    {{range .Recent}}<tr class="link-row">
-      <td><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
-      <td>{{.Manufacturer}} {{.Model}}</td>
-      <td>{{if .OSVersion}}{{if eq .Platform "ios"}}iOS{{else}}Android{{end}} {{.OSVersion}}{{end}}</td>
-      <td class="mono">{{.AppVersion}}</td>
-      <td class="num">{{if .LineCount}}{{n .LineCount}}{{end}}</td>
-      <td><span class="badge badge-status-{{.ParseStatus}}">{{.ParseStatus}}</span></td>
-      <td><a href="/submissions/{{.ID}}">Open</a></td>
-    </tr>{{end}}
-  </tbody>
-</table>
-</div>
-{{else}}
-<p class="empty">No reports yet. Drop a zip to get started.</p>
-{{end}}
+{{template "submissions-list" .ListData}}
 {{end}}

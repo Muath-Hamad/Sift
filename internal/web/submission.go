@@ -307,8 +307,16 @@ func (s *Server) submissionDownload(w http.ResponseWriter, r *http.Request) {
 
 // submissionDeleteConfirm swaps in the inline confirmation from §10.
 func (s *Server) submissionDeleteConfirm(w http.ResponseWriter, r *http.Request) {
-	s.renderFragment(w, "delete-confirm", map[string]any{"ID": r.PathValue("id")})
+	name := "delete-confirm"
+	if fromList(r) {
+		name = "delete-confirm-row" // a table row under the submission's row
+	}
+	s.renderFragment(w, name, map[string]any{"ID": r.PathValue("id")})
 }
+
+// fromList is set by the submissions list's buttons: the answer refreshes
+// the list in place instead of redirecting.
+func fromList(r *http.Request) bool { return r.URL.Query().Get("from") == "list" }
 
 // submissionDelete removes the row (children cascade) and then the files.
 func (s *Server) submissionDelete(w http.ResponseWriter, r *http.Request) {
@@ -327,6 +335,11 @@ func (s *Server) submissionDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("submission deleted", "id", id)
 	if r.Header.Get("HX-Request") == "true" {
+		if fromList(r) {
+			w.Header().Set("HX-Trigger", "submission-updated")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		w.Header().Set("HX-Redirect", "/")
 		w.WriteHeader(http.StatusOK)
 		return

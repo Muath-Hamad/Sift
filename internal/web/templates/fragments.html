@@ -16,3 +16,29 @@
 </div>{{end}}
 
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
+
+{{define "submissions-list"}}<div id="submissions-list" data-fragment="submissions-list" hx-get="{{.RefreshURL}}" hx-trigger="submission-updated from:body{{if .Poll}}, every 3s{{end}}" hx-swap="outerHTML">
+{{if not .List.Rows}}{{if .Any}}<div class="empty">No submissions match these filters.<a class="btn" href="/">Clear filters</a></div>{{else}}<div class="empty">No reports yet. Drop a zip to get started.<button class="btn" type="button" data-upload-toggle><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{end}}{{else}}
+<div class="table-wrap"><table class="table"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
+<tbody>
+{{range .List.Rows}}{{$failed := eq .ParseStatus "failed"}}{{$pending := or (eq .ParseStatus "queued") (eq .ParseStatus "parsing")}}<tr data-id="{{.ID}}">
+  <td class="mono"><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
+  <td>{{if $failed}}—{{else}}<a href="/submissions/{{.ID}}">{{with device .}}{{.}}{{else}}{{if $pending}}{{.OriginalName}}{{else}}Unknown device{{end}}{{end}}</a>{{end}}</td>
+  <td>{{if $failed}}—{{else}}{{osname .}}{{end}}</td>
+  <td class="mono">{{if .AppVersion}}{{.AppVersion}}{{else}}—{{end}}</td>
+  <td class="mono">{{spanshort .}}</td>
+  <td class="num{{if not .CrashCount}} dim{{end}}">{{.CrashCount}}</td>
+  <td class="num{{if not .ErrorCount}} dim{{end}}">{{.ErrorCount}}</td>
+  <td class="num{{if not .ExceptionCount}} dim{{end}}">{{.ExceptionCount}}</td>
+  <td><span class="badge badge-status-{{.ParseStatus}}">{{if $pending}}<i class="spinner"></i>{{end}}{{.ParseStatus}}</span></td>
+  <td>{{if eq .ParseStatus "ready"}}<span class="badge badge-sev-{{if .WorstSeverity}}{{.WorstSeverity}}{{else}}clean{{end}}">{{if .WorstSeverity}}{{.WorstSeverity}}{{else}}clean{{end}}</span>{{end}}</td>
+  <td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" type="button" aria-label="Delete" hx-get="/submissions/{{.ID}}/delete-confirm?from=list" hx-target="closest tr" hx-swap="afterend"><svg class="icon"><use href="#i-trash"/></svg></button></td>
+</tr>
+{{if $failed}}<tr class="sub wide"><td colspan="11"><div class="notice notice-error">{{if .ParseError}}{{.ParseError}}{{else}}Parsing failed.{{end}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/submissions/{{.ID}}/retry?from=list" hx-swap="none">Retry</button></span></div></td></tr>
+{{else if .UserMessage}}<tr class="sub"><td colspan="11"><span class="msg-line">“{{.UserMessage}}”</span></td></tr>{{end}}
+{{end}}</tbody></table></div>
+<div class="pager">{{.List.First}}–{{.List.Last}} of {{.List.Total}}{{if .NextURL}}<a class="btn btn-quiet btn-sm" href="{{.NextURL}}" hx-get="{{.NextURL}}" hx-target="#submissions-list" hx-swap="outerHTML" hx-push-url="true">Older</a>{{end}}</div>{{end}}
+<span data-count hidden>{{.List.Total}} {{plural .List.Total "submission" "submissions"}}</span>
+</div>{{end}}
+
+{{define "delete-confirm-row"}}<tr class="sub wide" data-confirm><td colspan="11"><div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}?from=list" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-row-dismiss>Keep</button></span></div></td></tr>{{end}}

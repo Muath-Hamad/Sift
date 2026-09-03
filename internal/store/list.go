@@ -1,9 +1,12 @@
 package store
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"strings"
+)
 
-// RecentSubmissions returns the newest submissions first. The filtered,
-// paginated list is task 3.1; this feeds the bridge on the home page.
+// RecentSubmissions returns the newest submissions first.
 func (d *DB) RecentSubmissions(ctx context.Context, limit int) ([]Submission, error) {
 	rows, err := d.r.QueryContext(ctx, `SELECT `+submissionCols+` FROM submissions ORDER BY uploaded_at DESC, id DESC LIMIT ?`, limit)
 	if err != nil {
@@ -19,4 +22,189 @@ func (d *DB) RecentSubmissions(ctx context.Context, limit int) ([]Submission, er
 		out = append(out, *s)
 	}
 	return out, rows.Err()
+}
+
+// ListFilter is the submissions page's filter bar (§10 GET /submissions).
+// Zero values mean "any". Mode says which time the From/To window applies
+// to: "upload" (uploaded_at) or "content" (the log's own span overlaps).
+type ListFilter struct {
+	Mode     string
+	From     int64 // ms, 0 = open
+	To       int64 // ms, 0 = open
+	Platform string
+	Version  string
+	OS       string // "Android 11" / "iOS 15.1", as the OS column shows it
+	Device   string // "Google Pixel 4a", manufacturer and model
+	Severity string // clean|low|medium|high|critical
+	Query    string // LIKE over user_message and original_name
+	Page     int    // 1-based
+	PageSize int    // default 50
+}
+
+// ListResult is one page of submissions plus the total the filter matches.
+type ListResult struct {
+	Rows     []*Submission
+	Total    int
+	Page     int
+	PageSize int
+}
+
+// Offset is the 0-based index of the first row on this page.
+func (r *ListResult) Offset() int { return (r.Page - 1) * r.PageSize }
+
+// First and Last are the 1-based positions the page spans ("1–50 of 41").
+func (r *ListResult) First() int { return r.Offset() + 1 }
+func (r *ListResult) Last() int  { return r.Offset() + len(r.Rows) }
+
+// HasMore is whether a next page exists.
+func (r *ListResult) HasMore() bool { return r.Offset()+len(r.Rows) < r.Total }
+
+// Pending is whether any row is still queued or parsing, so the list
+// should poll.
+func (r *ListResult) Pending() bool {
+	for _, s := range r.Rows {
+		if s.ParseStatus == "queued" || s.ParseStatus == "parsing" {
+			return true
+		}
+	}
+	return false
+}
+
+// ListSubmissions applies the filter and returns one page, newest first.
+func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, error) {
+	if f.PageSize <= 0 {
+		f.PageSize = 50
+	}
+	if f.Page <= 0 {
+		f.Page = 1
+	}
+	var where []string
+	var args []any
+	add := func(cond string, a ...any) {
+		where = append(where, cond)
+		args = append(args, a...)
+	}
+	if f.From != 0 || f.To != 0 {
+		if f.Mode == "content" {
+			// a log contributes to every window its span overlaps (§12)
+			if f.From != 0 {
+				add(`content_end >= ?`, f.From)
+			}
+			if f.To != 0 {
+				add(`content_start <= ?`, f.To)
+			}
+		} else {
+			if f.From != 0 {
+				add(`uploaded_at >= ?`, f.From)
+			}
+			if f.To != 0 {
+				add(`uploaded_at <= ?`, f.To)
+			}
+		}
+	}
+	if f.Platform != "" {
+		add(`platform = ?`, f.Platform)
+	}
+	if f.Version != "" {
+		add(`app_version = ?`, f.Version)
+	}
+	if f.OS != "" {
+		plat, ver := splitOS(f.OS)
+		add(`platform = ? AND os_version = ?`, plat, ver)
+	}
+	if f.Device != "" {
+		add(`TRIM(COALESCE(manufacturer,'') || ' ' || COALESCE(model,'')) = ?`, f.Device)
+	}
+	switch f.Severity {
+	case "":
+	case "clean":
+		add(`worst_severity IS NULL AND parse_status = 'ready'`)
+	default:
+		add(`worst_severity = ?`, f.Severity)
+	}
+	if q := strings.TrimSpace(f.Query); q != "" {
+		like := "%" + escapeLike(q) + "%"
+		add(`(COALESCE(user_message,'') LIKE ? ESCAPE '\' OR original_name LIKE ? ESCAPE '\')`, like, like)
+	}
+	cond := ""
+	if len(where) > 0 {
+		cond = " WHERE " + strings.Join(where, " AND ")
+	}
+
+	res := &ListResult{Page: f.Page, PageSize: f.PageSize}
+	if err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM submissions`+cond, args...).Scan(&res.Total); err != nil {
+		return nil, fmt.Errorf("count submissions: %w", err)
+	}
+	pageArgs := append(append([]any{}, args...), f.PageSize, res.Offset())
+	rows, err := d.r.QueryContext(ctx, `SELECT `+submissionCols+` FROM submissions`+cond+` ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?`, pageArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("list submissions: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		s, err := scanSubmission(rows)
+		if err != nil {
+			return nil, err
+		}
+		res.Rows = append(res.Rows, s)
+	}
+	return res, rows.Err()
+}
+
+// FilterOptions are the distinct values the filter bar's selects offer.
+type FilterOptions struct {
+	Versions []string
+	OSes     []string // "Android 11", "iOS 15.1"
+	Devices  []string // "Google Pixel 4a"
+}
+
+// SubmissionFilterOptions lists what the parsed submissions actually
+// contain, so the selects never offer a value with no rows.
+func (d *DB) SubmissionFilterOptions(ctx context.Context) (*FilterOptions, error) {
+	o := &FilterOptions{}
+	var err error
+	if o.Versions, err = d.strings(ctx, `SELECT DISTINCT app_version FROM submissions WHERE app_version IS NOT NULL ORDER BY app_version DESC`); err != nil {
+		return nil, err
+	}
+	if o.OSes, err = d.strings(ctx, `SELECT DISTINCT CASE platform WHEN 'ios' THEN 'iOS ' ELSE 'Android ' END || os_version FROM submissions WHERE os_version IS NOT NULL ORDER BY 1`); err != nil {
+		return nil, err
+	}
+	if o.Devices, err = d.strings(ctx, `SELECT DISTINCT TRIM(COALESCE(manufacturer,'') || ' ' || COALESCE(model,'')) AS dev FROM submissions WHERE dev != '' ORDER BY dev`); err != nil {
+		return nil, err
+	}
+	return o, nil
+}
+
+func (d *DB) strings(ctx context.Context, q string) ([]string, error) {
+	rows, err := d.r.QueryContext(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// splitOS turns "Android 11" / "iOS 15.1" back into platform and version.
+func splitOS(s string) (platform, version string) {
+	s = strings.TrimSpace(s)
+	switch {
+	case strings.HasPrefix(s, "iOS "):
+		return "ios", strings.TrimSpace(s[4:])
+	case strings.HasPrefix(s, "Android "):
+		return "android", strings.TrimSpace(s[8:])
+	}
+	return "android", s
+}
+
+func escapeLike(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
 }

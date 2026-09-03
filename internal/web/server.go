@@ -90,6 +90,7 @@ func New(deps Deps) (*Server, error) {
 	// Pages. Each is an empty shell until its phase-3+ task fills it.
 	if deps.DB != nil {
 		s.mux.Handle("GET /{$}", deps.Auth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.submissionsPage(w, r, nil) })))
+		s.mux.Handle("GET /submissions", deps.Auth(http.HandlerFunc(s.submissionsList))) // the list fragment (3.1)
 	} else {
 		s.mux.Handle("GET /{$}", deps.Auth(s.page("submissions")))
 	}

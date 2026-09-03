@@ -234,8 +234,8 @@ Acceptance: uploading the iOS `mock-submission.zip` yields a `ready` submission 
 ## Phase 3 — Submissions page and timeline
 
 ### 3.1 Submissions list
-- [ ] `GET /` page and `GET /submissions` fragment per design spec: filter bar (mode, range, **platform**, version, OS, device, severity, text search over user message + filename), paginated table with an OS column that reads `Android 11` / `iOS 15.1` (platform is visible without a separate column), per-row severity, counts, status badge, delete with confirm.
-- [ ] Text search uses `LIKE` on `user_message`/`original_name` (no FTS needed here).
+- [x] `GET /` page and `GET /submissions` fragment per design spec: filter bar (mode, range, **platform**, version, OS, device, severity, text search over user message + filename), paginated table with an OS column that reads `Android 11` / `iOS 15.1` (platform is visible without a separate column), per-row severity, counts, status badge, delete with confirm.
+- [x] Text search uses `LIKE` on `user_message`/`original_name` (no FTS needed here).
 
 Acceptance: handler tests for filters; empty state renders per design spec; a `failed` row shows the error and a retry button.
 
