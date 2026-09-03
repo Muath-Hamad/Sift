@@ -89,3 +89,43 @@
   </div>
   {{end}}
 </div>{{end}}
+{{/* ---- rules page (5.5) ---- */}}
+
+{{/* The whole pane is one swap target, so the notice, the row highlight
+     and the editor can never disagree. Toggling a rule swaps its row. */}}
+{{define "rules-pane"}}<div id="rules-pane" data-fragment="rules-pane">
+{{if .Notice}}<div class="notice notice-ok" role="status">{{.Notice}}<button class="x" type="button" aria-label="Dismiss" hx-get="/rules" hx-target="#rules-pane" hx-swap="outerHTML"><svg class="icon"><use href="#i-x"/></svg></button></div>{{end}}
+{{template "rules-list" .}}
+{{template "rule-editor" .}}
+</div>{{end}}
+
+{{define "rules-list"}}<div class="table-wrap"><table class="table" id="rules-list" data-fragment="rules-list">
+  <thead><tr><th>On</th><th>Severity</th><th>Name</th><th>Kind</th><th>Scope</th><th>Match</th><th class="row-actions"></th></tr></thead>
+  <tbody>{{range .Rows}}{{template "rule-row" .}}{{end}}</tbody>
+</table></div>
+{{if not .Custom}}<div class="empty">No custom rules. Clone a built-in or add a new one.<button class="btn" type="button" hx-get="/rules?edit=new" hx-target="#rules-pane" hx-swap="outerHTML"><svg class="icon"><use href="#i-plus"/></svg>New rule</button></div>{{end}}
+{{end}}
+
+{{define "rule-row"}}<tr id="rule-{{.ID}}" class="{{if .Editing}}editing {{end}}{{if not .Enabled}}muted-row{{end}}"><td><button class="switch" type="button" role="switch" aria-checked="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enabled" hx-post="/rules/{{.ID}}/toggle" hx-target="closest tr" hx-swap="outerHTML"></button></td><td><span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span></td><td>{{.Name}}</td><td>{{.Kind}}</td><td>{{.Scope}}</td><td class="mono trunc">{{.Match}}</td><td class="row-actions">{{if .Builtin}}<span class="muted">built-in</span><button class="btn btn-quiet btn-sm" type="button" hx-post="/rules/{{.ID}}/clone" hx-target="#rules-pane" hx-swap="outerHTML">Clone</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" aria-pressed="{{if .Editing}}true{{else}}false{{end}}" hx-get="/rules?edit={{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Edit</button><button class="btn btn-quiet btn-sm" type="button" hx-delete="/rules/{{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Delete</button>{{end}}</td></tr>{{end}}
+
+{{/* The slot carries the re-validation trigger only while the form is
+     invalid: keyup bubbles out of the fields, so fixing the regex
+     re-enables Save without the admin having to guess. */}}
+{{define "rule-editor"}}<div id="rule-editor" data-fragment="rule-editor"{{with .Editor}}{{if .Recheck}} hx-get="{{.Recheck}}" hx-trigger="keyup delay:400ms" hx-include="find form" hx-params="not _csrf" hx-target="this" hx-swap="outerHTML"{{end}}{{end}}>{{with .Editor}}{{$f := .}}
+<form class="rule-editor" aria-label="{{if .ID}}Edit rule {{.Name}}{{else}}New rule{{end}}"{{if .ID}} hx-put="/rules/{{.ID}}"{{else}} method="post" action="/rules" hx-post="/rules"{{end}} hx-target="#rules-pane" hx-swap="outerHTML" hx-params="*">
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <input type="hidden" name="enabled" value="{{if .Enabled}}1{{else}}0{{end}}">
+  <div class="field span-2"><label for="r-name">Name</label><input class="input" id="r-name" name="name" value="{{.Name}}" placeholder="What this rule detects"{{if eq .Field "name"}} aria-invalid="true"{{end}}>{{if eq .Field "name"}}<div class="notice notice-error" role="alert">{{.Err}}</div>{{end}}</div>
+  <div class="field"><label for="r-kind">Kind</label><span class="select"><select id="r-kind" name="kind">{{range .Kinds}}<option value="{{.Value}}"{{if eq .Value $f.Kind}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></span></div>
+  <div class="field"><label for="r-scope">Scope</label><span class="select"><select id="r-scope" name="scope">{{range .Scopes}}<option value="{{.Value}}"{{if eq .Value $f.Scope}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></span></div>
+  <div class="field"><label for="r-sev">Severity</label><span class="select"><select id="r-sev" name="severity">{{range .Severities}}<option value="{{.Value}}"{{if eq .Value $f.Severity}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></span></div>
+  <div class="field"><label id="r-levels-label">Levels</label><div class="chips" role="group" aria-labelledby="r-levels-label">{{range .Levels}}<label class="chip chip-lvl lvl-{{.L}}"><input type="checkbox" class="chip-check" name="level" value="{{.L}}"{{if .On}} checked{{end}}>{{.L}}</label>{{end}}</div></div>
+  <div class="field span-3"><label for="r-tag">Tag regex</label><input class="input mono" id="r-tag" name="tag_regex" value="{{.TagRegex}}" placeholder="any tag"{{if eq .Field "tag"}} aria-invalid="true"{{end}}>{{if eq .Field "tag"}}<div class="notice notice-error" role="alert">{{.Err}}</div>{{end}}</div>
+  <div class="field span-3"><label for="r-msg">Message regex</label><input class="input mono" id="r-msg" name="msg_regex" value="{{.MsgRegex}}" placeholder="any message"{{if eq .Field "msg"}} aria-invalid="true"{{end}}>{{if eq .Field "msg"}}<div class="notice notice-error" role="alert">{{.Err}}</div>{{end}}</div>
+  <div class="field"><label for="r-stack">Has stack</label><span class="select"><select id="r-stack" name="has_stack"><option value=""{{if eq .HasStack ""}} selected{{end}}>any</option><option value="yes"{{if eq .HasStack "yes"}} selected{{end}}>yes</option><option value="no"{{if eq .HasStack "no"}} selected{{end}}>no</option></select><svg class="icon"><use href="#i-chevron-down"/></svg></span></div>
+  <div class="field"><label for="r-platform">Platform</label><span class="select"><select id="r-platform" name="platform">{{range .PlatformOf}}<option value="{{.Value}}"{{if eq .Value $f.Platform}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></span></div>
+  <div class="field"><label for="r-min">Min count</label><input class="input mono num" id="r-min" name="min_count" value="{{.MinCount}}" inputmode="numeric"{{if eq .Field "min"}} aria-invalid="true"{{end}}>{{if eq .Field "min"}}<div class="notice notice-error" role="alert">{{.Err}}</div>{{end}}</div>
+  <div class="field span-3"><label>Continuations</label><label class="check"><input type="checkbox" name="match_continuations" value="1"{{if .MatchContinuations}} checked{{end}}>Match continuation lines</label></div>
+  <div class="editor-actions"><button type="submit" class="btn btn-primary"{{if .Err}} disabled{{end}}>Save</button><button type="button" class="btn" hx-get="/rules" hx-target="#rules-pane" hx-swap="outerHTML">Cancel</button>{{if .Err}}{{if not .Field}}<span class="notice notice-error inline" role="alert">{{.Err}}</span>{{end}}<span class="hint">{{.Hint}}</span>{{end}}</div>
+</form>
+{{end}}</div>{{end}}

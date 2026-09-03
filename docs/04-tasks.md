@@ -313,7 +313,7 @@ Acceptance: the iOS mock yields its documented events with the right kinds and s
 Acceptance: disable the "Job failed" rule, rescan, the event disappears; re-enable, rescan, it returns with a new id; counts on `signatures` unchanged after a rescan with no rule changes.
 
 ### 5.5 Rules page
-- [ ] CRUD per §10 with validation (regex compile errors shown inline), clone built-in, toggle, "Apply to existing submissions" button that triggers rescan.
+- [x] CRUD per §10 with validation (regex compile errors shown inline), clone built-in, toggle, "Apply to existing submissions" button that triggers rescan.
 
 Acceptance: creating a rule with an invalid regex shows the compiler message; built-in rows have no edit/delete controls; a cloned rule is editable.
 
