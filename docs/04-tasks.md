@@ -319,7 +319,7 @@ Acceptance: creating a rule with an invalid regex shows the compiler message; bu
 
 ### 5.6 Events tab, dismiss, mute
 - [x] Events tab on the submission page (severity, kind, summary, line link, rule, dismiss with note, show-dismissed toggle).
-- [ ] Mute/unmute on signature rows and signature page; muted signatures hidden by default in top-lists and their events hidden by default in viewer gutter and events tab.
+- [x] Mute/unmute on signature rows and signature page; muted signatures hidden by default in top-lists and their events hidden by default in viewer gutter and events tab.
 
 Acceptance: dismissing an event hides it from the gutter and the tab until "show dismissed"; muting the `Job failed` signature hides its event; both are reversible and nothing is deleted (row counts unchanged).
 
@@ -328,13 +328,13 @@ Acceptance: dismissing an event hides it from the gutter and the tab until "show
 ## Phase 6 — Analysis page
 
 ### 6.1 Aggregates
-- [ ] Queries from §14 with shared filter parameters; top signatures (by files / by total), top exceptions, top tags, version table, summary numbers.
-- [ ] Signature page with per-version and per-model breakdown and submission links to first line.
+- [x] Queries from §14 with shared filter parameters; top signatures (by files / by total), top exceptions, top tags, version table, summary numbers.
+- [x] Signature page with per-version and per-model breakdown and submission links to first line.
 
 Acceptance: with the mock plus the synthetic fixtures loaded, numbers reconcile with `SELECT` checks in a test; page renders ≤ 300 ms with a generated dataset of 1 000 submissions × 200 signatures each (generator script in `testdata/gen/`, not committed output).
 
 ### 6.2 Filters and cross-links
-- [ ] Filter bar identical to the submissions page; clicking a version in the version table filters everything; clicking a signature opens its page; from the signature page, "open in viewer" lands on the first line with the search pre-filled.
+- [x] Filter bar identical to the submissions page; clicking a version in the version table filters everything; clicking a signature opens its page; from the signature page, "open in viewer" lands on the first line with the search pre-filled.
 
 Acceptance: URLs round-trip all filters; back button restores state.
 

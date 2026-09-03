@@ -94,7 +94,16 @@ func New(deps Deps) (*Server, error) {
 	} else {
 		s.mux.Handle("GET /{$}", deps.Auth(s.page("submissions")))
 	}
-	s.mux.Handle("GET /analysis", deps.Auth(s.page("analysis")))
+	// analysis and signatures (6.1, 6.2)
+	if deps.DB != nil {
+		s.mux.Handle("GET /analysis", deps.Auth(http.HandlerFunc(s.analysis)))
+		s.mux.Handle("GET /analysis/signatures", deps.Auth(http.HandlerFunc(s.analysisSignatures)))
+		s.mux.Handle("GET /signatures/{id}", deps.Auth(http.HandlerFunc(s.signature)))
+		s.mux.Handle("POST /signatures/{id}/mute", deps.Auth(auth.CSRF(http.HandlerFunc(s.signatureMute))))
+		s.mux.Handle("POST /signatures/{id}/unmute", deps.Auth(auth.CSRF(http.HandlerFunc(s.signatureUnmute))))
+	} else {
+		s.mux.Handle("GET /analysis", deps.Auth(s.page("analysis")))
+	}
 	// settings and housekeeping (7.3)
 	s.mux.Handle("GET /settings", deps.Auth(http.HandlerFunc(s.settings)))
 	if deps.Pipeline != nil {
@@ -179,6 +188,7 @@ var pageTitles = map[string]string{
 	"rules":       "Rules",
 	"settings":    "Settings",
 	"submission":  "Submission",
+	"signature":   "Signature",
 }
 
 // parseTemplates builds one template set per page: layout.html, the icon

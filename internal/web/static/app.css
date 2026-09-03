@@ -569,3 +569,35 @@ time[data-local] { cursor: default; }
 .chip-check { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
 .chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: var(--bg-1); border-color: var(--line-0); }
 .chip-lvl:has(.chip-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* ---- analysis and signature pages (6.1, 6.2) ---- */
+
+/* the filter bar applies on change once analysis.js is running; the
+   Apply button is the no-JS fallback */
+.filter-bar.js .apply { display: none; }
+
+/* dimmed zeroes in the stats panel and the numeric table cells */
+.stats .stat .n.dim { color: var(--fg-3); }
+
+/* level and mute badges: the mockup wrote these as inline styles */
+.badge-lvl-V { color: var(--lvl-v); }
+.badge-lvl-D { color: var(--lvl-d); }
+.badge-lvl-I { color: var(--lvl-i); }
+.badge-lvl-W { color: var(--lvl-w); }
+.badge-lvl-E, .badge-lvl-F { color: var(--lvl-e); }
+.badge-muted { color: var(--fg-3); }
+
+/* signature page: the panel stacks, the sample wraps, the mute row */
+.panel-stack { display: flex; flex-direction: column; gap: var(--s-3); }
+.kv-sig { grid-template-columns: 120px 1fr; }
+.kv-sig dd.pre-wrap { white-space: pre-wrap; }
+.mute-form { display: flex; gap: var(--s-2); align-items: center; max-width: 640px; }
+.mute-form .input { flex: 1; }
+.cols-narrow { max-width: 960px; }
+.count-plain { font-weight: 400; }
+
+/* the top-signature pager */
+.pager { display: flex; align-items: center; gap: var(--s-2); padding-top: var(--s-2); }
+.pager .muted { font: var(--t-sm) var(--font-ui); }
+
+/* a tag column must not wrap; the signature column is the one that truncates */
+.table td.nowrap { white-space: nowrap; }

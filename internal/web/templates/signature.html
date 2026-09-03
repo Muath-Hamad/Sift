@@ -1,0 +1,41 @@
+{{define "content"}}
+{{template "signature-head" .Head}}
+
+<div class="cols cols-narrow">
+  <div class="block"><h2>By version</h2>
+    {{if .Versions}}
+    <table class="table"><thead><tr><th>Version</th><th class="num">Files</th><th class="num">Total</th></tr></thead>
+      <tbody>{{range .Versions}}<tr><td class="mono">{{if .Version}}{{.Version}}{{else}}unknown{{end}}</td><td class="num">{{n .Files}}</td><td class="num">{{n .Total}}</td></tr>{{end}}</tbody></table>
+    {{else}}<p class="empty">No versions in the selected range.</p>{{end}}
+  </div>
+  <div class="block"><h2>By device</h2>
+    {{if .Devices}}
+    <table class="table"><thead><tr><th>Device</th><th>OS</th><th class="num">Files</th><th class="num">Total</th></tr></thead>
+      <tbody>{{range .Devices}}<tr><td>{{if .Device}}{{.Device}}{{else}}unknown{{end}}</td><td>{{if .OSVersion}}{{if eq .Platform "ios"}}iOS{{else}}Android{{end}} {{.OSVersion}}{{end}}</td><td class="num">{{n .Files}}</td><td class="num">{{n .Total}}</td></tr>{{end}}</tbody></table>
+    {{else}}<p class="empty">No devices in the selected range.</p>{{end}}
+  </div>
+</div>
+
+<div class="block"><h2>Submissions <span class="muted mono count-plain{{if eq .Head.Sig.Files 0}} dim{{end}}">{{n .Head.Sig.Files}}</span></h2>
+  {{if .Subs}}
+  <div class="table-wrap"><table class="table" data-fragment="submissions-list">
+    <thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
+    <tbody>{{range .Subs}}<tr class="show-actions">
+      <td class="mono"><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
+      <td><a href="/submissions/{{.ID}}">{{.Manufacturer}} {{.Model}}</a></td>
+      <td>{{if .OSVersion}}{{if eq .Platform "ios"}}iOS{{else}}Android{{end}} {{.OSVersion}}{{end}}</td>
+      <td class="mono">{{.AppVersion}}</td>
+      <td class="mono">{{.Span}}</td>
+      <td class="num{{if eq .CrashCount 0}} dim{{end}}">{{.CrashCount}}</td>
+      <td class="num{{if eq .ErrorCount 0}} dim{{end}}">{{.ErrorCount}}</td>
+      <td class="num{{if eq .ExceptionCount 0}} dim{{end}}">{{.ExceptionCount}}</td>
+      <td><span class="badge badge-status-{{.ParseStatus}}">{{.ParseStatus}}</span></td>
+      <td>{{if .WorstSeverity}}<span class="badge badge-sev-{{.WorstSeverity}}">{{.WorstSeverity}}</span>{{else}}<span class="badge badge-sev-clean">clean</span>{{end}}</td>
+      <td class="row-actions"><a class="btn btn-quiet btn-sm" href="{{.OpenURL}}">Open at line {{.FirstLine}}</a></td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}
+  <div class="empty" data-fragment="submissions-list">No submissions match this signature in the selected range.<a class="btn" href="/analysis?range=all">Clear filters</a></div>
+  {{end}}
+</div>
+{{end}}
