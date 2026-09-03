@@ -527,7 +527,6 @@ time[data-local] { cursor: default; }
 /* submissions page (3.1): the filter form stacks the timeline toolbar and the bar */
 .filters { display: flex; flex-direction: column; gap: var(--s-3); }
 .upload .upload-actions { display: flex; }
-.timeline-canvas.placeholder { display: none; }
 .table tr.sub.wide td { height: auto; padding: 4px var(--s-1); }
 .table tr.sub.wide td .notice { margin: 0; }
 .pager { margin-top: var(--s-2); }
@@ -601,3 +600,7 @@ time[data-local] { cursor: default; }
 
 /* a tag column must not wrap; the signature column is the one that truncates */
 .table td.nowrap { white-space: nowrap; }
+/* timeline (3.3): clip rather than push the page wide when a long range
+   has more day columns than fit; presets keep the common case legible. */
+.timeline-canvas { overflow: hidden; }
+.timeline-canvas .tl-col.sel { background: var(--bg-2); }

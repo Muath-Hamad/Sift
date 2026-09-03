@@ -245,8 +245,8 @@ Acceptance: handler tests for filters; empty state renders per design spec; a `f
 Acceptance: dropping 20 files shows 20 rows updating independently; a rejected file shows its reason inline; the page never reloads.
 
 ### 3.3 Timeline API and canvas
-- [ ] `GET /api/timeline` per §12 (both modes, day/hour buckets, tz offset).
-- [ ] `timeline.js`: stacked bars by severity, hover tooltip, click/drag range select → filters list, wheel zoom, 7d/30d/90d/all, mode toggle, state in URL.
+- [x] `GET /api/timeline` per §12 (both modes, day/hour buckets, tz offset).
+- [x] `timeline.js`: stacked bars by severity, hover tooltip, click/drag range select → filters list, wheel zoom, 7d/30d/90d/all, mode toggle, state in URL.
 
 Acceptance: API test — a submission with `content_start` 23:30 and `content_end` 00:30 next day appears in two content-mode buckets and one upload-mode bucket; canvas renders with 0, 1, and 1 000 submissions without layout breakage; keyboard focusable with left/right moving the selection.
 

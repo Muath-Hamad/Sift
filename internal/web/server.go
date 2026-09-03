@@ -101,6 +101,8 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("GET /signatures/{id}", deps.Auth(http.HandlerFunc(s.signature)))
 		s.mux.Handle("POST /signatures/{id}/mute", deps.Auth(auth.CSRF(http.HandlerFunc(s.signatureMute))))
 		s.mux.Handle("POST /signatures/{id}/unmute", deps.Auth(auth.CSRF(http.HandlerFunc(s.signatureUnmute))))
+		// timeline API (3.3); /api/* answers 401, never a redirect
+		s.mux.Handle("GET /api/timeline", deps.Auth(timed("api timeline", s.apiTimeline)))
 	} else {
 		s.mux.Handle("GET /analysis", deps.Auth(s.page("analysis")))
 	}

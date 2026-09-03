@@ -1,4 +1,4 @@
-{{define "head"}}<script type="module" src="/static/js/submissions.js"></script><script type="module" src="/static/js/upload.js"></script>{{end}}
+{{define "head"}}<script type="module" src="/static/js/submissions.js"></script><script type="module" src="/static/js/upload.js"></script><script type="module" src="/static/js/timeline.js"></script>{{end}}
 {{define "content"}}
 <div class="title-row">
   <h1>Submissions</h1>
@@ -29,8 +29,10 @@
         {{range $r := list "7d" "30d" "90d" "all"}}<button type="button" data-set="range" value="{{$r}}" aria-pressed="{{if eq $.Filter.Range $r}}true{{else}}false{{end}}">{{if eq $r "all"}}All{{else}}{{$r}}{{end}}</button>{{end}}
       </div>
     </div>
-    {{/* the canvas is task 3.3; the toolbar above already drives the list */}}
-    <div class="timeline-canvas placeholder" role="img" aria-label="Timeline arrives with task 3.3" data-timeline hidden></div>
+    {{/* timeline.js fills this from GET /api/timeline (3.3); the columns
+         and their bars are built with createElement, no innerHTML */}}
+    <div class="timeline-canvas" id="timeline" tabindex="0" role="img" aria-label="Submissions per day" data-timeline></div>
+    <div class="tl-selected" data-tl-selected hidden></div>
   </section>
   <div class="filter-bar">
     <div class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="list-search" name="q" value="{{.Filter.Query}}" placeholder="Search message or filename" aria-label="Search message or filename"></div>
