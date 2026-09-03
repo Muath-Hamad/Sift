@@ -534,3 +534,17 @@ time[data-local] { cursor: default; }
 .search input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 .upload-status { color: var(--fg-2); font: var(--t-sm) var(--font-ui); margin-right: var(--s-2); }
 .upload-rows:empty { display: none; }
+/* events tab, dismiss (5.6): the full-width list beneath the Events tab
+   reuses the docked panel's row grid, then adds the line link, the note
+   field and the dismiss/restore actions. */
+.event-row { cursor: default; align-items: center; }
+.event-row:hover { background: none; }
+.event-row .line { background: none; border: 0; padding: 0; font: var(--t-sm) var(--font-mono); color: var(--fg-2); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.event-row .line:hover { color: var(--fg-0); }
+.event-row .summary { white-space: normal; text-overflow: clip; }
+.event-row .kind .dim { font: var(--t-sm) var(--font-ui); }
+.event-row .event-actions { align-items: center; margin-top: 2px; }
+.event-row .note-input { height: 24px; width: 260px; font: var(--t-sm) var(--font-ui); padding: 0 var(--s-2); }
+.event-row .note { color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
+.event-row.muted-row .kind, .event-row.muted-row .summary, .event-row.muted-row .line { color: var(--fg-3); }
+.events .foot span + span::before { content: "·"; margin: 0 var(--s-2); color: var(--fg-3); }

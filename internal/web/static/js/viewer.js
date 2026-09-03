@@ -207,11 +207,6 @@ export class Viewer {
         if (e.key === "Escape") { clearTimeout(timer); this.setQuery(""); this.root.focus(); }
       });
     }
-    this.wrap.querySelector("[data-show-dismissed]")?.addEventListener("change", (e) => {
-      // dismissed events are hidden in the gutter too; a reload picks the flag up server-side later (5.6)
-      this.showDismissed = e.target.checked;
-      this.render();
-    });
   }
 
   toggleLevel(l) {
@@ -435,7 +430,7 @@ export class Viewer {
     const n = el("span", "n");
     n.setAttribute("role", "rowheader");
     const ev = this.eventsBySection[this.state.section].get(it.n);
-    if (ev && !isFrame && (this.showDismissed || !ev.dismissed)) {
+    if (ev && !isFrame && this.shows(ev)) {
       const dot = el("i", "dot sev-" + ev.severity);
       dot.title = ev.summary;
       n.appendChild(dot);
@@ -630,9 +625,23 @@ export class Viewer {
     } catch (err) { this.showError(err); }
   }
 
+  // setHiddenEvents takes the ids the Events tab is no longer showing —
+  // dismissed, or on a muted signature — and drops their gutter dots
+  // without a reload. The page starts with none: the server has already
+  // left those events out of the data block (5.6).
+  setHiddenEvents(ids) {
+    this.hiddenEvents = ids;
+    this.render();
+  }
+
+  shows(ev) {
+    return !this.hiddenEvents || !this.hiddenEvents.has(String(ev.id));
+  }
+
   // Events: gutter dots are drawn in row(); ] and [ move between event lines.
   jumpEvent(dir) {
-    const lines = [...this.eventsBySection[this.state.section].keys()].sort((a, b) => a - b);
+    const m = this.eventsBySection[this.state.section];
+    const lines = [...m.keys()].filter((n) => this.shows(m.get(n))).sort((a, b) => a - b);
     if (!lines.length) return;
     const curLine = this.cursor >= 0 ? Number(this.item(this.cursor)?.n ?? -1) : -1;
     let target = dir > 0 ? lines.find((n) => n > curLine) : [...lines].reverse().find((n) => n < curLine);

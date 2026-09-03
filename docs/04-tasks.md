@@ -318,7 +318,7 @@ Acceptance: disable the "Job failed" rule, rescan, the event disappears; re-enab
 Acceptance: creating a rule with an invalid regex shows the compiler message; built-in rows have no edit/delete controls; a cloned rule is editable.
 
 ### 5.6 Events tab, dismiss, mute
-- [ ] Events tab on the submission page (severity, kind, summary, line link, rule, dismiss with note, show-dismissed toggle).
+- [x] Events tab on the submission page (severity, kind, summary, line link, rule, dismiss with note, show-dismissed toggle).
 - [ ] Mute/unmute on signature rows and signature page; muted signatures hidden by default in top-lists and their events hidden by default in viewer gutter and events tab.
 
 Acceptance: dismissing an event hides it from the gutter and the tab until "show dismissed"; muting the `Job failed` signature hides its event; both are reversible and nothing is deleted (row counts unchanged).
