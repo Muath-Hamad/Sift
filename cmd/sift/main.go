@@ -58,8 +58,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err := dataDir.ClearTmp(); err != nil {
-		slog.Warn("clear tmp", "err", err)
+	// Housekeeping (7.3): DATA_DIR/tmp is upload staging and nothing in it
+	// outlives the process that wrote it (§4), so startup empties it. It
+	// belongs here rather than in files.New or ingest.Start because only
+	// the startup sequence knows no other upload is in flight.
+	if n, err := dataDir.ClearTmp(); err != nil {
+		slog.Warn("could not clear the upload staging directory", "dir", dataDir.TmpDir(), "err", err)
+	} else if n > 0 {
+		slog.Info("cleared upload staging left by a previous run", "dir", dataDir.TmpDir(), "entries", n)
 	}
 
 	db, err := store.Open(dataDir.DBPath())

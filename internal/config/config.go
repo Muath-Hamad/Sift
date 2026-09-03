@@ -112,22 +112,70 @@ func (c Config) Addr() string {
 	return net.JoinHostPort(c.Bind, strconv.Itoa(c.Port))
 }
 
-// String renders the effective configuration for logs and the settings
-// page. The password is always redacted; the form (plain or bcrypt) is kept
-// because it is useful and not secret.
-func (c Config) String() string {
+// Var is one effective environment variable: the name Sift actually reads
+// and the value it ended up with. Unset marks a variable with no value at
+// all, which the settings page dims.
+type Var struct {
+	Name  string
+	Value string
+	Unset bool
+}
+
+// Vars lists the effective configuration in the order of the environment
+// table in docs/02-agent-instructions.md, with the password redacted. It is
+// the single source of the names shown by String and by GET /settings
+// (§15), so the page can never drift from what Load actually reads.
+func (c Config) Vars() []Var {
 	pw := "•••• (plain)"
 	if strings.HasPrefix(c.AdminPassword, "bcrypt:") {
 		pw = "•••• (bcrypt)"
 	}
-	ios := c.IOSAppPrefix
-	if ios == "" {
-		ios = "(unset)"
+	vars := []Var{
+		{Name: "SIFT_PORT", Value: strconv.Itoa(c.Port)},
+		{Name: "SIFT_BIND", Value: c.Bind},
+		{Name: "SIFT_DATA_DIR", Value: c.DataDir},
+		{Name: "SIFT_ADMIN_PASSWORD", Value: pw},
+		{Name: "SIFT_SESSION_TTL", Value: duration(c.SessionTTL)},
+		{Name: "SIFT_COOKIE_SECURE", Value: strconv.FormatBool(c.CookieSecure)},
+		{Name: "SIFT_MAX_UPLOAD_MB", Value: strconv.Itoa(c.MaxUploadMB)},
+		{Name: "SIFT_PARSE_WORKERS", Value: strconv.Itoa(c.ParseWorkers)},
+		{Name: "SIFT_LOG_LEVEL", Value: levelName(c.LogLevel)},
+		{Name: "SIFT_APP_PACKAGE_PREFIX", Value: c.AppPackagePrefix},
+		{Name: "SIFT_IOS_APP_PREFIX", Value: c.IOSAppPrefix},
 	}
-	return fmt.Sprintf(
-		"SIFT_PORT=%d SIFT_BIND=%s SIFT_DATA_DIR=%s SIFT_ADMIN_PASSWORD=%s SIFT_SESSION_TTL=%s SIFT_COOKIE_SECURE=%t SIFT_MAX_UPLOAD_MB=%d SIFT_PARSE_WORKERS=%d SIFT_LOG_LEVEL=%s SIFT_APP_PACKAGE_PREFIX=%s SIFT_IOS_APP_PREFIX=%s",
-		c.Port, c.Bind, c.DataDir, pw, c.SessionTTL, c.CookieSecure, c.MaxUploadMB, c.ParseWorkers, levelName(c.LogLevel), c.AppPackagePrefix, ios,
-	)
+	for i := range vars {
+		if vars[i].Value == "" {
+			vars[i].Value, vars[i].Unset = "(unset)", true
+		}
+	}
+	return vars
+}
+
+// String renders the effective configuration for logs and the settings
+// page. The password is always redacted; the form (plain or bcrypt) is kept
+// because it is useful and not secret.
+func (c Config) String() string {
+	var b strings.Builder
+	for i, v := range c.Vars() {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		fmt.Fprintf(&b, "%s=%s", v.Name, v.Value)
+	}
+	return b.String()
+}
+
+// duration prints a whole number of hours or minutes the way the variable
+// was written, so the default reads 720h rather than 720h0m0s.
+func duration(d time.Duration) string {
+	switch {
+	case d%time.Hour == 0:
+		return strconv.FormatInt(int64(d/time.Hour), 10) + "h"
+	case d%time.Minute == 0:
+		return strconv.FormatInt(int64(d/time.Minute), 10) + "m"
+	default:
+		return d.String()
+	}
 }
 
 var levels = map[string]slog.Level{

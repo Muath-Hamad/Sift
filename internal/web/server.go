@@ -95,7 +95,12 @@ func New(deps Deps) (*Server, error) {
 	}
 	s.mux.Handle("GET /analysis", deps.Auth(s.page("analysis")))
 	s.mux.Handle("GET /rules", deps.Auth(s.page("rules")))
-	s.mux.Handle("GET /settings", deps.Auth(s.page("settings")))
+
+	// settings and housekeeping (7.3)
+	s.mux.Handle("GET /settings", deps.Auth(http.HandlerFunc(s.settings)))
+	if deps.Pipeline != nil {
+		s.mux.Handle("POST /rebuild-indexes", deps.Auth(auth.CSRF(http.HandlerFunc(s.rebuildIndexes))))
+	}
 
 	// Submission page (4.1) and its actions. State-changing routes sit
 	// behind CSRF as well as the session.

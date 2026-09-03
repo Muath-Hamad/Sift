@@ -352,8 +352,8 @@ Acceptance: all within §17 budgets, or a documented decision explaining the mis
 - [ ] Fuzz corpora committed for line parsers and banner matcher.
 
 ### 7.3 Settings page and housekeeping
-- [ ] `/settings`: effective config (redacted), storage usage (DB size, files size, counts), version/build hash, "rescan all", "rebuild missing indexes".
-- [ ] Startup clears `tmp/`.
+- [x] `/settings`: effective config (redacted), storage usage (DB size, files size, counts), version/build hash, "rescan all", "rebuild missing indexes".
+- [x] Startup clears `tmp/`.
 
 ### 7.4 Accessibility and polish
 - [ ] Keyboard: all actions reachable; visible focus; viewer shortcuts documented in a `?` overlay.

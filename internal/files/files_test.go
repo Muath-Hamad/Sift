@@ -126,8 +126,10 @@ func TestLayoutAndSubmissionDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d.TmpDir(), "stale"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.ClearTmp(); err != nil {
+	if n, err := d.ClearTmp(); err != nil {
 		t.Fatal(err)
+	} else if n != 1 {
+		t.Errorf("ClearTmp removed %d entries, want 1", n)
 	}
 	if entries, _ := os.ReadDir(d.TmpDir()); len(entries) != 0 {
 		t.Errorf("tmp not cleared: %v", names(entries))

@@ -288,6 +288,28 @@ func (d *DB) ReadyIDs(ctx context.Context) ([]string, error) {
 	return ids, rows.Err()
 }
 
+// Counts is what the settings page (§7.7) says the database holds.
+type Counts struct {
+	Submissions  int64
+	Signatures   int64
+	Events       int64
+	BuiltinRules int64
+	CustomRules  int64
+}
+
+// Counts totals the rows the settings page shows, in one round trip.
+func (d *DB) Counts(ctx context.Context) (Counts, error) {
+	var c Counts
+	err := d.r.QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM submissions),
+		(SELECT COUNT(*) FROM signatures),
+		(SELECT COUNT(*) FROM events),
+		(SELECT COUNT(*) FROM rules WHERE builtin = 1),
+		(SELECT COUNT(*) FROM rules WHERE builtin = 0)`).
+		Scan(&c.Submissions, &c.Signatures, &c.Events, &c.BuiltinRules, &c.CustomRules)
+	return c, err
+}
+
 // QueueCounts reports how many submissions are queued and parsing, for
 // the jobs fragment.
 func (d *DB) QueueCounts(ctx context.Context) (queued, parsing int, err error) {

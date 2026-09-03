@@ -73,6 +73,51 @@ func (p *Pipeline) Start(ctx context.Context) error {
 	return nil
 }
 
+// VerifyIndexes checks every ready submission's sidecar and rebuilds the
+// ones that are missing or corrupt (§17). It returns how many it looked at
+// and how many it rebuilt. A submission whose rebuild fails is logged and
+// the sweep carries on, so one unreadable log never hides the rest; the
+// first such failure comes back as err.
+func (p *Pipeline) VerifyIndexes(ctx context.Context) (checked, rebuilt int, err error) {
+	ids, err := p.DB.ReadyIDs(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			return checked, rebuilt, err
+		}
+		dir, derr := p.Files.SubmissionDir(id)
+		if derr != nil {
+			if err == nil {
+				err = derr
+			}
+			continue
+		}
+		checked++
+		cerr := files.CheckIndex(filepath.Join(dir, "log.idx"))
+		if cerr == nil {
+			continue
+		}
+		if !errors.Is(cerr, files.ErrBadIndex) {
+			slog.Warn("could not read a sidecar index", "id", id, "err", cerr)
+			if err == nil {
+				err = cerr
+			}
+			continue
+		}
+		if rerr := p.RebuildIndex(ctx, id); rerr != nil {
+			slog.Warn("could not rebuild a sidecar index", "id", id, "err", rerr)
+			if err == nil {
+				err = rerr
+			}
+			continue
+		}
+		rebuilt++
+	}
+	return checked, rebuilt, err
+}
+
 // Stop lets running jobs finish (bounded by ctx) and returns.
 func (p *Pipeline) Stop(ctx context.Context) {
 	if p.stop != nil {
