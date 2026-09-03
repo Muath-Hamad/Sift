@@ -390,9 +390,10 @@ func (s *session) login(t *testing.T) {
 	s.waitSelector(t, "the submissions page after signing in", `form.upload input[type="file"]`)
 }
 
-// uploadMock posts testdata/android/mock-submission.zip through the real
-// file input on the home page and returns the new submission's id. The
-// plain form redirects to the submission it created (internal/web/upload.go).
+// uploadMock feeds testdata/android/mock-submission.zip to the real file
+// input on the home page and returns the new submission's id. upload.js
+// sends the file as soon as it is chosen and adopts the server's result
+// cell, whose "Open" link is what a person would click next.
 func (s *session) uploadMock(t *testing.T) string {
 	t.Helper()
 	zip, err := filepath.Abs(mockZip)
@@ -403,16 +404,18 @@ func (s *session) uploadMock(t *testing.T) string {
 		t.Fatalf("mock zip: %v", err)
 	}
 	s.run(t, "choosing the mock zip",
-		chromedp.Navigate(s.URL+"/"),
+		chromedp.Navigate(s.URL+"/?upload=1"),
 		chromedp.WaitVisible(`form.upload`, chromedp.ByQuery),
 		chromedp.SetUploadFiles(`form.upload input[type="file"]`, []string{zip}, chromedp.ByQuery),
 	)
-	s.click(t, "uploading the mock zip", `form.upload button[type="submit"]`)
-	s.waitSelector(t, "the new submission's page", `#header-panel`)
-	id := strings.TrimPrefix(s.path(t), "/submissions/")
+	s.waitSelector(t, "the upload row's Open link", `form.upload .upload-row .result a[href^="/submissions/"]`)
+	href := s.str(t, `document.querySelector('form.upload .upload-row .result a[href^="/submissions/"]').getAttribute("href")`)
+	id := strings.TrimPrefix(href, "/submissions/")
 	if !idRe.MatchString(id) {
-		t.Fatalf("after uploading, the browser is at %s; expected /submissions/<id>", s.path(t))
+		t.Fatalf("the upload row links to %q; expected /submissions/<id>", href)
 	}
+	s.click(t, "opening the uploaded submission", `form.upload .upload-row .result a[href^="/submissions/"]`)
+	s.waitSelector(t, "the new submission's page", `#header-panel`)
 	return id
 }
 

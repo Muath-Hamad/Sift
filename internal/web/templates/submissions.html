@@ -1,4 +1,4 @@
-{{define "head"}}<script type="module" src="/static/js/submissions.js"></script>{{end}}
+{{define "head"}}<script type="module" src="/static/js/submissions.js"></script><script type="module" src="/static/js/upload.js"></script>{{end}}
 {{define "content"}}
 <div class="title-row">
   <h1>Submissions</h1>
@@ -7,10 +7,11 @@
 
 {{/* the dropzone and per-file progress rows are task 3.2; until then a plain form */}}
 <form class="upload" id="upload" data-fragment="upload" method="post" action="/submissions" enctype="multipart/form-data"{{if not .UploadOpen}} hidden{{end}}>
-  <div class="upload-head"><h2>Upload reports</h2><button class="btn btn-quiet btn-sm btn-icon" type="button" data-upload-close aria-label="Close upload"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="upload-head"><h2>Upload reports</h2><span class="upload-status" id="upload-status" aria-live="polite" hidden></span><button class="btn btn-quiet btn-sm btn-icon" type="button" data-upload-close aria-label="Close upload"><svg class="icon"><use href="#i-x"/></svg></button></div>
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <label class="dropzone"><svg class="icon"><use href="#i-upload"/></svg>Drop report zips here or <span class="choose">choose files</span><input type="file" name="files[]" multiple accept=".zip,.gz,.txt,application/zip,application/gzip,text/plain" class="visually-hidden-input"></label>
   <div class="upload-actions"><button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg>Upload</button></div>
+  <div class="upload-rows" data-rows></div>
   {{if .Results}}{{template "upload-results" .Results}}{{end}}
 </form>
 

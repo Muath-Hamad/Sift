@@ -6,3 +6,4 @@
 *.db-shm
 /testdata/gen/out/
 /e2e/out/
+/.claude/

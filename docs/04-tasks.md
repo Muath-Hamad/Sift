@@ -240,7 +240,7 @@ Acceptance: uploading the iOS `mock-submission.zip` yields a `ready` submission 
 Acceptance: handler tests for filters; empty state renders per design spec; a `failed` row shows the error and a retry button.
 
 ### 3.2 Upload UI
-- [ ] `upload.js`: dropzone + file picker, multi-file, batches of 5, per-file progress rows, result rows swapped in from the server fragment, list refresh via `HX-Trigger`.
+- [x] `upload.js`: dropzone + file picker, multi-file, batches of 5, per-file progress rows, result rows swapped in from the server fragment, list refresh via `HX-Trigger`.
 
 Acceptance: dropping 20 files shows 20 rows updating independently; a rejected file shows its reason inline; the page never reloads.
 

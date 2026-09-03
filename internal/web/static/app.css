@@ -523,3 +523,14 @@ time[data-local] { cursor: default; }
 .upload-row .progress i.full { width: 100%; }
 .drawer-actions { display: flex; gap: var(--s-2); }
 .viewer-toolbar .notice { margin-top: 2px; }
+
+/* submissions page (3.1): the filter form stacks the timeline toolbar and the bar */
+.filters { display: flex; flex-direction: column; gap: var(--s-3); }
+.upload .upload-actions { display: flex; }
+.timeline-canvas.placeholder { display: none; }
+.table tr.sub.wide td { height: auto; padding: 4px var(--s-1); }
+.table tr.sub.wide td .notice { margin: 0; }
+.pager { margin-top: var(--s-2); }
+.search input[type="search"]::-webkit-search-cancel-button { appearance: none; }
+.upload-status { color: var(--fg-2); font: var(--t-sm) var(--font-ui); margin-right: var(--s-2); }
+.upload-rows:empty { display: none; }
