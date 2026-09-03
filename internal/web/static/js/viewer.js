@@ -99,6 +99,13 @@ export class Viewer {
     new ResizeObserver(() => this.schedule()).observe(this.root);
     this.reload();
     this.applyURLToToolbar();
+    // With a search pre-filled, runSearch positions on the line; without
+    // one, jump straight there.
+    if (this.startLine && [...this.state.q].length < 2) {
+      const n = this.startLine;
+      this.startLine = 0;
+      this.jumpToLine(n, this.state.section, false);
+    }
   }
 
   // ---------- DOM ----------
@@ -135,6 +142,10 @@ export class Viewer {
     this.state.caseSensitive = p.get("case") === "1";
     this.state.wrap = p.get("wrap") === "1";
     this.state.events = p.get("events") !== "0";
+    // ?line=N opens the viewer on one line — "Open at line N" from the
+    // signature page (6.2). It is consumed once, not filter state, so it
+    // stays off this.state and out of writeURL.
+    this.startLine = Number(p.get("line")) || 0;
   }
 
   writeURL() {
@@ -702,6 +713,7 @@ export class Viewer {
       if (gen !== this.searchGen) return;
       if (err.message === "signed out") return;
       show(err.status === 404 || err.status === 501 ? "Search is not available yet" : (err.message || "Search failed"));
+      if (this.startLine) { const n = this.startLine; this.startLine = 0; this.jumpToLine(n, this.state.section, false); return; }
       this.render();
       return;
     }
@@ -710,7 +722,21 @@ export class Viewer {
     this.matches = data.matches || [];
     this.visible = this.matches.map((m, i) => (m.v ? i : -1)).filter((i) => i >= 0);
     this.renderMatchBox(box);
+    if (this.startLine) { this.startAtLine(this.startLine); this.startLine = 0; return; }
     if (this.visible.length) this.stepMatch(1, false); else this.render();
+  }
+
+  // startAtLine positions the viewer on the line named by ?line=N. When a
+  // search is pre-filled too, the match nearest that line becomes the
+  // current one, so the counter and the cursor agree.
+  startAtLine(n) {
+    if (!this.visible.length) { this.jumpToLine(n, this.state.section, false); return; }
+    let best = 0;
+    for (let i = 1; i < this.visible.length; i++) {
+      if (Math.abs(this.matches[this.visible[i]].n - n) < Math.abs(this.matches[this.visible[best]].n - n)) best = i;
+    }
+    this.matchPos = best - 1;
+    this.stepMatch(1, false);
   }
 
   renderMatchBox(box) {

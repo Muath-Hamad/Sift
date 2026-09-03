@@ -16,3 +16,60 @@
 </div>{{end}}
 
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
+
+{{/* ---- analysis and signatures (6.1, 6.2) ---- */}}
+
+{{/* The sort toggle rides inside the swapped block: a fragment that
+     changed the order has to be able to say so. */}}
+{{define "signatures-list"}}<div class="block" id="signatures-list" data-fragment="signatures-list">
+<div class="table-title"><h2>Recurring problems</h2>
+  <div class="seg" role="group" aria-label="Sort">
+    <button type="button" aria-pressed="{{if eq .Sort "total"}}false{{else}}true{{end}}" hx-get="{{.FilesURL}}" hx-target="#signatures-list" hx-swap="outerHTML" hx-push-url="{{.FilesPushURL}}">by files</button>
+    <button type="button" aria-pressed="{{if eq .Sort "total"}}true{{else}}false{{end}}" hx-get="{{.TotalURL}}" hx-target="#signatures-list" hx-swap="outerHTML" hx-push-url="{{.TotalPushURL}}">by occurrences</button>
+  </div>
+</div>
+{{if .Rows}}<div class="table-wrap"><table class="table">
+  <thead><tr><th class="num">Files</th><th class="num">Total</th><th class="lvl-cell">Lvl</th><th>Tag</th><th>Signature</th><th class="row-actions"></th></tr></thead>
+  <tbody>{{range .Rows}}{{template "signature-row" .}}{{end}}</tbody>
+</table></div>
+{{if or .PrevURL .NextURL}}<div class="pager">{{if .PrevURL}}<button class="btn btn-quiet btn-sm" type="button" hx-get="{{.PrevURL}}" hx-target="#signatures-list" hx-swap="outerHTML"><svg class="icon"><use href="#i-chevron-left"/></svg>Previous</button>{{end}}<span class="muted">Page {{.Page}}</span>{{if .NextURL}}<button class="btn btn-quiet btn-sm" type="button" hx-get="{{.NextURL}}" hx-target="#signatures-list" hx-swap="outerHTML">Next<svg class="icon"><use href="#i-chevron-right"/></svg></button>{{end}}</div>{{end}}
+{{else}}<div class="empty">{{.Empty}}<a class="btn" href="{{.Action}}">{{.Label}}</a></div>{{end}}
+</div>{{end}}
+
+{{/* A muted row keeps its Unmute button on screen: hover-to-reveal is
+     fine for an action you might take, not for the only way back from one
+     you already took (design spec §7.4). */}}
+{{define "signature-row"}}<tr{{if .Muted}} class="muted-row show-actions"{{end}} data-signature="{{.ID}}">
+  <td class="num">{{n .Files}}</td>
+  <td class="num">{{n .Total}}</td>
+  <td class="lvl-cell lvl-{{.Level}}">{{.Level}}</td>
+  <td class="nowrap">{{.Tag}}</td>
+  <td class="trunc mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{.Text}}</a></td>
+  <td class="row-actions">{{if .Muted}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.UnmuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.MuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Mute</button>{{end}}</td>
+</tr>{{end}}
+
+{{define "signature-head"}}<div id="signature-head" data-fragment="signature-head">
+<div class="title-row">
+  <a class="back" href="{{.F.Analysis}}"><svg class="icon"><use href="#i-chevron-left"/></svg>Analysis</a>
+  <h1{{if .Sig.Muted}} class="dim"{{end}}>{{if .Sig.Tag}}{{.Sig.Tag}}{{else}}Signature{{end}}</h1>
+  {{if .Severity}}<span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{end}}
+  <span class="badge badge-lvl-{{.Sig.Level}}">{{.Sig.Level}}</span>
+  {{if .Sig.Muted}}<span class="badge badge-muted">muted</span>{{end}}
+  <div class="actions">{{if .Sig.Muted}}<button class="btn" type="button" hx-post="{{.UnmuteURL}}" hx-target="#signature-head" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button>{{end}}</div>
+</div>
+{{if .Sig.Muted}}<div class="notice notice-info">Muted{{if .Sig.MutedNote}}: “{{.Sig.MutedNote}}”{{else}}. Its events are hidden until it is unmuted.{{end}}</div>{{end}}
+<section class="panel panel-stack">
+  <dl class="kv kv-sig">
+    <dt>Sample</dt><dd class="pre-wrap lvl-{{.Sig.Level}}">{{.Sig.Sample}}</dd>
+    <dt>Normalized</dt><dd>{{.Sig.Full}}</dd>
+    <dt>Kind</dt><dd>{{.Kind}}</dd>
+  </dl>
+  <div class="meta">
+    <div><span class="k">Total</span><span class="v{{if eq .Sig.Total 0}} zero{{end}}">{{n .Sig.Total}}</span></div>
+    <div><span class="k">Files</span><span class="v{{if eq .Sig.Files 0}} zero{{end}}">{{n .Sig.Files}}</span></div>
+    <div><span class="k">First seen</span><span class="v">{{utc .Sig.FirstSeen}}</span></div>
+    <div><span class="k">Last seen</span><span class="v">{{utc .Sig.LastSeen}}</span></div>
+  </div>
+  {{if not .Sig.Muted}}<div class="mute-form"><input class="input" id="mute-note" type="text" name="note" placeholder="Note (why muted)" aria-label="Mute note" value=""><button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button></div>{{end}}
+</section>
+</div>{{end}}

@@ -1,0 +1,748 @@
+package web
+
+import (
+	"errors"
+	"html/template"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/auth"
+	"github.com/Muath-Hamad/sift/internal/store"
+)
+
+// The analysis page (6.1) and its cross-links (6.2), plus the mute half
+// of 5.6. Every list on the page is driven by the same filter, and every
+// filter lives in the URL: the page is reachable, shareable and
+// back-buttonable with nothing but links and form submissions.
+
+// sigPageSize is how many signature rows one page of a top list holds.
+const sigPageSize = 25
+
+// tagLimit is how many rows the tags panel shows.
+const tagLimit = 10
+
+// excLimit is how many rows the exceptions panel shows.
+const excLimit = 10
+
+// ranges are the presets on the Range select, in order. An empty From
+// means "every submission".
+var ranges = []struct {
+	Key   string
+	Label string
+	Days  int
+}{
+	{"7d", "Last 7 days", 7},
+	{"30d", "Last 30 days", 30},
+	{"90d", "Last 90 days", 90},
+	{"all", "All time", 0},
+}
+
+// defaultRange is what the page opens on (design spec §7.4).
+const defaultRange = "30d"
+
+// filterView is the filter bar's state: what the selects show, and what
+// every link on the page has to carry so the filter survives a click.
+type filterView struct {
+	Platform  string
+	Range     string
+	From, To  string // YYYY-MM-DD; set only for a custom range
+	Version   string
+	OS        string
+	Device    string
+	ShowMuted bool
+	Levels    string // letters, "" = every level
+	Section   int    // 0 logger, 1 logcat, store.SectionAny
+	Sort      string // "files" | "total"
+	Page      int
+
+	Options store.AnalysisOptions
+	Ranges  []rangeOption
+}
+
+type rangeOption struct {
+	Key, Label string
+	Current    bool
+}
+
+// Filtered reports whether the admin narrowed anything, so the empty
+// states can offer to clear it.
+func (f *filterView) Filtered() bool {
+	return f.Platform != "" || f.Version != "" || f.OS != "" || f.Device != "" ||
+		f.From != "" || f.To != "" || (f.Range != "" && f.Range != "all")
+}
+
+// values is the filter as query parameters, with the defaults left out so
+// a plain /analysis link stays plain.
+func (f *filterView) values() url.Values {
+	q := url.Values{}
+	set := func(k, v, def string) {
+		if v != def {
+			q.Set(k, v)
+		}
+	}
+	set("platform", f.Platform, "")
+	set("range", f.Range, defaultRange)
+	set("from", f.From, "")
+	set("to", f.To, "")
+	set("version", f.Version, "")
+	set("os", f.OS, "")
+	set("device", f.Device, "")
+	if f.ShowMuted {
+		q.Set("show_muted", "1")
+	}
+	set("levels", f.Levels, defaultLevels)
+	if f.Section != 0 {
+		q.Set("section", sectionKey(f.Section))
+	}
+	return q
+}
+
+// link builds a URL that carries the whole filter, plus any overrides
+// given as key/value pairs. An empty value removes the parameter.
+func (f *filterView) link(path string, kv ...string) string {
+	q := f.values()
+	for i := 0; i+1 < len(kv); i += 2 {
+		if kv[i+1] == "" {
+			q.Del(kv[i])
+		} else {
+			q.Set(kv[i], kv[i+1])
+		}
+	}
+	if len(q) == 0 {
+		return path
+	}
+	return path + "?" + q.Encode()
+}
+
+// Analysis is the "back to the list" link the signature page needs.
+func (f *filterView) Analysis() string { return f.link("/analysis") }
+
+// DefaultRange is what the Range select falls back to when the URL says
+// nothing, so analysis.js can restore the bar from the URL alone.
+func (f *filterView) DefaultRange() string { return defaultRange }
+
+// defaultLevels is §14's default for the top lists: warnings and errors.
+// The page is called "Recurring problems", not "recurring lines".
+const defaultLevels = "WE"
+
+func sectionKey(n int) string {
+	switch n {
+	case 1:
+		return "logcat"
+	case store.SectionAny:
+		return "all"
+	default:
+		return "logger"
+	}
+}
+
+func sectionFromKey(s string) int {
+	switch s {
+	case "logcat":
+		return 1
+	case "all":
+		return store.SectionAny
+	default:
+		return 0
+	}
+}
+
+// readFilter turns the query string into the store filter and the view.
+// Anything unparseable falls back to the default rather than failing: a
+// hand-edited URL should still show a page.
+func (s *Server) readFilter(r *http.Request) (store.AnalysisFilter, *filterView) {
+	q := r.URL.Query()
+	v := &filterView{
+		Platform:  pick(q.Get("platform"), "android", "ios"),
+		Range:     q.Get("range"),
+		From:      day(q.Get("from")),
+		To:        day(q.Get("to")),
+		Version:   trim(q.Get("version")),
+		OS:        trim(q.Get("os")),
+		Device:    trim(q.Get("device")),
+		ShowMuted: q.Get("show_muted") == "1",
+		Levels:    levelSet(q.Get("levels")),
+		Section:   sectionFromKey(q.Get("section")),
+		Sort:      pick(q.Get("sort"), "files", "total"),
+		Page:      1,
+	}
+	if !q.Has("levels") {
+		v.Levels = defaultLevels
+	}
+	if v.Sort == "" {
+		v.Sort = "files"
+	}
+	if n, err := strconv.Atoi(q.Get("page")); err == nil && n > 1 {
+		v.Page = n
+	}
+	if v.Range == "" {
+		v.Range = defaultRange
+	}
+	if !knownRange(v.Range) {
+		v.Range = defaultRange
+	}
+	if v.From != "" || v.To != "" {
+		v.Range = "" // a custom window wins over the preset
+	}
+
+	f := store.AnalysisFilter{
+		Platform:  v.Platform,
+		Version:   v.Version,
+		OS:        v.OS,
+		Device:    v.Device,
+		ShowMuted: v.ShowMuted,
+	}
+	f.From, f.To = window(v, time.Now())
+
+	for _, rg := range ranges {
+		v.Ranges = append(v.Ranges, rangeOption{Key: rg.Key, Label: rg.Label, Current: rg.Key == v.Range})
+	}
+	return f, v
+}
+
+// window turns the range preset or the custom dates into epoch bounds.
+// `to` is exclusive and covers the whole named day.
+func window(v *filterView, now time.Time) (from, to int64) {
+	if v.From != "" {
+		if t, err := time.Parse("2006-01-02", v.From); err == nil {
+			from = t.UnixMilli()
+		}
+	}
+	if v.To != "" {
+		if t, err := time.Parse("2006-01-02", v.To); err == nil {
+			to = t.AddDate(0, 0, 1).UnixMilli()
+		}
+	}
+	if from != 0 || to != 0 {
+		return from, to
+	}
+	for _, rg := range ranges {
+		if rg.Key == v.Range && rg.Days > 0 {
+			return now.AddDate(0, 0, -rg.Days).UnixMilli(), 0
+		}
+	}
+	return 0, 0
+}
+
+func knownRange(k string) bool {
+	for _, rg := range ranges {
+		if rg.Key == k {
+			return true
+		}
+	}
+	return false
+}
+
+func pick(v string, allowed ...string) string {
+	for _, a := range allowed {
+		if v == a {
+			return v
+		}
+	}
+	return ""
+}
+
+func trim(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) > 120 {
+		return v[:120]
+	}
+	return v
+}
+
+// day keeps a YYYY-MM-DD parameter only when it is one.
+func day(v string) string {
+	if _, err := time.Parse("2006-01-02", v); err != nil {
+		return ""
+	}
+	return v
+}
+
+// levelSet keeps the known level letters in a stable order.
+func levelSet(v string) string {
+	var b strings.Builder
+	for _, l := range "VDIWEF" {
+		if strings.ContainsRune(v, l) {
+			b.WriteRune(l)
+		}
+	}
+	return b.String()
+}
+
+// ---------------------------------------------------------------- rows
+
+// sigRow is one row of a top list, with everything the template needs
+// pre-built: the link that carries the filter, the display text with its
+// placeholders marked, and the mute action.
+type sigRow struct {
+	store.SignatureStat
+	Href      string
+	MuteURL   string
+	UnmuteURL string
+	Text      template.HTML // shortened, placeholders marked — for a table cell
+	Full      template.HTML // the whole normalized form, placeholders marked
+	Title     string
+}
+
+func (f *filterView) row(st store.SignatureStat) sigRow {
+	id := strconv.FormatInt(st.ID, 10)
+	return sigRow{
+		SignatureStat: st,
+		Href:          f.link("/signatures/" + id),
+		MuteURL:       f.link("/signatures/" + id + "/mute"),
+		UnmuteURL:     f.link("/signatures/" + id + "/unmute"),
+		Text:          sigText(shorten(st.Normalized)),
+		Full:          sigText(st.Normalized),
+		Title:         st.Normalized,
+	}
+}
+
+func (f *filterView) rows(stats []store.SignatureStat) []sigRow {
+	out := make([]sigRow, 0, len(stats))
+	for _, st := range stats {
+		out = append(out, f.row(st))
+	}
+	return out
+}
+
+// sigList is the "Recurring problems" block: its rows, its sort toggle,
+// its pager, and the sentence to show when it is empty.
+type sigList struct {
+	Rows []sigRow
+	Sort string
+	Page int
+	More bool
+	// the sort toggle: the fragment to fetch and the page URL to push
+	FilesURL     string
+	TotalURL     string
+	FilesPushURL string
+	TotalPushURL string
+	PrevURL      string
+	NextURL      string
+	Empty        string
+	Action       string // href of the button under an empty state
+	Label        string
+}
+
+// ------------------------------------------------------------ the page
+
+type analysisPage struct {
+	pageData
+	F          *filterView
+	Summary    store.AnalysisSummary
+	Signatures sigList
+	Exceptions []sigRow
+	Tags       []store.TagStat
+	Versions   []versionRow
+}
+
+type versionRow struct {
+	store.VersionStat
+	Href    string
+	Current bool
+}
+
+// analysis renders GET /analysis (§10). Every number on it comes from the
+// same filter; the lists below the panel are §14's queries.
+func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
+	f, v := s.readFilter(r)
+	ctx := r.Context()
+	db := s.deps.DB
+
+	p := analysisPage{
+		pageData: pageData{
+			Title:   "Analysis",
+			Nav:     "analysis",
+			Version: s.deps.Version,
+			CSRF:    auth.CSRFToken(auth.TokenFromContext(ctx)),
+		},
+		F: v,
+	}
+	var err error
+	if p.Summary, err = db.Summary(ctx, f); err != nil {
+		s.fail(w, "Could not count the submissions in this range.", err)
+		return
+	}
+	if v.Options, err = db.FilterOptions(ctx); err != nil {
+		s.fail(w, "Could not read the list of versions and devices.", err)
+		return
+	}
+	list, err := s.signatureList(r, f, v)
+	if err != nil {
+		s.fail(w, "Could not load the recurring problems.", err)
+		return
+	}
+	p.Signatures = list
+
+	exc, _, err := db.TopSignatures(ctx, f, store.SignatureQuery{
+		Section: store.SectionAny, Exceptions: true, Limit: excLimit,
+	})
+	if err != nil {
+		s.fail(w, "Could not load the exceptions.", err)
+		return
+	}
+	p.Exceptions = v.rows(exc)
+
+	if p.Tags, err = db.TopTags(ctx, f, tagLimit); err != nil {
+		s.fail(w, "Could not load the tags.", err)
+		return
+	}
+	versions, err := db.VersionTable(ctx, f)
+	if err != nil {
+		s.fail(w, "Could not load the version table.", err)
+		return
+	}
+	for _, ver := range versions {
+		row := versionRow{VersionStat: ver, Current: ver.Version == v.Version}
+		if row.Current {
+			row.Href = v.link("/analysis", "version", "", "page", "")
+		} else {
+			row.Href = v.link("/analysis", "version", ver.Version, "page", "")
+		}
+		p.Versions = append(p.Versions, row)
+	}
+	s.renderPage(w, "analysis", p)
+}
+
+// analysisSignatures answers GET /analysis/signatures — the top-signature
+// fragment behind the by files / by occurrences toggle and the pager.
+func (s *Server) analysisSignatures(w http.ResponseWriter, r *http.Request) {
+	f, v := s.readFilter(r)
+	list, err := s.signatureList(r, f, v)
+	if err != nil {
+		s.fail(w, "Could not load the recurring problems.", err)
+		return
+	}
+	s.renderFragment(w, "signatures-list", list)
+}
+
+// signatureList runs the top-signature query and wraps it in everything
+// the fragment needs.
+func (s *Server) signatureList(r *http.Request, f store.AnalysisFilter, v *filterView) (sigList, error) {
+	q := store.SignatureQuery{
+		Levels:      v.Levels,
+		Section:     v.Section,
+		SortByTotal: v.Sort == "total",
+		Limit:       sigPageSize,
+		Offset:      (v.Page - 1) * sigPageSize,
+	}
+	stats, more, err := s.deps.DB.TopSignatures(r.Context(), f, q)
+	if err != nil {
+		return sigList{}, err
+	}
+	list := sigList{
+		Rows:         v.rows(stats),
+		Sort:         v.Sort,
+		Page:         v.Page,
+		More:         more,
+		FilesURL:     v.link("/analysis/signatures", "sort", "", "page", ""),
+		TotalURL:     v.link("/analysis/signatures", "sort", "total", "page", ""),
+		FilesPushURL: v.link("/analysis", "sort", "", "page", ""),
+		TotalPushURL: v.link("/analysis", "sort", "total", "page", ""),
+	}
+	if more {
+		list.NextURL = v.link("/analysis/signatures", "sort", sortParam(v.Sort), "page", strconv.Itoa(v.Page+1))
+	}
+	if v.Page > 1 {
+		list.PrevURL = v.link("/analysis/signatures", "sort", sortParam(v.Sort), "page", pageParam(v.Page-1))
+	}
+	if len(list.Rows) == 0 {
+		switch {
+		case v.Filtered():
+			list.Empty = "No recurring problems match these filters."
+			list.Action, list.Label = "/analysis?range=all", "Clear filters"
+		default:
+			list.Empty = "No reports yet. Drop a zip to get started."
+			list.Action, list.Label = "/", "Upload reports"
+		}
+	}
+	return list, nil
+}
+
+func sortParam(sort string) string {
+	if sort == "total" {
+		return "total"
+	}
+	return ""
+}
+
+func pageParam(n int) string {
+	if n <= 1 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}
+
+// -------------------------------------------------------- signature page
+
+type signaturePage struct {
+	pageData
+	F        *filterView
+	Head     signatureHead
+	Versions []store.SignatureVersion
+	Devices  []store.SignatureDevice
+	Subs     []signatureSubRow
+}
+
+type signatureSubRow struct {
+	store.SignatureSubmission
+	OpenURL string
+	Span    string
+}
+
+// signature renders GET /signatures/{id}: the sample, the breakdowns, and
+// the submissions the signature occurs in, each with a link that opens
+// the viewer at its first line with the search pre-filled (6.2).
+func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
+	id, ok := signatureID(r)
+	if !ok {
+		s.notFound(w, "There is no signature with that id.")
+		return
+	}
+	f, v := s.readFilter(r)
+	ctx := r.Context()
+	db := s.deps.DB
+
+	st, err := db.SignatureStatFor(ctx, id, f)
+	if errors.Is(err, store.ErrNotFound) {
+		s.notFound(w, "There is no signature with that id.")
+		return
+	}
+	if err != nil {
+		s.fail(w, "Could not load the signature.", err)
+		return
+	}
+
+	head, err := s.head(r, v, *st)
+	if err != nil {
+		s.fail(w, "Could not read the signature's events.", err)
+		return
+	}
+	p := signaturePage{
+		pageData: pageData{
+			Title:   st.Tag,
+			Nav:     "analysis",
+			Version: s.deps.Version,
+			CSRF:    auth.CSRFToken(auth.TokenFromContext(ctx)),
+		},
+		F:    v,
+		Head: head,
+	}
+	if p.Versions, err = db.SignatureByVersion(ctx, id, f); err != nil {
+		s.fail(w, "Could not break the signature down by version.", err)
+		return
+	}
+	if p.Devices, err = db.SignatureByDevice(ctx, id, f); err != nil {
+		s.fail(w, "Could not break the signature down by device.", err)
+		return
+	}
+	subs, err := db.SignatureSubmissions(ctx, id, f, 50)
+	if err != nil {
+		s.fail(w, "Could not list the submissions this signature occurs in.", err)
+		return
+	}
+	for _, sub := range subs {
+		row := signatureSubRow{SignatureSubmission: sub, OpenURL: openAt(sub, *st)}
+		row.Span = fmtSpan(&row.Submission)
+		p.Subs = append(p.Subs, row)
+	}
+	s.renderPage(w, "signature", p)
+}
+
+// openAt builds the viewer link for one occurrence: the tab the signature
+// lives in, the line to land on, and the search the viewer pre-fills.
+// viewer.js reads all three (`tab`, `line`, `q`).
+func openAt(sub store.SignatureSubmission, st store.SignatureStat) string {
+	q := url.Values{}
+	if st.Section == 1 {
+		q.Set("tab", "logcat")
+	} else {
+		q.Set("tab", "log")
+	}
+	q.Set("line", strconv.FormatInt(sub.FirstLine, 10))
+	if s := searchFor(st); s != "" {
+		q.Set("q", s)
+	}
+	return "/submissions/" + sub.ID + "?" + q.Encode()
+}
+
+// searchFor is what the viewer's search box is pre-filled with. The tag
+// is the one part of a signature that is literal in every submission —
+// the sample's values (durations, ids, counts) are whatever the first
+// report happened to contain, so searching for them would find nothing in
+// the others. When there is no tag, the sample's first line is the next
+// best literal.
+func searchFor(st store.SignatureStat) string {
+	if t := strings.TrimSpace(st.Tag); len(t) >= 2 {
+		return t
+	}
+	line, _, _ := strings.Cut(st.Sample, "\n")
+	line = strings.TrimSpace(line)
+	if len(line) > 60 {
+		line = strings.TrimSpace(line[:60])
+	}
+	return line
+}
+
+func signatureID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
+// ------------------------------------------------------------ mute (5.6)
+
+// signatureMute and signatureUnmute set signatures.muted (§8.5). Nothing
+// is deleted; the events that point at the signature are hidden by the
+// events tab, which reads the same flag.
+func (s *Server) signatureMute(w http.ResponseWriter, r *http.Request) {
+	s.setMuted(w, r, true)
+}
+
+func (s *Server) signatureUnmute(w http.ResponseWriter, r *http.Request) {
+	s.setMuted(w, r, false)
+}
+
+func (s *Server) setMuted(w http.ResponseWriter, r *http.Request, muted bool) {
+	id, ok := signatureID(r)
+	if !ok {
+		s.notFound(w, "There is no signature with that id.")
+		return
+	}
+	note := ""
+	if muted {
+		note = strings.TrimSpace(r.FormValue("note"))
+		if len(note) > 500 {
+			note = note[:500]
+		}
+	}
+	err := s.deps.DB.SetSignatureMuted(r.Context(), id, muted, note)
+	if errors.Is(err, store.ErrNotFound) {
+		s.notFound(w, "There is no signature with that id.")
+		return
+	}
+	if err != nil {
+		s.fail(w, "Could not save the mute.", err)
+		return
+	}
+
+	f, v := s.readFilter(r)
+	st, err := s.deps.DB.SignatureStatFor(r.Context(), id, f)
+	if err != nil {
+		s.fail(w, "The mute was saved but the row could not be redrawn; reload the page.", err)
+		return
+	}
+	w.Header().Set("HX-Trigger", "signature-updated")
+
+	// The signature page swaps its whole head; a row in a top list swaps
+	// itself, and disappears when it no longer belongs in the list.
+	if r.URL.Query().Get("from") == "signature" {
+		head, err := s.head(r, v, *st)
+		if err != nil {
+			s.fail(w, "The mute was saved but the panel could not be redrawn; reload the page.", err)
+			return
+		}
+		s.renderFragment(w, "signature-head", head)
+		return
+	}
+	if st.Muted && !v.ShowMuted {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		return
+	}
+	s.renderFragment(w, "signature-row", v.row(*st))
+}
+
+// head builds the signature page's title row and panel, which the mute
+// and unmute actions swap in place.
+func (s *Server) head(r *http.Request, v *filterView, st store.SignatureStat) (signatureHead, error) {
+	kind, severity, err := s.deps.DB.SignatureEvent(r.Context(), st.ID)
+	if err != nil {
+		return signatureHead{}, err
+	}
+	if kind == "" {
+		kind = "log line"
+		if st.IsException {
+			kind = "exception"
+		}
+	}
+	id := strconv.FormatInt(st.ID, 10)
+	return signatureHead{
+		F:         v,
+		Sig:       v.row(st),
+		Kind:      kind,
+		Severity:  severity,
+		CSRF:      auth.CSRFToken(auth.TokenFromContext(r.Context())),
+		MuteURL:   v.link("/signatures/"+id+"/mute", "from", "signature"),
+		UnmuteURL: v.link("/signatures/"+id+"/unmute", "from", "signature"),
+	}, nil
+}
+
+// signatureHead is the fragment the signature page's mute button swaps:
+// the title row, the muted notice and the panel.
+type signatureHead struct {
+	F         *filterView
+	Sig       sigRow
+	Kind      string
+	Severity  string
+	CSRF      string
+	MuteURL   string // carries from=signature so the answer is this fragment
+	UnmuteURL string
+}
+
+// ------------------------------------------------------- display helpers
+
+// phRe matches the normalizer's placeholder tokens (§8.1), which the
+// design shows in --fg-2 so the real text stands out.
+var phRe = regexp.MustCompile(`<(?:n|dur|hex|uuid|job|recipient|email|domain|scrub)>`)
+
+// sigText marks the placeholders in a normalized signature. Everything is
+// escaped; only the spans this function writes are markup.
+func sigText(s string) template.HTML {
+	var b strings.Builder
+	last := 0
+	for _, m := range phRe.FindAllStringIndex(s, -1) {
+		b.WriteString(template.HTMLEscapeString(s[last:m[0]]))
+		b.WriteString(`<span class="ph">`)
+		b.WriteString(template.HTMLEscapeString(s[m[0]:m[1]]))
+		b.WriteString(`</span>`)
+		last = m[1]
+	}
+	b.WriteString(template.HTMLEscapeString(s[last:]))
+	return template.HTML(b.String()) //nolint:gosec // every span is written here; the rest is escaped
+}
+
+// pkgRe matches a dotted Java name, so shorten can keep its last segment.
+var pkgRe = regexp.MustCompile(`[\w$]+(?:\.[\w$]+)+`)
+
+// shorten makes an exception signature readable in one table cell:
+// "exc: org.…PushNetworkException <- java.net.SocketTimeoutException @
+// org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment"
+// becomes "exc: PushNetworkException <- SocketTimeoutException @
+// …retrieveAttachment". The full text stays in the cell's title.
+func shorten(s string) string {
+	if !strings.HasPrefix(s, "exc: ") {
+		return s
+	}
+	chain, frame, hasFrame := strings.Cut(s, " @ ")
+	chain = pkgRe.ReplaceAllStringFunc(chain, lastSegment)
+	if !hasFrame {
+		return chain
+	}
+	if i := strings.LastIndexByte(frame, '.'); i >= 0 {
+		frame = "…" + frame[i+1:]
+	}
+	return chain + " @ " + frame
+}
+
+func lastSegment(s string) string {
+	if i := strings.LastIndexByte(s, '.'); i >= 0 {
+		return s[i+1:]
+	}
+	return s
+}
