@@ -116,8 +116,11 @@ func FuzzLoggerLine(f *testing.F) {
 			if l.Level > parse.LevelE || !utf8.ValidString(l.Tag) && utf8.ValidString(s) {
 				t.Errorf("bad parse of %q: %+v", s, l)
 			}
-			if len(l.Thread) > 5 {
-				t.Errorf("thread longer than 5: %q", l.Thread)
+			// §6.4's thread column is five characters wide, and the
+			// grammar's (.{5}) counts runes; a five-rune thread is longer
+			// than five bytes, which the fuzzer found and is not a fault.
+			if n := utf8.RuneCountInString(l.Thread); n > 5 {
+				t.Errorf("thread longer than 5 characters: %q (%d)", l.Thread, n)
 			}
 		}
 	})

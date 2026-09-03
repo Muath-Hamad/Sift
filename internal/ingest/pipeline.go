@@ -69,6 +69,26 @@ func (p *Pipeline) Start(ctx context.Context) error {
 		p.wg.Add(1)
 		go p.worker(ctx, i)
 	}
+
+	// A process killed mid-write can leave a ready submission with a
+	// truncated or missing sidecar (§17, task 7.2). The sweep costs one
+	// 32-byte header read per ready submission, so it runs in the
+	// background rather than delaying the listener, and only a genuinely
+	// broken index costs a reparse.
+	p.wg.Add(1)
+	go func() {
+		defer p.wg.Done()
+		checked, rebuilt, err := p.VerifyIndexes(ctx)
+		if err != nil {
+			slog.Warn("checking sidecar indexes at startup", "err", err)
+		}
+		if rebuilt > 0 {
+			slog.Info("rebuilt sidecar indexes at startup", "checked", checked, "rebuilt", rebuilt)
+		} else {
+			slog.Debug("sidecar indexes checked at startup", "checked", checked)
+		}
+	}()
+
 	p.Wake()
 	return nil
 }

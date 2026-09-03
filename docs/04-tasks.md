@@ -348,8 +348,8 @@ Acceptance: URLs round-trip all filters; back button restores state.
 Acceptance: all within §17 budgets, or a documented decision explaining the miss.
 
 ### 7.2 Robustness
-- [ ] Startup with a corrupted `log.idx` rebuilds it; disk-full simulation leaves no partial files; SIGTERM during parse leaves the job `queued` and it resumes.
-- [ ] Fuzz corpora committed for line parsers and banner matcher.
+- [x] Startup with a corrupted `log.idx` rebuilds it; disk-full simulation leaves no partial files; SIGTERM during parse leaves the job `queued` and it resumes.
+- [x] Fuzz corpora committed for line parsers and banner matcher.
 
 ### 7.3 Settings page and housekeeping
 - [x] `/settings`: effective config (redacted), storage usage (DB size, files size, counts), version/build hash, "rescan all", "rebuild missing indexes".
