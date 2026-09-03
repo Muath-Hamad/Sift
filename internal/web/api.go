@@ -227,10 +227,11 @@ func (s *Server) openIndex(r *http.Request, id, dir string) (*files.Index, error
 	return files.OpenIndex(p)
 }
 
-// eventsByLine maps every line covered by a non-dismissed event in this
-// section to the event ids, for the gutter.
+// eventsByLine maps every line covered by an event this section shows by
+// default — not dismissed, not on a muted signature — to the event ids,
+// for the gutter.
 func (s *Server) eventsByLine(r *http.Request, id string, section int) map[int][]int64 {
-	evs, _, err := s.deps.DB.EventsFor(r.Context(), id, false)
+	evs, _, err := s.deps.DB.EventsFor(r.Context(), id, store.EventFilter{})
 	if err != nil {
 		slog.Warn("events for lines api", "id", id, "err", err)
 		return nil

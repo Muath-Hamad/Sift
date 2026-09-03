@@ -16,3 +16,46 @@
 </div>{{end}}
 
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
+
+{{/* events tab, dismiss (5.6) — the full-width Events tab list, with the
+     dismiss and restore actions. The compact list docked beside the
+     viewer is "events-panel" in submission.html. */}}
+{{define "events-list"}}{{if .OOB}}<span hx-swap-oob="innerHTML:#events-tab-button .count">{{.DefaultCount}}</span>{{end}}<div class="events events-tab" id="events-tab" data-fragment="events-list" data-submission="{{.ID}}">
+  <div class="events-head">
+    <span>Events <span class="mono{{if not .Events}} dim{{end}}">{{len .Events}}</span></span>
+  </div>
+  {{if .Events}}
+  <div class="events-list">
+    {{range .Events}}
+    <div class="event event-row{{if .Dismissed}} dismissed{{end}}{{if .Muted}} muted-row{{end}}" data-event-row="{{.ID}}"{{if .LineStart}} data-line="{{.LineStart}}"{{end}}>
+      <span class="kind">
+        <span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>
+        {{if eq .Kind "rule"}}rule “{{.RuleName}}”{{else}}{{.Kind}}{{if .RuleName}} <span class="dim">· {{.RuleName}}</span>{{end}}{{end}}
+        {{if .Muted}}<span class="badge badge-count">muted signature</span>{{end}}
+      </span>
+      {{if .LineStart}}<button class="line" type="button" data-event="{{.ID}}" data-line="{{.LineStart}}" data-section="{{.Section}}" title="Open the log at line {{.LineStart}}">line {{.LineStart}}</button>{{else}}<span class="line dim">whole section</span>{{end}}
+      <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
+      <span class="event-actions">
+        {{if .Dismissed}}
+        {{if .DismissNote}}<span class="note">“{{.DismissNote}}”</span>{{end}}
+        <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/undismiss{{$.Query}}" hx-target="#events-tab" hx-swap="outerHTML">Restore</button>
+        {{else}}
+        <input class="input note-input" type="text" name="note" maxlength="200" placeholder="Note (optional)" aria-label="Why this event is dismissed">
+        <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/dismiss{{$.Query}}" hx-include="closest .event" hx-target="#events-tab" hx-swap="outerHTML">Dismiss</button>
+        {{end}}
+      </span>
+    </div>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="empty pad">No problems detected.</div>
+  {{end}}
+  {{if or .Counts.HiddenDismissed .Counts.HiddenMuted .ShownDismissed .ShownMuted}}
+  <div class="foot">
+    {{if .Counts.HiddenDismissed}}<span>{{.Counts.HiddenDismissed}} dismissed {{plural .Counts.HiddenDismissed "event" "events"}} hidden — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL true .ShowMuted}}" hx-target="#events-tab" hx-swap="outerHTML">Show</button></span>
+    {{else if .ShownDismissed}}<span>{{.ShownDismissed}} dismissed {{plural .ShownDismissed "event" "events"}} shown — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL false .ShowMuted}}" hx-target="#events-tab" hx-swap="outerHTML">Hide</button></span>{{end}}
+    {{if .Counts.HiddenMuted}}<span>{{.Counts.HiddenMuted}} {{plural .Counts.HiddenMuted "event" "events"}} on muted signatures hidden — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL .ShowDismissed true}}" hx-target="#events-tab" hx-swap="outerHTML">Show</button></span>
+    {{else if .ShownMuted}}<span>{{.ShownMuted}} {{plural .ShownMuted "event" "events"}} on muted signatures shown — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL .ShowDismissed false}}" hx-target="#events-tab" hx-swap="outerHTML">Hide</button></span>{{end}}
+  </div>
+  {{end}}
+</div>{{end}}

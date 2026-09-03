@@ -105,6 +105,12 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("GET /submissions/{id}/download", deps.Auth(http.HandlerFunc(s.submissionDownload)))
 		s.mux.Handle("GET /submissions/{id}/delete-confirm", deps.Auth(http.HandlerFunc(s.submissionDeleteConfirm)))
 		s.mux.Handle("DELETE /submissions/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.submissionDelete))))
+
+		// events tab, dismiss (5.6)
+		s.mux.Handle("GET /submissions/{id}/events", deps.Auth(http.HandlerFunc(s.events)))
+		s.mux.Handle("POST /events/{id}/dismiss", deps.Auth(auth.CSRF(http.HandlerFunc(s.eventDismiss))))
+		s.mux.Handle("POST /events/{id}/undismiss", deps.Auth(auth.CSRF(http.HandlerFunc(s.eventUndismiss))))
+
 		if deps.Pipeline != nil {
 			// upload verifies CSRF itself: the token is a multipart part
 			s.mux.Handle("POST /submissions", deps.Auth(http.HandlerFunc(s.upload)))

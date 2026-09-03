@@ -51,7 +51,7 @@
 <div class="tabs" role="tablist" id="tabs">
   <button role="tab" type="button" data-tab="log" aria-selected="{{if eq .Tab "log"}}true{{else}}false{{end}}">Log</button>
   {{if .HasLogcat}}<button role="tab" type="button" data-tab="logcat" aria-selected="{{if eq .Tab "logcat"}}true{{else}}false{{end}}">Logcat</button>{{end}}
-  <button role="tab" type="button" data-tab="events" aria-selected="{{if eq .Tab "events"}}true{{else}}false{{end}}">Events <span class="count">{{len .Events}}</span></button>
+  <button role="tab" type="button" id="events-tab-button" data-tab="events" aria-selected="{{if eq .Tab "events"}}true{{else}}false{{end}}">Events <span class="count">{{.EventsTab.DefaultCount}}</span></button>
   <button role="tab" type="button" data-tab="sections" aria-selected="{{if eq .Tab "sections"}}true{{else}}false{{end}}">Sections <span class="count">{{len .Sections}}</span></button>
   <button role="tab" type="button" data-tab="jobs" aria-selected="{{if eq .Tab "jobs"}}true{{else}}false{{end}}">Jobs <span class="count">{{len .Jobs}}</span></button>
   <button role="tab" type="button" data-tab="metrics" aria-selected="{{if eq .Tab "metrics"}}true{{else}}false{{end}}">Metrics <span class="count">{{.MetricEvents}}</span></button>
@@ -98,7 +98,7 @@
 </div>
 
 <div class="tabpanel" data-panel="events"{{if ne .Tab "events"}} hidden{{end}}>
-  {{template "events-panel" .}}
+  {{template "events-list" .EventsTab}}
 </div>
 
 <div class="tabpanel" data-panel="sections"{{if ne .Tab "sections"}} hidden{{end}}>
@@ -167,18 +167,20 @@
 {{end}}
 {{end}}
 
+{{/* The compact list docked beside the viewer. It shows exactly what the
+     gutter shows — never a dismissed event, never one on a muted
+     signature — and sends the admin to the Events tab to change that. */}}
 {{define "events-panel"}}
-<aside class="events" data-fragment="events-list" aria-label="Events">
+<aside class="events" data-fragment="events-panel" aria-label="Events">
   <div class="events-head">
     <span>Events <span class="mono{{if not .Events}} dim{{end}}">{{len .Events}}</span></span>
-    {{if .DismissedHidden}}<label class="check"><input type="checkbox" data-show-dismissed>Show dismissed</label>{{end}}
   </div>
   {{if .Events}}
   <div class="events-list">
     {{range .Events}}
-    <button class="event{{if .Dismissed}} dismissed{{end}}" type="button" data-event="{{.ID}}" data-line="{{.LineStart}}" data-section="{{.Section}}">
+    <button class="event" type="button" data-event="{{.ID}}"{{if .LineStart}} data-line="{{.LineStart}}"{{end}} data-section="{{.Section}}">
       <span class="kind"><span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{if eq .Kind "rule"}}rule “{{.RuleName}}”{{else}}{{.Kind}}{{end}}</span>
-      <span class="line">line {{.LineStart}}</span>
+      <span class="line">{{if .LineStart}}line {{.LineStart}}{{else}}whole section{{end}}</span>
       <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
     </button>
     {{end}}
@@ -186,6 +188,10 @@
   {{else}}
   <div class="empty pad">No problems detected.</div>
   {{end}}
-  {{if .DismissedHidden}}<div class="foot">{{.DismissedHidden}} dismissed {{plural .DismissedHidden "event" "events"}} hidden</div>{{end}}
+  {{if or .Counts.HiddenDismissed .Counts.HiddenMuted}}<div class="foot">
+    {{if .Counts.HiddenDismissed}}<span>{{.Counts.HiddenDismissed}} dismissed {{plural .Counts.HiddenDismissed "event" "events"}} hidden</span>{{end}}
+    {{if .Counts.HiddenMuted}}<span>{{.Counts.HiddenMuted}} {{plural .Counts.HiddenMuted "event" "events"}} on muted signatures hidden</span>{{end}}
+    <button class="btn btn-quiet btn-sm" type="button" data-goto-tab="events">Show</button>
+  </div>{{end}}
 </aside>
 {{end}}

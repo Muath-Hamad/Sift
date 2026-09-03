@@ -7,7 +7,7 @@ import (
 )
 
 // Event is one detected problem on a submission, with its rule's name
-// joined in for display.
+// joined in for display and its signature's mute flag.
 type Event struct {
 	ID          int64
 	RuleID      int64
@@ -22,38 +22,114 @@ type Event struct {
 	Summary     string
 	Dismissed   bool
 	DismissNote string
+	Muted       bool // this event's signature is muted (§8.5)
 }
 
-// EventsFor returns a submission's events in line order. Dismissed events
-// are included only when includeDismissed is set; DismissedCount says how
-// many were left out so the UI can offer to show them.
-func (d *DB) EventsFor(ctx context.Context, id string, includeDismissed bool) (events []Event, dismissedCount int, err error) {
+// EventFilter chooses which of the two normally-hidden kinds of event a
+// list includes. The zero value is the default view: no event the admin
+// dismissed, and none belonging to a muted signature (§8.5).
+type EventFilter struct {
+	ShowDismissed bool
+	ShowMuted     bool
+}
+
+// AllEvents hides nothing — for rescans, tests and anything that has to
+// see every row.
+var AllEvents = EventFilter{ShowDismissed: true, ShowMuted: true}
+
+// EventCounts says how many events a filter left out, so a list can offer
+// "2 dismissed events hidden — Show". An event that is both dismissed and
+// muted counts once, as dismissed: dismissal is the admin's explicit call
+// on that one event.
+type EventCounts struct {
+	HiddenDismissed int
+	HiddenMuted     int
+}
+
+// EventsFor returns a submission's events in line order, filtered by f.
+func (d *DB) EventsFor(ctx context.Context, id string, f EventFilter) (events []Event, counts EventCounts, err error) {
 	rows, err := d.r.QueryContext(ctx, `
 		SELECT e.id, COALESCE(e.rule_id,0), COALESCE(r.name,''), e.kind, e.severity, e.section,
 		       e.line_start, e.line_end, COALESCE(e.ts_ms,0), COALESCE(e.signature_id,0), e.summary,
-		       e.dismissed, COALESCE(e.dismiss_note,'')
-		FROM events e LEFT JOIN rules r ON r.id = e.rule_id
+		       e.dismissed, COALESCE(e.dismiss_note,''), COALESCE(g.muted,0)
+		FROM events e
+		LEFT JOIN rules r ON r.id = e.rule_id
+		LEFT JOIN signatures g ON g.id = e.signature_id
 		WHERE e.submission_id = ?
 		ORDER BY e.line_start, e.id`, id)
 	if err != nil {
-		return nil, 0, err
+		return nil, counts, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var e Event
-		var dismissed int
+		var dismissed, muted int
 		if err := rows.Scan(&e.ID, &e.RuleID, &e.RuleName, &e.Kind, &e.Severity, &e.Section,
-			&e.LineStart, &e.LineEnd, &e.TSMs, &e.SignatureID, &e.Summary, &dismissed, &e.DismissNote); err != nil {
-			return nil, 0, err
+			&e.LineStart, &e.LineEnd, &e.TSMs, &e.SignatureID, &e.Summary, &dismissed, &e.DismissNote, &muted); err != nil {
+			return nil, counts, err
 		}
 		e.Dismissed = dismissed != 0
-		if e.Dismissed && !includeDismissed {
-			dismissedCount++
+		e.Muted = muted != 0
+		switch {
+		case e.Dismissed && !f.ShowDismissed:
+			counts.HiddenDismissed++
+			continue
+		case e.Muted && !f.ShowMuted:
+			counts.HiddenMuted++
 			continue
 		}
 		events = append(events, e)
 	}
-	return events, dismissedCount, rows.Err()
+	return events, counts, rows.Err()
+}
+
+// DismissEvent hides one event and records why. The note may be empty.
+// It returns the event's submission id so the caller can re-render that
+// submission's list, and ErrNotFound when there is no such event.
+func (d *DB) DismissEvent(ctx context.Context, id int64, note string) (submissionID string, err error) {
+	return d.setDismissed(ctx, id, true, note)
+}
+
+// UndismissEvent restores a dismissed event and drops its note.
+func (d *DB) UndismissEvent(ctx context.Context, id int64) (submissionID string, err error) {
+	return d.setDismissed(ctx, id, false, "")
+}
+
+// setDismissed flips events.dismissed. Nothing is ever deleted (§8.5), so
+// this is a plain UPDATE; the read of submission_id shares the write
+// transaction so a concurrent delete cannot leave the caller pointing at
+// a submission that no longer exists.
+func (d *DB) setDismissed(ctx context.Context, id int64, dismissed bool, note string) (string, error) {
+	tx, err := d.w.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	var sub string
+	err = tx.QueryRowContext(ctx, `SELECT submission_id FROM events WHERE id = ?`, id).Scan(&sub)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	var noteArg any
+	if dismissed && note != "" {
+		noteArg = note
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE events SET dismissed = ?, dismiss_note = ? WHERE id = ?`,
+		boolInt(dismissed), noteArg, id); err != nil {
+		return "", err
+	}
+	return sub, tx.Commit()
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // DeleteSubmission removes the row; child rows cascade. It returns

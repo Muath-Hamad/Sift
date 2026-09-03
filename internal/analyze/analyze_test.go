@@ -137,7 +137,7 @@ func TestMockEvents(t *testing.T) {
 	h := newHarness(t)
 	sub := h.ingest(t, "mock.txt", readFile(t, mockPath))
 
-	evs, _, err := h.db.EventsFor(context.Background(), sub.ID, true)
+	evs, _, err := h.db.EventsFor(context.Background(), sub.ID, store.AllEvents)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestSyntheticFixtures(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.file, func(t *testing.T) {
 			sub := h.ingest(t, c.file, readFile(t, filepath.Join("../../testdata/android/synthetic", c.file)))
-			evs, _, err := h.db.EventsFor(context.Background(), sub.ID, true)
+			evs, _, err := h.db.EventsFor(context.Background(), sub.ID, store.AllEvents)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -363,7 +363,7 @@ func TestRescan(t *testing.T) {
 		}
 	}
 	find := func() *store.Event {
-		evs, _, _ := h.db.EventsFor(ctx, sub.ID, true)
+		evs, _, _ := h.db.EventsFor(ctx, sub.ID, store.AllEvents)
 		for _, e := range evs {
 			if e.RuleID == jobFailed {
 				return &e

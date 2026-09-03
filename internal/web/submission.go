@@ -17,22 +17,27 @@ import (
 // submissionPage feeds submission.html.
 type submissionPage struct {
 	pageData
-	S        *store.Submission
-	Heading  string // "Google Pixel 4a · Android 11 · Signal 5.24.7 (927)"
+	S         *store.Submission
+	Heading   string // "Google Pixel 4a · Android 11 · Signal 5.24.7 (927)"
 	HasLogcat bool
-	Tab      string // initial tab
 
 	Sections []sectionView
 	Jobs     []store.Job
 	JobDeps  []string // "JOB::a → JOB::b"
 	Metrics  []store.Metric
-	Events   []store.Event
-	DismissedHidden int
 	Warnings []store.Warning
 
+	// Events is what the viewer's gutter and docked panel show: never a
+	// dismissed event, never one on a muted signature (§8.5). EventsTab
+	// is the same list under the tab's own toggles, which may reveal them.
+	Events    []store.Event
+	Counts    store.EventCounts
+	Tab       string // initial tab
+	EventsTab eventsView
+
 	// Data blocks for viewer.js: thread id → name, and events for the gutter.
-	Threads map[string]string
-	EventsJSON []eventJSON
+	Threads      map[string]string
+	EventsJSON   []eventJSON
 	MetricEvents int
 }
 
@@ -99,6 +104,15 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, "Could not load the submission's details.", err)
 			return
 		}
+		// ?show_dismissed=1 / ?show_muted=1 open the Events tab with what
+		// it normally hides; the viewer's gutter and docked panel keep the
+		// default view either way.
+		if f := eventFilter(r.URL.Query()); f.ShowDismissed || f.ShowMuted {
+			if p.EventsTab, err = s.eventsView(ctx, sub.ID, f); err != nil {
+				s.fail(w, "Could not load this submission's events.", err)
+				return
+			}
+		}
 	}
 	s.renderPage(w, "submission", p)
 }
@@ -124,8 +138,11 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 	if err != nil {
 		return err
 	}
-	if p.Events, p.DismissedHidden, err = db.EventsFor(ctx, id, false); err != nil {
+	if p.Events, p.Counts, err = db.EventsFor(ctx, id, store.EventFilter{}); err != nil {
 		return err
+	}
+	p.EventsTab = eventsView{
+		ID: id, Events: p.Events, Counts: p.Counts, DefaultCount: len(p.Events),
 	}
 	if p.Warnings, err = db.WarningsFor(ctx, id); err != nil {
 		return err

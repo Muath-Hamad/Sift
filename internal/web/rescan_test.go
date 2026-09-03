@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Muath-Hamad/sift/internal/analyze"
+	"github.com/Muath-Hamad/sift/internal/store"
 )
 
 // TestRescanOnMock is the 5.4 web surface: the per-submission rescan
@@ -23,7 +24,7 @@ func TestRescanOnMock(t *testing.T) {
 	s.deps.Pipeline.Analyzer = &analyze.Analyzer{DB: s.deps.DB, Files: s.deps.Files, Registry: s.deps.Pipeline.Registry}
 	id := uploadMock(t, s, c)
 
-	before, _, err := s.deps.DB.EventsFor(ctx, id, true)
+	before, _, err := s.deps.DB.EventsFor(ctx, id, store.AllEvents)
 	if err != nil || len(before) != 3 {
 		t.Fatalf("events after upload = %d (%v)", len(before), err)
 	}
@@ -54,7 +55,7 @@ func TestRescanOnMock(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	after, _, _ := s.deps.DB.EventsFor(ctx, id, true)
+	after, _, _ := s.deps.DB.EventsFor(ctx, id, store.AllEvents)
 	if len(after) != 3 || after[0].ID <= before[len(before)-1].ID {
 		t.Errorf("events after rescan: %+v", after)
 	}

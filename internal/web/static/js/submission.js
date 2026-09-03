@@ -75,9 +75,9 @@ if (sectionList) {
 }
 
 // ---- viewer ----
+let data = {};
 const viewerEl = $("#viewer");
 if (viewerEl) {
-  let data = {};
   try { data = JSON.parse($("#viewer-data")?.textContent || "{}"); } catch {}
   viewer = new Viewer({
     root: viewerEl,
@@ -91,12 +91,12 @@ if (viewerEl) {
   });
   // events in the docked panel and the Events tab both jump the viewer
   document.addEventListener("click", (e) => {
-    const ev = e.target.closest(".event[data-line]");
+    const ev = e.target.closest("[data-event][data-line]");
     if (!ev) return;
     const section = ev.dataset.section === "1" ? "logcat" : "logger";
     showTab(section === "logcat" ? "logcat" : "log", true);
     viewer.jumpToLine(Number(ev.dataset.line), section);
-    for (const x of $$(".event")) x.classList.toggle("sel", x.dataset.event === ev.dataset.event);
+    for (const x of $$("[data-event]")) x.classList.toggle("sel", x.dataset.event === ev.dataset.event);
   });
   // id tokens in the Jobs tab open the related drawer in the log
   document.addEventListener("click", (e) => {
@@ -105,4 +105,69 @@ if (viewerEl) {
     showTab("log", true);
     viewer.openRelated(tok.dataset.idToken);
   });
+}
+
+// ---- events tab, dismiss (5.6) ----
+// "Show" beside the docked panel's hidden count opens the Events tab,
+// where dismissing and restoring happen.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-goto-tab]");
+  if (b) showTab(b.dataset.gotoTab, true);
+});
+
+// A dismiss or restore answers with HX-Trigger: submission-updated and a
+// payload naming the events the default view now shows. The gutter and
+// the docked panel were rendered from the page's data block, so they are
+// brought up to date here rather than by reloading the page.
+document.body.addEventListener("submission-updated", (e) => {
+  const d = e.detail || {};
+  if (!Array.isArray(d.shown)) return;
+  const shown = new Set(d.shown.map(String));
+  const hidden = new Set((data.events || []).map((ev) => String(ev.id)).filter((id) => !shown.has(id)));
+  viewer?.setHiddenEvents(hidden);
+  updateEventsPanel(shown, d);
+});
+
+// updateEventsPanel re-states the docked list beside the viewer: rows the
+// default view no longer shows are hidden, and the head count and foot
+// sentence are rewritten from the server's numbers.
+function updateEventsPanel(shown, d) {
+  const panel = $("#viewer-wrap .events");
+  if (!panel) return;
+  let n = 0;
+  for (const row of $$(".event[data-event]", panel)) {
+    const on = shown.has(row.dataset.event);
+    row.hidden = !on;
+    if (on) n++;
+  }
+  const count = $(".events-head .mono", panel);
+  if (count) {
+    count.textContent = String(n);
+    count.classList.toggle("dim", n === 0);
+  }
+  const sentences = [];
+  if (d.hidden_dismissed) sentences.push(`${d.hidden_dismissed} dismissed ${d.hidden_dismissed === 1 ? "event" : "events"} hidden`);
+  if (d.hidden_muted) sentences.push(`${d.hidden_muted} ${d.hidden_muted === 1 ? "event" : "events"} on muted signatures hidden`);
+  let foot = $(".foot", panel);
+  if (!sentences.length) {
+    foot?.remove();
+    return;
+  }
+  if (!foot) {
+    foot = document.createElement("div");
+    foot.className = "foot";
+    panel.appendChild(foot);
+  }
+  foot.textContent = "";
+  for (const s of sentences) {
+    const span = document.createElement("span");
+    span.textContent = s;
+    foot.appendChild(span);
+  }
+  const show = document.createElement("button");
+  show.className = "btn btn-quiet btn-sm";
+  show.type = "button";
+  show.dataset.gotoTab = "events";
+  show.textContent = "Show";
+  foot.appendChild(show);
 }
