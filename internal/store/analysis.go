@@ -142,6 +142,72 @@ func (d *DB) SetRuleEnabled(ctx context.Context, id int64, enabled bool) error {
 	return nil
 }
 
+// ErrBuiltinRule is what a write to a built-in rule returns. The nine
+// §8.2 detectors are the product's own; the admin may turn one off or
+// clone it, never rewrite or remove it.
+var ErrBuiltinRule = errors.New("built-in rule")
+
+// UpdateRule rewrites a custom rule in place. Validation is the
+// analyzer's job (analyze.Validate); the store writes what it is given,
+// and refuses a built-in with ErrBuiltinRule.
+func (d *DB) UpdateRule(ctx context.Context, r Rule) error {
+	res, err := d.w.ExecContext(ctx, `UPDATE rules SET
+		name = ?, kind = ?, scope = ?, platform = NULLIF(?, ''), level_in = ?,
+		tag_regex = NULLIF(?, ''), msg_regex = NULLIF(?, ''), has_stack = ?,
+		match_continuations = ?, min_count = ?, severity = ?, enabled = ?, updated_at = ?
+		WHERE id = ? AND builtin = 0`,
+		r.Name, r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, nullBool(r.HasStack),
+		b2i(r.MatchContinuations), max(r.MinCount, 1), r.Severity, b2i(r.Enabled), time.Now().UnixMilli(), r.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return d.ruleRefusal(ctx, r.ID)
+	}
+	return nil
+}
+
+// DeleteRule removes a custom rule. Events that named it keep their rows
+// with a null rule_id (§9) until the next rescan drops them. Built-ins
+// are refused with ErrBuiltinRule.
+func (d *DB) DeleteRule(ctx context.Context, id int64) error {
+	res, err := d.w.ExecContext(ctx, `DELETE FROM rules WHERE id = ? AND builtin = 0`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return d.ruleRefusal(ctx, id)
+	}
+	return nil
+}
+
+// ruleRefusal says why a write that named an id changed nothing.
+func (d *DB) ruleRefusal(ctx context.Context, id int64) error {
+	var builtin int
+	err := d.r.QueryRowContext(ctx, `SELECT builtin FROM rules WHERE id = ?`, id).Scan(&builtin)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return ErrNotFound
+	case err != nil:
+		return err
+	case builtin != 0:
+		return ErrBuiltinRule
+	}
+	return ErrNotFound
+}
+
+// CloneRule copies a rule as an editable custom one: "Copy of <name>",
+// the same predicates and platform, enabled, builtin = 0.
+func (d *DB) CloneRule(ctx context.Context, id int64) (int64, error) {
+	r, err := d.GetRule(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	c := *r
+	c.Name, c.Builtin, c.Enabled = "Copy of "+r.Name, false, true
+	return d.InsertRule(ctx, c)
+}
+
 // SignatureOcc is one signature as seen in one submission (§8.1).
 type SignatureOcc struct {
 	Hash        string
@@ -289,10 +355,12 @@ func (d *DB) ReadyIDs(ctx context.Context) ([]string, error) {
 }
 
 // QueueCounts reports how many submissions are queued and parsing, for
-// the jobs fragment.
+// the jobs fragment. SUM over no rows is NULL, and a fresh install has
+// no rows: the rules page's "Apply to existing submissions" is reachable
+// before anything has ever been uploaded, so both sums are coalesced.
 func (d *DB) QueueCounts(ctx context.Context) (queued, parsing int, err error) {
 	err = d.r.QueryRowContext(ctx, `SELECT
-		SUM(CASE WHEN parse_status = 'queued' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN parse_status = 'parsing' THEN 1 ELSE 0 END) FROM submissions`).Scan(&queued, &parsing)
+		COALESCE(SUM(CASE WHEN parse_status = 'queued' THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN parse_status = 'parsing' THEN 1 ELSE 0 END), 0) FROM submissions`).Scan(&queued, &parsing)
 	return queued, parsing, err
 }

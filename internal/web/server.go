@@ -94,8 +94,17 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("GET /{$}", deps.Auth(s.page("submissions")))
 	}
 	s.mux.Handle("GET /analysis", deps.Auth(s.page("analysis")))
-	s.mux.Handle("GET /rules", deps.Auth(s.page("rules")))
 	s.mux.Handle("GET /settings", deps.Auth(s.page("settings")))
+
+	// rules page (5.5). §10's CRUD; built-ins refuse PUT and DELETE.
+	s.mux.Handle("GET /rules", deps.Auth(http.HandlerFunc(s.rulesPage)))
+	if deps.DB != nil {
+		s.mux.Handle("POST /rules", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleCreate))))
+		s.mux.Handle("PUT /rules/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleUpdate))))
+		s.mux.Handle("DELETE /rules/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleDelete))))
+		s.mux.Handle("POST /rules/{id}/toggle", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleToggle))))
+		s.mux.Handle("POST /rules/{id}/clone", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleClone))))
+	}
 
 	// Submission page (4.1) and its actions. State-changing routes sit
 	// behind CSRF as well as the session.

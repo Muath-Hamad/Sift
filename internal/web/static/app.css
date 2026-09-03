@@ -523,3 +523,20 @@ time[data-local] { cursor: default; }
 .upload-row .progress i.full { width: 100%; }
 .drawer-actions { display: flex; gap: var(--s-2); }
 .viewer-toolbar .notice { margin-top: 2px; }
+
+/* rules page (5.5) — the mockup's inline styles as classes */
+/* the row controls are the only way to reach a rule, so they never hide */
+#rules-list .row-actions { white-space: nowrap; }
+#rules-list .row-actions .btn { visibility: visible; }
+#rules-list .row-actions .muted { margin-right: var(--s-2); }
+.rule-editor .chips, .rule-editor .check { height: 30px; }
+.rule-editor .input.num { text-align: left; }
+.rule-editor .select select { width: 100%; }
+.select:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.input[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 1px; }
+/* level chips are checkboxes: toggling them must not need JavaScript */
+.chip-lvl { position: relative; cursor: pointer; }
+.chip-lvl.lvl-F { color: var(--danger); }
+.chip-check { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
+.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: var(--bg-1); border-color: var(--line-0); }
+.chip-lvl:has(.chip-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
