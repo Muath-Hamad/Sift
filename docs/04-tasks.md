@@ -214,7 +214,7 @@ Acceptance: every line in the iOS mock parses or is a marker; fuzzers find no pa
 
 ### 2i.4 iOS crash and exception folding
 Counterpart of 2.6.
-- [ ] Streaming state machine folding a line plus its continuations into one entry, producing `has_stack`, the exception chain, and the top app frame in the same fields Android fills.
+- [x] Streaming state machine folding a line plus its continuations into one entry, producing `has_stack`, the exception chain, and the top app frame in the same fields Android fills.
 
 Acceptance: a crash in the iOS mock folds into exactly one entry with the correct chain and top app frame; the following unrelated line is a separate entry; two back-to-back crashes fold into two entries, not one.
 
