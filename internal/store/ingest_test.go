@@ -140,3 +140,37 @@ func TestInsertSubmissionRecordsLogs(t *testing.T) {
 		t.Errorf("logs survived the submission: %+v", logs)
 	}
 }
+
+// TestFindLogBySHA256: the earliest submission that holds a log wins, and
+// a member recorded as skipped does not count as holding it (2.10).
+func TestFindLogBySHA256(t *testing.T) {
+	ctx := context.Background()
+	db := openTemp(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.FindLogBySHA256(ctx, "aa"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("empty table: %v", err)
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(db.InsertSubmission(ctx, NewSubmission{ID: "01B", UploadedAt: 20, OriginalName: "b", ContainerType: "text", SHA256: "aa", SizeBytes: 1, Platform: "ios",
+		Logs: []NewLog{{Name: "b.log", SHA256: "aa", SizeBytes: 1, LineStart: 1, LineCount: 1}}}))
+	must(db.InsertSubmission(ctx, NewSubmission{ID: "01A", UploadedAt: 10, OriginalName: "a", ContainerType: "zip", SHA256: "whole", SizeBytes: 2, Platform: "ios",
+		Logs: []NewLog{{Name: "a.log", SHA256: "aa", SizeBytes: 1, LineStart: 2, LineCount: 1}, {Name: "c.log", SHA256: "cc", SizeBytes: 1, DuplicateOf: "01Z"}}}))
+	h, err := db.FindLogBySHA256(ctx, "aa")
+	if err != nil || h.SubmissionID != "01A" || h.Name != "a.log" || h.UploadedAt != 10 {
+		t.Errorf("holder of aa = %+v (%v), want the earlier submission", h, err)
+	}
+	if _, err := db.FindLogBySHA256(ctx, "cc"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a skipped member counted as a holder: %v", err)
+	}
+	logs, _ := db.LogsFor(ctx, "01A")
+	if len(logs) != 2 || logs[1].DuplicateOf != "01Z" || logs[1].LineStart != 0 {
+		t.Errorf("logs = %+v", logs)
+	}
+}

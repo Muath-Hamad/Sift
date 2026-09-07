@@ -28,11 +28,12 @@ type NewSubmission struct {
 // the upload's file name for a loose file; the hash and size of its
 // decompressed text; and where it sits in log.txt.
 type NewLog struct {
-	Name      string
-	SHA256    string
-	SizeBytes int64
-	LineStart int
-	LineCount int
+	Name        string
+	SHA256      string
+	SizeBytes   int64
+	LineStart   int
+	LineCount   int
+	DuplicateOf string // set when the member was skipped: the submission that holds it (2.10)
 }
 
 // InsertSubmission records a freshly received upload as queued, with the
@@ -50,10 +51,14 @@ func (d *DB) InsertSubmission(ctx context.Context, s NewSubmission) error {
 		return err
 	}
 	for i, l := range s.Logs {
+		var lineStart, lineCount any = l.LineStart, l.LineCount
+		if l.DuplicateOf != "" {
+			lineStart, lineCount = nil, nil // a skipped member occupies no lines
+		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO submission_logs (submission_id, ordinal, name, sha256, size_bytes, line_start, line_count)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			s.ID, i, l.Name, l.SHA256, l.SizeBytes, l.LineStart, l.LineCount); err != nil {
+			INSERT INTO submission_logs (submission_id, ordinal, name, sha256, size_bytes, line_start, line_count, duplicate_of)
+			VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`,
+			s.ID, i, l.Name, l.SHA256, l.SizeBytes, lineStart, lineCount, l.DuplicateOf); err != nil {
 			return fmt.Errorf("submission log %q: %w", l.Name, err)
 		}
 	}
@@ -71,6 +76,27 @@ type SubmissionLog struct {
 	LineStart   int64
 	LineCount   int64
 	DuplicateOf string
+}
+
+// LogHolder is the submission that already holds a log (2.10).
+type LogHolder struct {
+	SubmissionID string
+	Name         string
+	UploadedAt   int64
+}
+
+// FindLogBySHA256 returns the earliest submission that holds a log with
+// this content hash — as its whole file or as one member — ignoring
+// members that were themselves skipped as duplicates.
+func (d *DB) FindLogBySHA256(ctx context.Context, sha string) (LogHolder, error) {
+	var h LogHolder
+	err := d.r.QueryRowContext(ctx, `SELECT l.submission_id, l.name, s.uploaded_at FROM submission_logs l
+		JOIN submissions s ON s.id = l.submission_id
+		WHERE l.sha256 = ? AND l.duplicate_of IS NULL ORDER BY s.uploaded_at, s.id LIMIT 1`, sha).Scan(&h.SubmissionID, &h.Name, &h.UploadedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return LogHolder{}, ErrNotFound
+	}
+	return h, err
 }
 
 // LogsFor returns a submission's logs in upload order.

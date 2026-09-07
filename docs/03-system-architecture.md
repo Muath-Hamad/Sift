@@ -113,7 +113,7 @@ Zip layout is to be finalized with the owner. The extractor is written against a
 
 ### 5.3 Dedup
 
-SHA-256 of the decompressed log text. If a submission with the same hash exists, the upload is rejected as a duplicate with a link to the existing one. The original zip is discarded.
+Every log is hashed as SHA-256 of its decompressed text — a lone upload as a whole, a report of several logs member by member — and `submission_logs` keeps the hashes. A log whose hash is already stored, on its own or inside an earlier report, is not stored again (task 2.10): a lone duplicate, or a report whose members are all stored, is rejected as a duplicate with a link to the submission that holds it; a report with some new members is stored from the new members only, and the skipped members are recorded with the submission that holds them (`duplicate_of`) and named on the upload row and the submission page. A member repeated inside one report is written once. The original zip of a rejected duplicate is discarded.
 
 ### 5.4 Submission lifecycle
 

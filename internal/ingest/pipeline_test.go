@@ -636,3 +636,133 @@ func TestReceiveJoinsSeveralIOSLogs(t *testing.T) {
 		t.Errorf("second receipt = %+v", rc2)
 	}
 }
+
+// iosJoinedZipRenamed is iosJoinedZip's three logs inside a report that
+// looks new — another folder, another description — as a second export
+// from the same phone would be.
+func iosJoinedZipRenamed(t *testing.T) string {
+	t.Helper()
+	main, sae, nse := iosParts(t)
+	dir := "iOS_Other_2026.09.09 08.00.00_00000000-0000-4000-8000-000000000000/"
+	return writeZip(t,
+		[2]string{dir + "message_description_other_2026.09.09 08.00.00_00000000-0000-4000-8000-000000000000.txt", "Still no notifications"},
+		[2]string{dir + iosMainName, string(main)},
+		[2]string{dir + iosSAEName, string(sae)},
+		[2]string{dir + iosNSEName, string(nse)},
+	)
+}
+
+func ready(t *testing.T, h *harness, rc Receipt) *store.Submission {
+	t.Helper()
+	if rc.Err != nil || rc.ID == "" || rc.Duplicate {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	if st := h.waitDone(t, rc.ID); st != "ready" {
+		sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+		t.Fatalf("status = %s (%s)", st, sub.ParseError)
+	}
+	sub, err := h.db.GetSubmission(context.Background(), rc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sub
+}
+
+// TestReportWhoseLogsAreAllStoredIsADuplicate (2.10): the same three logs
+// in a report that looks new are all already stored, so the upload is a
+// duplicate of the submission that holds them and nothing is written.
+func TestReportWhoseLogsAreAllStoredIsADuplicate(t *testing.T) {
+	h := newHarness(t, 1)
+	first := ready(t, h, receiveFile(t, h, iosJoinedZip(t)))
+	rc := receiveFile(t, h, iosJoinedZipRenamed(t))
+	if !rc.Duplicate || rc.DuplicateOf != first.ID || rc.DuplicateAt != first.UploadedAt || rc.ID != "" || rc.Err != nil || rc.Logs != 3 || len(rc.Skipped) != 3 {
+		t.Errorf("receipt = %+v", rc)
+	}
+	if n, _ := h.db.Counts(context.Background()); n.Submissions != 1 {
+		t.Errorf("submissions = %d, want 1", n.Submissions)
+	}
+	if entries, _ := os.ReadDir(h.dir.TmpDir()); len(entries) != 0 {
+		t.Errorf("tmp not clean: %d files", len(entries))
+	}
+}
+
+// TestReportSkipsTheLogsSeenBefore (2.10): the main-app log was uploaded
+// on its own earlier; the report that carries it again is stored from
+// its other two logs, and the skipped one is recorded with the
+// submission that holds it.
+func TestReportSkipsTheLogsSeenBefore(t *testing.T) {
+	h := newHarness(t, 1)
+	main, sae, nse := iosParts(t)
+	first := ready(t, h, receiveFile(t, h, writeFile(t, iosMainName, main)))
+	rc := receiveFile(t, h, iosJoinedZip(t))
+	if rc.Logs != 3 || len(rc.Skipped) != 1 || rc.Skipped[0].Name != iosMainName || rc.Skipped[0].Of != first.ID || rc.Skipped[0].At != first.UploadedAt {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	sub := ready(t, h, rc)
+	ctx := context.Background()
+	dir, _ := h.dir.SubmissionDir(sub.ID)
+	got, _ := os.ReadFile(filepath.Join(dir, "log.txt"))
+	want := parse.FileBanner(iosSAEName) + "\n" + string(sae) + "\n" + parse.FileBanner(iosNSEName) + "\n" + string(nse)
+	if string(got) != want {
+		t.Error("log.txt is not the two new members behind their banners")
+	}
+	if sub.LineCount != 302 || sub.EntryCount+first.EntryCount != 578 {
+		t.Errorf("lines %d entries %d (+%d earlier), want 302 and 578 in all", sub.LineCount, sub.EntryCount, first.EntryCount)
+	}
+	logs, _ := h.db.LogsFor(ctx, sub.ID)
+	if len(logs) != 3 || logs[0].Name != iosMainName || logs[0].DuplicateOf != first.ID || logs[0].LineStart != 0 || logs[0].LineCount != 0 || logs[0].SizeBytes != int64(len(main)) ||
+		logs[1].Name != iosSAEName || logs[1].LineStart != 2 || logs[1].LineCount != 150 || logs[1].DuplicateOf != "" ||
+		logs[2].Name != iosNSEName || logs[2].LineStart != 153 || logs[2].LineCount != 150 {
+		t.Errorf("logs = %+v", logs)
+	}
+	// the earlier submission is untouched and still holds the main log
+	if logs, _ := h.db.LogsFor(ctx, first.ID); len(logs) != 1 || logs[0].LineCount != 300 {
+		t.Errorf("first submission's logs = %+v", logs)
+	}
+	// a third report with the same three logs finds all of them stored
+	rc3 := receiveFile(t, h, iosJoinedZipRenamed(t))
+	if !rc3.Duplicate || len(rc3.Skipped) != 3 || rc3.Skipped[0].Of != first.ID || rc3.Skipped[1].Of != sub.ID {
+		t.Errorf("third receipt = %+v", rc3)
+	}
+}
+
+// TestALogSeenInsideAReportIsADuplicateOnItsOwn: the rule works both
+// ways, and for a lone Android file as much as for iOS.
+func TestALogSeenInsideAReportIsADuplicateOnItsOwn(t *testing.T) {
+	h := newHarness(t, 1)
+	report := ready(t, h, receiveFile(t, h, iosJoinedZip(t)))
+	_, _, nse := iosParts(t)
+	rc := receiveFile(t, h, writeFile(t, "nse.log", nse))
+	if !rc.Duplicate || rc.DuplicateOf != report.ID || rc.Logs != 1 {
+		t.Errorf("lone member after the report: %+v", rc)
+	}
+	android := ready(t, h, receiveFile(t, h, mockZip))
+	raw, _ := os.ReadFile(mockTxt)
+	rc = receiveFile(t, h, writeFile(t, "renamed.txt", raw))
+	if !rc.Duplicate || rc.DuplicateOf != android.ID {
+		t.Errorf("android log under another name: %+v", rc)
+	}
+}
+
+// TestCopiesInsideOneReportAreWrittenOnce: a report that carries the same
+// log twice stores it once and records the copy against itself.
+func TestCopiesInsideOneReportAreWrittenOnce(t *testing.T) {
+	h := newHarness(t, 1)
+	main, _, _ := iosParts(t)
+	p := writeZip(t,
+		[2]string{iosZipDir + iosMainName, string(main)},
+		[2]string{iosZipDir + "com.example.app 2026-09-06--00-00-00-000.log", string(main)},
+	)
+	rc := receiveFile(t, h, p)
+	if len(rc.Skipped) != 1 || rc.Skipped[0].Name != "com.example.app 2026-09-06--00-00-00-000.log" || rc.Skipped[0].Of != rc.ID {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	sub := ready(t, h, rc)
+	if sub.LineCount != 301 {
+		t.Errorf("lines = %d, want the banner and one copy", sub.LineCount)
+	}
+	logs, _ := h.db.LogsFor(context.Background(), sub.ID)
+	if len(logs) != 2 || logs[0].LineStart != 2 || logs[1].DuplicateOf != sub.ID {
+		t.Errorf("logs = %+v", logs)
+	}
+}

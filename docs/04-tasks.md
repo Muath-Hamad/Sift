@@ -170,8 +170,8 @@ Acceptance: uploading `mock-submission.zip` via `curl` results in a `ready` subm
 
 ### 2.10 Duplicate logs are ignored and reported
 *Created 2026-09-08 at the owner's request (SIF-71). Both platforms.*
-- [ ] `ingest` hashes every log member; a member whose hash matches a log already stored is skipped. All members duplicates → the upload is a duplicate of that submission, as today; some → a submission from the new members that records the skipped ones and where they live.
-- [ ] The upload row and the submission page say what was skipped, in a sentence, with a link.
+- [x] `ingest` hashes every log member; a member whose hash matches a log already stored is skipped. All members duplicates → the upload is a duplicate of that submission, as today; some → a submission from the new members that records the skipped ones and where they live. *(§5.3 rewritten; a lone log seen inside an earlier report is a duplicate too; a copy inside one report is written once.)*
+- [x] The upload row and the submission page say what was skipped, in a sentence, with a link.
 
 Acceptance: the same file twice is a duplicate with a link (pinned); a zip whose members are all stored is a duplicate naming the earlier submission; a zip with one new and one stored member yields one submission with only the new member's lines, the notice names the skipped member, and the signatures' totals do not grow for it.
 

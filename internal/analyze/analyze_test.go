@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"fmt"
@@ -589,5 +590,46 @@ func TestAndroidMockFiresNoIOSRule(t *testing.T) {
 	}
 	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 3 {
 		t.Errorf("android mock events = %d, want the 3 of TestMockEvents", n)
+	}
+}
+
+// TestSkippedLogIsNotCountedTwice (2.10): the main-app log arrives on its
+// own, then again inside a report with two more logs; the report is
+// analysed from its new logs only, so the signatures' totals are the two
+// submissions' entries and nothing is counted twice.
+func TestSkippedLogIsNotCountedTwice(t *testing.T) {
+	h := newHarness(t)
+	raw := readFile(t, iosMockPath)
+	lines := bytes.SplitAfter(raw, []byte("\n"))
+	main, sae, nse := bytes.Join(lines[:300], nil), bytes.Join(lines[300:450], nil), bytes.Join(lines[450:600], nil)
+	first := h.ingest(t, "com.example.app 2026-09-05--13-26-53-658.log", main)
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	dir := "iOS_Other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1/"
+	for _, m := range []struct {
+		name string
+		body []byte
+	}{
+		{dir + "com.example.app 2026-09-05--13-26-53-658.log", main},
+		{dir + "com.example.app.shareextension 2026-09-07--10-36-07-198.log", sae},
+		{dir + "com.example.app.SignalNSE 2026-09-05--13-26-48-346.log", nse},
+	} {
+		w, _ := zw.Create(m.name)
+		w.Write(m.body)
+	}
+	zw.Close()
+	second := h.ingest(t, "report.zip", buf.Bytes())
+	if second.EntryCount+first.EntryCount != 578 {
+		t.Errorf("entries %d + %d, want 578: the skipped log was parsed again", second.EntryCount, first.EntryCount)
+	}
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures`); int64(n) != first.EntryCount+second.EntryCount {
+		t.Errorf("sum of total_count = %d, want %d", n, first.EntryCount+second.EntryCount)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signature_occurrences WHERE submission_id = ?`, second.ID); n == 0 {
+		t.Error("the report has no occurrences of its own")
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM submission_logs WHERE submission_id = ? AND duplicate_of = ?`, second.ID, first.ID); n != 1 {
+		t.Errorf("skipped rows pointing at the first submission = %d, want 1", n)
 	}
 }

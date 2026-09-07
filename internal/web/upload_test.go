@@ -418,3 +418,68 @@ func TestJoinedIOSLogsCarryProcessThreads(t *testing.T) {
 		}
 	}
 }
+
+// TestReportWithAStoredLogSaysSo (2.10): the upload row and the JSON
+// answer say how many logs were skipped and link the submission that
+// holds them; the new submission's page lists the skipped log.
+func TestReportWithAStoredLogSaysSo(t *testing.T) {
+	s, c := newPipelineServer(t)
+	raw, _ := os.ReadFile("../../testdata/ios/debuglog-mock-5.21.27.txt")
+	main := bytes.Join(bytes.SplitAfter(raw, []byte("\n"))[:300], nil)
+	body, ctype := multipartUpload(t, "", map[string][]byte{"com.example.app 2026-09-05--13-26-53-658.log": main})
+	res := postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true", "Accept": "application/json"})
+	var out []struct{ ID, Status string }
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil || len(out) != 1 || out[0].Status != "queued" {
+		t.Fatalf("first upload: %v %+v", err, out)
+	}
+	first := out[0].ID
+	waitReady(t, s, first)
+
+	// the htmx row
+	body, ctype = multipartUpload(t, "", map[string][]byte{"report.zip": joinedIOSZip(t)})
+	frag := readBody(postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true"}))
+	if !strings.Contains(frag, "Queued — ") || !strings.Contains(frag, "1 of 3 logs was already in <a href=\"/submissions/"+first+"\">an earlier submission</a> and skipped") {
+		t.Errorf("upload row = %s", frag)
+	}
+	// the same report once more: everything is stored now
+	body, ctype = multipartUpload(t, "", map[string][]byte{"again.zip": joinedIOSZip(t)})
+	res = postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true", "Accept": "application/json"})
+	var dup []struct {
+		Status      string `json:"status"`
+		DuplicateOf string `json:"duplicate_of"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&dup); err != nil || len(dup) != 1 || dup[0].Status != "duplicate" || dup[0].DuplicateOf == "" {
+		t.Errorf("repeat = %v %+v", err, dup)
+	}
+	// the JSON shape of a partial duplicate, and the page
+	subs := s.deps.DB
+	list, err := subs.ListSubmissions(context.Background(), store.ListFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var second string
+	for _, row := range list.Rows {
+		if row.ID != first {
+			second = row.ID
+		}
+	}
+	if second == "" {
+		t.Fatal("the report was not stored")
+	}
+	waitReady(t, s, second)
+	page := readBody(do(t, s, "GET", "/submissions/"+second, opts{cookie: c}))
+	if !strings.Contains(page, `already in <a href="/submissions/`+first+`">an earlier submission</a>, skipped`) || !strings.Contains(page, "lines 2–151") {
+		t.Errorf("page does not list the skipped log: %s", clipPage(page))
+	}
+}
+
+func clipPage(p string) string {
+	if i := strings.Index(p, `class="meta logs"`); i >= 0 {
+		end := i + 600
+		if end > len(p) {
+			end = len(p)
+		}
+		return p[i:end]
+	}
+	return "(no logs block)"
+}

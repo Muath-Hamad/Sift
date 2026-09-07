@@ -11,7 +11,7 @@
   <span class="progress"><i class="full"></i></span>
   {{if .Err}}<span class="result reject">{{.Err}}</span>
   {{else if .Duplicate}}<span class="result">Already uploaded on {{utc .DuplicateAt}} — <a href="/submissions/{{.DuplicateOf}}">Open</a></span>
-  {{else}}<span class="result">Queued — <a href="/submissions/{{.ID}}">Open</a></span>{{end}}
+  {{else}}<span class="result">Queued — <a href="/submissions/{{.ID}}">Open</a>{{if .Skipped}} · {{len .Skipped}} of {{.Logs}} logs {{if eq (len .Skipped) 1}}was{{else}}were{{end}} already in <a href="/submissions/{{(index .Skipped 0).Of}}">an earlier submission</a> and skipped{{end}}</span>{{end}}
 </div>{{end}}
 </div>{{end}}
 

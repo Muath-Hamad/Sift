@@ -74,6 +74,8 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 			Status      string `json:"status"`
 			ID          string `json:"id,omitempty"`
 			DuplicateOf string `json:"duplicate_of,omitempty"`
+			Logs        int    `json:"logs,omitempty"`    // logs the upload held (2i.7)
+			Skipped     int    `json:"skipped,omitempty"` // of which already stored and left out (2.10)
 			Error       string `json:"error,omitempty"`
 		}
 		out := make([]item, 0, len(results))
@@ -86,6 +88,9 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 				it.Status, it.DuplicateOf = "duplicate", rc.DuplicateOf
 			default:
 				it.Status, it.ID = "queued", rc.ID
+				if len(rc.Skipped) > 0 {
+					it.Logs, it.Skipped = rc.Logs, len(rc.Skipped)
+				}
 			}
 			out = append(out, it)
 		}

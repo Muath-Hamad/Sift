@@ -11,8 +11,8 @@ import (
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
-// concat streams an upload's members as one log.txt (§5.2). A lone member
-// is copied byte for byte. Several members are each preceded by a
+// concat streams an upload's members as one log.txt (§5.2). A lone log
+// is copied byte for byte. The members of a report of several are each preceded by a
 // parse.FileBanner line, and a member that does not end in a newline gets
 // one, so the next banner starts a line of its own. Per member it records
 // the hash, size and line range that submission_logs keeps (2i.7, 2.11).
@@ -31,8 +31,10 @@ type concat struct {
 	logs    []store.NewLog
 }
 
-func newConcat(members []Member, name string) *concat {
-	return &concat{members: members, name: name, multi: len(members) > 1}
+// newConcat writes members; multi says the upload held several logs, so
+// every written member gets its banner even when duplicates left one.
+func newConcat(members []Member, name string, multi bool) *concat {
+	return &concat{members: members, name: name, multi: multi}
 }
 
 func (c *concat) Read(p []byte) (int, error) {
