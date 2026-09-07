@@ -215,4 +215,4 @@ Undecidable from the samples or unsettled by the architecture; each needs an own
 8. **Crash, hang and watchdog shapes** are from source, not samples (§9); the synthetic fixtures for them must be labelled as such, and the hang rule has nothing to match.
 9. **Emoji outside 💛🧡❤️💚💙** and lines in form 2 or 3: how to level and tag them.
 10. **Roll size** in the fork (upstream 5.21 rolls at 3 MB and keeps three files): the largest sample is 692 KB, so unverified.
-11. **The app's binary image name** in call-stack frames (what `SIFT_IOS_APP_PREFIX` should default to) is unknown: no sample logged a stack. The synthetic fixture assumes `App`.
+11. **The app's binary image name** in call-stack frames (what `SIFT_IOS_APP_PREFIX` should default to) is unknown: no sample logged a stack. The synthetic fixture assumes `App`. *Since task 2i.8 the parser takes the first frame whose image is not Apple's when the prefix is unset or unmatched, so the name only refines the answer; the owner sets it in the instance's `.env`, never in the repo.*

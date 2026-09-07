@@ -25,7 +25,7 @@ From source: `make build && SIFT_ADMIN_PASSWORD=… ./bin/sift`. The service ref
 | `SIFT_PARSE_WORKERS` | `2` | Concurrent parse jobs |
 | `SIFT_LOG_LEVEL` | `info` | slog level |
 | `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this prefix is the app frame |
-| `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app's binary image name in stack frames; unset until the owner names it (anatomy §11.11), when the first frame stands in |
+| `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app executable's name as it appears in stack frames; unset, the first frame outside Apple's images stands in |
 
 ## Working on it
 

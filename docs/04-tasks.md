@@ -249,7 +249,7 @@ Acceptance: a zip shaped like the real report becomes one ready submission whose
 
 ### 2i.8 App frame for iOS stacks
 *Created 2026-09-08 at the owner's request (SIF-73).*
-- [ ] With `SIFT_IOS_APP_PREFIX` unset or unmatched, `top_app_frame` is the first frame whose image is not a system image, before falling back to the first frame.
+- [x] With `SIFT_IOS_APP_PREFIX` unset or unmatched, `top_app_frame` is the first frame whose image is not a system image, before falling back to the first frame. *(Apple's dynamic libraries, dyld and the system frameworks are system images; the app executable under any name and the app's own frameworks count as the app.)*
 - [ ] The owner sets `SIFT_IOS_APP_PREFIX` to the app target's Product Name in the instance's `.env`; the value is never committed.
 
 Acceptance: the synthetic crash fixture's `top_app_frame` is `-[ConversationViewController updateNavigationTitle]` with the prefix unset and with the prefix `App`.
