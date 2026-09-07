@@ -82,6 +82,31 @@ func TestAnalysisPageBudget(t *testing.T) {
 		}
 	}
 
+	// §17's timeline line: both modes over the same 1 000 submissions,
+	// every bucket the page can ask for, at ≤ 50 ms (task 7.1).
+	for _, tc := range []struct{ name, path string }{
+		{"timeline upload, all", "/api/timeline?mode=upload&range=all&tz=180"},
+		{"timeline content, all", "/api/timeline?mode=content&range=all&tz=180"},
+		{"timeline upload, 90d", "/api/timeline?mode=upload&range=90d&tz=180"},
+		{"timeline content, 7d hours", "/api/timeline?mode=content&range=7d&tz=180"},
+	} {
+		if res := do(t, s, "GET", tc.path, opts{cookie: c}); res.StatusCode != 200 {
+			t.Fatalf("%s: GET %s = %d", tc.name, tc.path, res.StatusCode)
+		}
+		took := make([]time.Duration, 0, 5)
+		for i := 0; i < 5; i++ {
+			start := time.Now()
+			readBody(do(t, s, "GET", tc.path, opts{cookie: c}))
+			took = append(took, time.Since(start))
+		}
+		sort.Slice(took, func(i, j int) bool { return took[i] < took[j] })
+		median := took[len(took)/2]
+		t.Logf("%-26s median %6s  (min %s, max %s)", tc.name, median.Round(time.Millisecond), took[0].Round(time.Millisecond), took[len(took)-1].Round(time.Millisecond))
+		if median > 50*time.Millisecond {
+			t.Errorf("%s took %s, over §17's 50 ms budget", tc.name, median.Round(time.Millisecond))
+		}
+	}
+
 	// A signature page on the hottest signature is the other half of 6.1.
 	var hottest int64
 	queryRow(t, s, []any{&hottest}, `SELECT id FROM signatures ORDER BY file_count DESC LIMIT 1`)
