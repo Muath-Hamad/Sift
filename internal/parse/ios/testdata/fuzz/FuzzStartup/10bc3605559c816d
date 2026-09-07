@@ -1,0 +1,2 @@
+go test fuzz v1
+string("0\x9b\xee\n0\xa8\x9b\n0\xee\n0\xaa\xe3\n0\xf9")

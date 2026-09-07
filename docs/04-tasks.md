@@ -206,9 +206,9 @@ Acceptance: table tests per block against the iOS mock with exact expected struc
 
 ### 2i.3 iOS line grammar
 Counterpart of 2.5.
-- [ ] Regexes compiled once at package level; typed structs; level mapping onto the shared level set; marker lines.
-- [ ] iOS levels map onto the same set the viewer and rules use. If iOS has a level Android does not, that is a design conversation before it is a code change.
-- [ ] Fuzz tests for the line parser and the block matcher, seed corpus committed.
+- [x] Regexes compiled once at package level; typed structs; level mapping onto the shared level set; marker lines. *(iOS has no marker lines — anatomy §3.)*
+- [x] iOS levels map onto the same set the viewer and rules use. If iOS has a level Android does not, that is a design conversation before it is a code change. *(None: 💛🧡❤️ map onto I/W/E, 💚💙 onto D/V; nothing outside the set was observed.)*
+- [x] Fuzz tests for the line parser and the block matcher, seed corpus committed.
 
 Acceptance: every line in the iOS mock parses or is a marker; fuzzers find no panics.
 

@@ -18,8 +18,8 @@ type Options struct {
 }
 
 // lineStart is the head of every entry line (anatomy §3): the 23-character
-// UTC timestamp, two spaces, one level emoji, one space. The alternation is
-// written in UTF-8 so ❤️, which is two code points, matches as printed.
+// UTC timestamp, two spaces, one level emoji, one space. It is the prefix
+// of entryRe in lines.go, kept separate so Sniff never pays for the rest.
 var lineStart = regexp.MustCompile(`^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d:\d{3}  (?:💛|🧡|❤️|💚|💙) `)
 
 // Sniff reports whether head is the start of an Signal iOS log: one of
@@ -74,5 +74,6 @@ func Register(r *parse.Registry, opts Options) error {
 		Platform: parse.IOS,
 		Sniff:    Sniff,
 		New:      func() parse.Parser { return NewParser(opts) },
+		Split:    Split,
 	})
 }
