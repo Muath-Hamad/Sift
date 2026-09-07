@@ -20,10 +20,12 @@ import (
 	"github.com/Muath-Hamad/sift/internal/ingest"
 	"github.com/Muath-Hamad/sift/internal/parse"
 	"github.com/Muath-Hamad/sift/internal/parse/android"
+	"github.com/Muath-Hamad/sift/internal/parse/ios"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
 const mockZipPath = "../../testdata/android/mock-submission.zip"
+const iosMockZipPath = "../../testdata/ios/mock-submission.zip"
 
 // newPipelineServer is the full stack: files, store, registry, pipeline
 // with one worker, server.
@@ -42,6 +44,9 @@ func newPipelineServer(t *testing.T) (*Server, *http.Cookie) {
 	}
 	reg := parse.NewRegistry()
 	if err := android.Register(reg, android.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ios.Register(reg, ios.Options{}); err != nil {
 		t.Fatal(err)
 	}
 	pipe := ingest.New(db, dir, reg, 1, 64<<20, ingest.DefaultLimits)
@@ -177,6 +182,62 @@ func TestUploadMockZipEndToEnd(t *testing.T) {
 	frag := readBody(res)
 	if res.StatusCode != 200 || !strings.Contains(frag, "Already uploaded on") || !strings.Contains(frag, "/submissions/"+id) {
 		t.Errorf("duplicate upload = %d %q", res.StatusCode, frag)
+	}
+}
+
+// TestUploadIOSMockZipEndToEnd is 2i.6 at the HTTP layer: the iOS zip
+// goes through the same handler, pipeline and page as the Android one.
+func TestUploadIOSMockZipEndToEnd(t *testing.T) {
+	s, c := newPipelineServer(t)
+	zipBytes, err := os.ReadFile(iosMockZipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, ctype := multipartUpload(t, "", map[string][]byte{"mock-submission.zip": zipBytes})
+	res := postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true", "Accept": "application/json"})
+	if res.StatusCode != 200 {
+		t.Fatalf("upload = %d: %s", res.StatusCode, readBody(res))
+	}
+	var out []struct{ Name, Status, ID, Error string }
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].Status != "queued" || out[0].ID == "" {
+		t.Fatalf("results = %+v", out)
+	}
+	id := out[0].ID
+
+	sub := waitReady(t, s, id)
+	if sub.ParseStatus != "ready" {
+		t.Fatalf("status %s: %s", sub.ParseStatus, sub.ParseError)
+	}
+	if sub.Platform != "ios" || sub.Model != "iPhone18,1" || sub.OSVersion != "26.6.1" || sub.AppVersion != "5.21.27" || sub.LineCount != 600 || sub.EntryCount != 578 ||
+		sub.UserMessage != "Notifications stop arriving until I open the app" {
+		t.Errorf("parsed submission = %+v", sub)
+	}
+
+	// the page renders from the rows the launch block produced
+	page := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c}))
+	for _, want := range []string{
+		"Apple iPhone18,1 · iOS 26.6.1 · Signal 5.21.27 (2)",
+		"Sep 5 2026 13:26:53 – 13:46:50 (UTC&#43;0)", // html/template escapes the plus
+		`Sections <span class="count">1</span>`,
+		`Jobs <span class="count">0</span>`,
+		`<td class="kv-k">Device Model</td><td class="mono">iPhone (iPhone18,1; V53AP)</td>`,
+		"“Notifications stop arriving until I open the app”",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, `data-tab="logcat"`) {
+		t.Error("an iOS submission offers a Logcat tab")
+	}
+
+	// the home page lists it as an iOS device
+	home := readBody(do(t, s, "GET", "/", opts{cookie: c}))
+	if !strings.Contains(home, "/submissions/"+id) || !strings.Contains(home, "iPhone18,1") || !strings.Contains(home, "iOS 26.6.1") {
+		t.Error("home page does not list the iOS submission")
 	}
 }
 

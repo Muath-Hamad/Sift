@@ -225,7 +225,7 @@ Counterpart of 2.7.
 Acceptance: the iOS mock resolves to its true offset and `content_start` / `content_end` match its first and last timestamps; a fixture in a non-zero, non-DST zone resolves correctly; a fixture missing the zone falls back per the documented rule rather than assuming UTC.
 
 ### 2i.6 iOS end-to-end ingest
-- [ ] No new pipeline. Verify an iOS submission travels the **shared** 2.9 pipeline unchanged: upload → detect → parse → sidecar → rows.
+- [x] No new pipeline. Verify an iOS submission travels the **shared** 2.9 pipeline unchanged: upload → detect → parse → sidecar → rows. *(2i.6: iOS registered in `main` after Android; the ingest, web and e2e harnesses carry both platforms; nothing in `ingest`, `files` or `store` changed.)*
 
 Acceptance: uploading the iOS `mock-submission.zip` yields a `ready` submission with `platform='ios'`, correct device/OS/version columns and `line_count`; the sidecar round-trips every entry's byte range; peak RSS for a 15 MB iOS log ≤ 40 MB. Any change needed in `ingest`, `files` or `store` to make this pass is a leak in the seam — fix it there and say so.
 

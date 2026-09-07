@@ -71,3 +71,52 @@ func TestUploadMock(t *testing.T) {
 		t.Errorf("tabs = %v, want %v", tabs, want)
 	}
 }
+
+// TestUploadIOSMock is 2i.6 from the browser: the iOS fixture zip goes
+// through the same input, list and page as the Android one.
+func TestUploadIOSMock(t *testing.T) {
+	s := newSession(t)
+	s.login(t)
+
+	id := s.uploadZip(t, iosMockZip)
+	stage(t, s.tab, "ios-just-uploaded")
+
+	s.run(t, "returning to the submissions list",
+		chromedp.Navigate(s.URL+"/"),
+		chromedp.WaitVisible(`table.table`, chromedp.ByQuery),
+	)
+	if n := s.num(t, `document.querySelectorAll('a[href="/submissions/`+id+`"]').length`); n != 1 {
+		t.Errorf("the submissions page has %d links to /submissions/%s, want 1", n, id)
+	}
+	s.mustContain(t, "the submissions list", "iPhone18,1")
+	s.mustContain(t, "the submissions list", "iOS 26.6.1")
+
+	s.click(t, "opening the new submission", `a[href="/submissions/`+id+`"]`)
+	s.waitSelector(t, "the submission page", "#header-panel")
+	s.waitReady(t, id)
+	stage(t, s.tab, "ios-ready")
+
+	heading := strings.TrimSpace(s.str(t, `document.querySelector(".title-row h1").textContent`))
+	for _, want := range []string{"Apple iPhone18,1", "iOS 26.6.1", "Signal 5.21.27 (2)"} {
+		if !strings.Contains(heading, want) {
+			t.Errorf("the header card heading %q does not name %q", heading, want)
+		}
+	}
+	panel := strings.Join(strings.Fields(s.str(t, `document.querySelector("#header-panel").innerText`)), " ")
+	for _, want := range []string{"Lines 600", "Entries 578", "Status ready"} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("the header card does not show %q; it reads: %s", want, clip(panel, 400))
+		}
+	}
+	if n := s.num(t, `document.querySelectorAll("#header-panel .quote").length`); n != 1 {
+		t.Errorf("the header card shows %d user messages, want 1", n)
+	}
+
+	// no Logcat tab: the platform has no second stream
+	tabs := []string{}
+	s.jsonEval(t, `[...document.querySelectorAll("#tabs [role=tab]")].map(b => b.dataset.tab)`, &tabs)
+	want := []string{"log", "events", "sections", "jobs", "metrics"}
+	if strings.Join(tabs, ",") != strings.Join(want, ",") {
+		t.Errorf("tabs = %v, want %v", tabs, want)
+	}
+}

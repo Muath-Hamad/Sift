@@ -130,7 +130,7 @@ make size       # print binary size and image size — run after every task that
 | `SIFT_BIND` | `0.0.0.0` | Listen address |
 | `SIFT_COOKIE_SECURE` | `false` | Set `Secure` on the session cookie (LAN over HTTP is the expected deployment) |
 | `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this prefix is `top_app_frame` |
-| `SIFT_IOS_APP_PREFIX` | *(set by 2i.0a)* | iOS: same role, once the format reference names the app's module prefix |
+| `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app's binary image name in stack frames; unset until the owner names it (`docs/reference/ios-debuglog-anatomy.md` §11.11), when the first frame stands in |
 
 The service refuses to start without `SIFT_ADMIN_PASSWORD` and says why.
 
