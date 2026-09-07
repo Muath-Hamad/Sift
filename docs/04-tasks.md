@@ -306,8 +306,8 @@ Acceptance: searching `JOB::b8e2c4d6` with `section=logger` in the mock returns 
 
 ### 4.5 Viewer and submission page for iOS
 *Created 2026-09-08 at the owner's request (SIF-72).*
-- [ ] Thread column prints nothing for an empty thread; the Thread filter is offered only when the submission has threads.
-- [ ] Jobs and Metrics tabs are absent for a platform that produces no jobs or metrics (iOS), present for Android even at 0. `LAUNCH` and `FILE` sections render like Android's.
+- [x] Thread column prints nothing for an empty thread; the Thread filter is offered only when the submission has threads. *(A named process is listed by its name alone; a real tid keeps "id name".)*
+- [x] Jobs and Metrics tabs are absent for a platform that produces no jobs or metrics (iOS), present for Android even at 0. `LAUNCH` and `FILE` sections render like Android's. *(`?tab=jobs` on such a submission falls back to the log tab.)*
 
 Acceptance: e2e — the iOS mock's page shows the tabs log, events, sections and no `[]` in the thread column; the Android mock's page is unchanged.
 

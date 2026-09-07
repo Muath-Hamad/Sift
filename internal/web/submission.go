@@ -20,6 +20,12 @@ type submissionPage struct {
 	S         *store.Submission
 	Heading   string // "Google Pixel 4a · Android 11 · Signal 5.24.7 (927)"
 	HasLogcat bool
+	// HasJobs and HasMetrics say whether the platform's logs can fill
+	// those tabs at all (4.1: a tab whose data the platform does not
+	// produce is absent, not empty). Android's prefix carries JOBS and
+	// LOCAL METRICS sections; iOS has neither (task 4.5).
+	HasJobs    bool
+	HasMetrics bool
 
 	Sections []sectionView
 	Jobs     []store.Job
@@ -36,10 +42,11 @@ type submissionPage struct {
 	EventsTab eventsView
 
 	// Data blocks for viewer.js: thread id → name, and events for the gutter.
-	Threads      map[string]string
-	Logs         []logRow // only when the upload held several logs
-	EventsJSON   []eventJSON
-	MetricEvents int
+	Threads       map[string]string
+	ThreadOptions []threadOption // the Thread filter's choices; none hides the filter (task 4.5)
+	Logs          []logRow       // only when the upload held several logs
+	EventsJSON    []eventJSON
+	MetricEvents  int
 }
 
 type sectionView struct {
@@ -90,12 +97,14 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 			CSRF:    auth.CSRFToken(auth.TokenFromContext(r.Context())),
 			Fixed:   sub.ParseStatus == "ready",
 		},
-		S:         sub,
-		Heading:   heading(sub),
-		HasLogcat: sub.Platform == "android" && !hasFlag(sub.Flags, "logcat_missing"),
-		Tab:       "log",
+		S:          sub,
+		Heading:    heading(sub),
+		HasLogcat:  sub.Platform == "android" && !hasFlag(sub.Flags, "logcat_missing"),
+		HasJobs:    sub.Platform == "android",
+		HasMetrics: sub.Platform == "android",
+		Tab:        "log",
 	}
-	if t := r.URL.Query().Get("tab"); validTabs[t] && (t != "logcat" || p.HasLogcat) {
+	if t := r.URL.Query().Get("tab"); validTabs[t] && (t != "logcat" || p.HasLogcat) && (t != "jobs" || p.HasJobs) && (t != "metrics" || p.HasMetrics) {
 		p.Tab = t
 	}
 
@@ -152,6 +161,13 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 	p.Threads = make(map[string]string, len(threads))
 	for _, t := range threads {
 		p.Threads[fmt.Sprint(t.TID)] = t.Name
+		// a real tid is worth showing beside its name; a named process
+		// (iOS, keyed by parse.ThreadID's hash) is only its name
+		label := fmt.Sprint(t.TID) + " " + t.Name
+		if uint32(t.TID)&(1<<31) != 0 {
+			label = t.Name
+		}
+		p.ThreadOptions = append(p.ThreadOptions, threadOption{Value: fmt.Sprint(t.TID), Label: label})
 	}
 	// the logs a zip carried (task 2i.7); one log is the file itself
 	logs, err := db.LogsFor(ctx, id)
@@ -411,4 +427,10 @@ type logRow struct {
 	LineStart   int64
 	LineEnd     int64
 	DuplicateOf string
+}
+
+// threadOption is one choice of the viewer's Thread filter.
+type threadOption struct {
+	Value string // the sidecar's thread id, what the lines API filters on
+	Label string
 }
