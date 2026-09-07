@@ -459,8 +459,10 @@ export class Viewer {
     ts.title = it.ts || "";
     r.appendChild(ts);
 
-    const thr = el("span", "thr", this.state.section === "logcat" ? it.thr : `[${it.thr}]`);
-    thr.title = this.threadTitle(it.thr);
+    // a platform whose lines carry no thread (a lone iOS file) shows an
+    // empty column, not "[]"; a named process shows as "[NSE]"
+    const thr = el("span", "thr", this.state.section === "logcat" || !it.thr ? it.thr || "" : `[${it.thr}]`);
+    thr.title = it.thr ? this.threadTitle(it.thr) : "";
     r.appendChild(thr);
 
     const lc = "lvl-" + it.lvl;

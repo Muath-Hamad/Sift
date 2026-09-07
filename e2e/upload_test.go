@@ -112,11 +112,19 @@ func TestUploadIOSMock(t *testing.T) {
 		t.Errorf("the header card shows %d user messages, want 1", n)
 	}
 
-	// no Logcat tab: the platform has no second stream
+	// no Logcat, Jobs or Metrics tab: the platform produces none of that (4.1, 4.5)
 	tabs := []string{}
 	s.jsonEval(t, `[...document.querySelectorAll("#tabs [role=tab]")].map(b => b.dataset.tab)`, &tabs)
-	want := []string{"log", "events", "sections", "jobs", "metrics"}
+	want := []string{"log", "events", "sections"}
 	if strings.Join(tabs, ",") != strings.Join(want, ",") {
 		t.Errorf("tabs = %v, want %v", tabs, want)
+	}
+	// a lone file carries no thread: the column is empty and the filter is absent
+	s.waitSelector(t, "the viewer's rows", ".viewer .row .thr")
+	if n := s.num(t, `[...document.querySelectorAll(".thr")].filter(e => e.textContent.trim() !== "").length`); n != 0 {
+		t.Errorf("%d thread cells are not empty on a lone iOS file", n)
+	}
+	if n := s.num(t, `document.querySelectorAll("#thread-select").length`); n != 0 {
+		t.Errorf("the Thread filter is offered to a submission without threads")
 	}
 }

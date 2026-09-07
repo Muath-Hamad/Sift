@@ -56,8 +56,8 @@
   {{if .HasLogcat}}<button role="tab" type="button" data-tab="logcat" aria-selected="{{if eq .Tab "logcat"}}true{{else}}false{{end}}">Logcat</button>{{end}}
   <button role="tab" type="button" id="events-tab-button" data-tab="events" aria-selected="{{if eq .Tab "events"}}true{{else}}false{{end}}">Events <span class="count">{{.EventsTab.DefaultCount}}</span></button>
   <button role="tab" type="button" data-tab="sections" aria-selected="{{if eq .Tab "sections"}}true{{else}}false{{end}}">Sections <span class="count">{{len .Sections}}</span></button>
-  <button role="tab" type="button" data-tab="jobs" aria-selected="{{if eq .Tab "jobs"}}true{{else}}false{{end}}">Jobs <span class="count">{{len .Jobs}}</span></button>
-  <button role="tab" type="button" data-tab="metrics" aria-selected="{{if eq .Tab "metrics"}}true{{else}}false{{end}}">Metrics <span class="count">{{.MetricEvents}}</span></button>
+  {{if .HasJobs}}<button role="tab" type="button" data-tab="jobs" aria-selected="{{if eq .Tab "jobs"}}true{{else}}false{{end}}">Jobs <span class="count">{{len .Jobs}}</span></button>{{end}}
+  {{if .HasMetrics}}<button role="tab" type="button" data-tab="metrics" aria-selected="{{if eq .Tab "metrics"}}true{{else}}false{{end}}">Metrics <span class="count">{{.MetricEvents}}</span></button>{{end}}
 </div>
 
 {{/* Log and Logcat share one viewer; viewer.js switches the stream. */}}
@@ -75,7 +75,7 @@
       <div class="chips" id="tag-chips">
         <button class="chip chip-add" type="button" data-add-tag><svg class="icon"><use href="#i-plus"/></svg>Add tag</button>
       </div>
-      <label class="select"><span class="label">Thread</span><select id="thread-select" aria-label="Thread"><option value="">any</option>{{range $id, $name := .Threads}}<option value="{{$id}}">{{$id}} {{$name}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+      {{if .ThreadOptions}}<label class="select"><span class="label">Thread</span><select id="thread-select" aria-label="Thread"><option value="">any</option>{{range .ThreadOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>{{end}}
       <label class="select"><span class="label">Version</span><select id="version-select" aria-label="Version"><option value="">any</option>{{if $s.AppVersion}}<option value="{{$s.AppVersion}}">{{$s.AppVersion}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
       <span class="grow"></span>
       <button class="btn btn-sm" type="button" aria-pressed="false" title="Wrap long lines (w)" data-wrap>Wrap</button>
@@ -130,7 +130,7 @@
   </div>
 </div>
 
-<div class="tabpanel scroll" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
+{{if .HasJobs}}<div class="tabpanel scroll" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
   {{if .Jobs}}
   <div class="table-wrap"><table class="table">
     <thead><tr><th>Id</th><th>Job</th><th>Queue</th><th>Constraints</th><th class="num">Attempt</th><th class="num">Max</th><th class="num">Lifespan</th><th>Running</th><th>Memory only</th></tr></thead>
@@ -147,9 +147,8 @@
   </table></div>
   <p class="muted small">Dependencies: {{if .JobDeps}}{{range .JobDeps}}<span class="mono">{{.}}</span> {{end}}{{else}}none{{end}}</p>
   {{else}}<div class="empty">No jobs were recorded in this report.</div>{{end}}
-</div>
-
-<div class="tabpanel scroll" data-panel="metrics"{{if ne .Tab "metrics"}} hidden{{end}}>
+</div>{{end}}
+{{if .HasMetrics}}<div class="tabpanel scroll" data-panel="metrics"{{if ne .Tab "metrics"}} hidden{{end}}>
   {{if .Metrics}}
   <table class="table metrics-table">
     <thead><tr><th>Event</th><th class="num">Count</th><th class="num">p50</th><th class="num">p90</th><th class="num">p99</th></tr></thead>
@@ -158,7 +157,7 @@
     </tbody>
   </table>
   {{else}}<div class="empty">No local metrics were recorded in this report.</div>{{end}}
-</div>
+</div>{{end}}
 
 {{if .Warnings}}
 <details class="warnings"><summary class="muted">{{len .Warnings}} parse {{plural (len .Warnings) "warning" "warnings"}}</summary>

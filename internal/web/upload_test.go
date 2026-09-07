@@ -223,7 +223,6 @@ func TestUploadIOSMockZipEndToEnd(t *testing.T) {
 		"Apple iPhone18,1 · iOS 26.6.1 · Signal 5.21.27 (2)",
 		"Sep 5 2026 13:26:53 – 13:46:50 (UTC&#43;0)", // html/template escapes the plus
 		`Sections <span class="count">1</span>`,
-		`Jobs <span class="count">0</span>`,
 		`<td class="kv-k">Device Model</td><td class="mono">iPhone (iPhone18,1; V53AP)</td>`,
 		"“Notifications stop arriving until I open the app”",
 	} {
@@ -231,8 +230,15 @@ func TestUploadIOSMockZipEndToEnd(t *testing.T) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	if strings.Contains(page, `data-tab="logcat"`) {
-		t.Error("an iOS submission offers a Logcat tab")
+	// 4.5: tabs the platform cannot fill are absent, and so is the Thread
+	// filter of a lone file, which carries no thread
+	for _, absent := range []string{`data-tab="logcat"`, `data-tab="jobs"`, `data-tab="metrics"`, `data-panel="jobs"`, `id="thread-select"`} {
+		if strings.Contains(page, absent) {
+			t.Errorf("an iOS submission's page has %s", absent)
+		}
+	}
+	if fallback := readBody(do(t, s, "GET", "/submissions/"+id+"?tab=jobs", opts{cookie: c})); !strings.Contains(fallback, `data-tab="log" aria-selected="true"`) {
+		t.Error("?tab=jobs on an iOS submission does not fall back to the log tab")
 	}
 
 	// the home page lists it as an iOS device
@@ -413,9 +419,12 @@ func TestJoinedIOSLogsCarryProcessThreads(t *testing.T) {
 		}
 	}
 	for _, proc := range []string{"main", "SAE", "NSE"} {
-		if !strings.Contains(page, proc+"</option>") {
-			t.Errorf("the Thread filter does not offer %s", proc)
+		if !strings.Contains(page, `">`+proc+"</option>") {
+			t.Errorf("the Thread filter does not offer %s by name alone", proc)
 		}
+	}
+	if !strings.Contains(page, `<td class="kv-k">Process</td><td class="mono">NSE</td>`) {
+		t.Error("the Sections tab does not render a FILE section's rows")
 	}
 }
 
