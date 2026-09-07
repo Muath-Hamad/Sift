@@ -1,0 +1,600 @@
+2026/09/05 13:26:53:658  🧡 [AppDelegate.m:205 -[AppDelegate application:didFinishLaunchingWithOptions:]]: application: didFinishLaunchingWithOptions.
+2026/09/05 13:26:53:662  💛 [CallManagerGlobal.swift:98 initFieldTrials(_:)]: Initialized field trials with ["RingRTC-AnyAddressPortsKillSwitch": "Enabled", "WebRTC-Audio-OpusSetSignalVoiceWithDtx": "Enabled"]
+2026/09/05 13:26:53:667  💛 [call_manager.rs:457 ringrtc]: RingRTC v2.36.0
+2026/09/05 13:26:53:669  💛 [DeviceTransferService+Restore.swift:339 launchCleanup()]: hasBeenRestored: true
+2026/09/05 13:26:53:669  💛 [OWSFileSystem.m:273 +[OWSFileSystem ensureDirectoryExists:fileProtectionType:]]: Creating directory at: /private/var/mobile/Containers/Shared/AppGroup/xxxx-xx-xx-xxx402/transfer
+2026/09/05 13:26:53:669  💛 [Bench.swift:65 Bench(title:logIfLongerThan:logInProduction:block:)]: [Bench] title: Slow device transfer service launch, duration: 11.62ms
+2026/09/05 13:26:53:669  💛 [OWSFileSystem.m:273 +[OWSFileSystem ensureDirectoryExists:fileProtectionType:]]: Creating directory at: /private/var/mobile/Containers/Data/Application/xxxx-xx-xx-xxxD5E/tmp/xxxx-xx-xx-xxx4CC
+2026/09/05 13:26:53:670  💛 [AppVersion.m:108 -[AppVersion startupLogging]]: firstAppVersion: 5.21.11
+2026/09/05 13:26:53:670  💛 [AppVersion.m:109 -[AppVersion startupLogging]]: lastAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:110 -[AppVersion startupLogging]]: currentAppReleaseVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:111 -[AppVersion startupLogging]]: currentAppBuildVersion: 2
+2026/09/05 13:26:53:670  💛 [AppVersion.m:116 -[AppVersion startupLogging]]: currentAppVersion4: 5_21_27_2
+2026/09/05 13:26:53:670  💛 [AppVersion.m:118 -[AppVersion startupLogging]]: lastCompletedLaunchAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:119 -[AppVersion startupLogging]]: lastCompletedLaunchMainAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:120 -[AppVersion startupLogging]]: lastCompletedLaunchSAEAppVersion: 5.21.26
+2026/09/05 13:26:53:670  💛 [AppVersion.m:121 -[AppVersion startupLogging]]: lastCompletedLaunchNSEAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:123 -[AppVersion startupLogging]]: iOS Version: 26.6.1 (23G83)
+2026/09/05 13:26:53:670  💛 [AppVersion.m:127 -[AppVersion startupLogging]]: Locale Identifier: en_SA@calendar=gregorian
+2026/09/05 13:26:53:670  💛 [AppVersion.m:131 -[AppVersion startupLogging]]: Country Code: SA
+2026/09/05 13:26:53:670  💛 [AppVersion.m:135 -[AppVersion startupLogging]]: Language Code: en
+2026/09/05 13:26:53:670  💛 [AppVersion.m:138 -[AppVersion startupLogging]]: Device Model: iPhone (iPhone18,1; V53AP)
+2026/09/05 13:26:53:670  💛 [AppVersion.m:142 -[AppVersion startupLogging]]: Build XCode Version: 2600.2660
+2026/09/05 13:26:53:670  💛 [AppVersion.m:143 -[AppVersion startupLogging]]: Build Date/Time: Wed Aug 19 12:48:03 UTC 2026
+2026/09/05 13:26:53:670  💛 [AppDelegate.m:1486 -[AppDelegate setupNSEInteroperation]]: 
+2026/09/05 13:26:53:670  💛 [OWSBackgroundTask.m:194 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Starting background task.
+2026/09/05 13:26:53:671  💛 [StorageCoordinator.m:64 -[StorageCoordinator init]]: dataStoreForUI: DataStoreGrdb
+2026/09/05 13:26:53:671  💛 [AppSetup.swift:35 setUpEnvironment(webSocketFactory:callMessageHandler:notificationPresenter:extensionSpecificSingletonBlock:)]: hasGrdbFile: true
+2026/09/05 13:26:53:676  💛 [StickerManager.swift:88 init()]: Sticker manager is disabled.
+2026/09/05 13:26:53:676  💛 [MessagePipelineSupervisor.swift:85 incrementSuspensionCount(for:)]: Incremented suspension refcount to 1 for reason: UUID Backfill
+2026/09/05 13:26:53:676  🧡 [RemoteMegaphoneFetcher.swift:27 init()]: Failed to initialize remote megaphone.
+2026/09/05 13:26:53:682  💛 [AppDelegate.m:1288 -[AppDelegate versionMigrationsDidComplete:]]: versionMigrationsDidComplete
+2026/09/05 13:26:53:689  💛 [GRDBDatabaseStorageAdapter.swift:1099 syncTruncatingCheckpoint()]: Running truncating checkpoint.
+2026/09/05 13:26:53:690  💛 [SDSDatabaseStorage.swift:531 logFileSizes()]: Database: 33419264, WAL: 12392, SHM: 32768
+2026/09/05 13:26:53:690  💛 [GRDBDatabaseStorageAdapter.swift:1134 checkpoint(pool:mode:)]: Checkpoint succeeded: truncate.
+2026/09/05 13:26:53:690  💛 [GRDBDatabaseStorageAdapter.swift:1106 syncTruncatingCheckpoint()]: walSizePages: 0, pagesCheckpointed: 0
+2026/09/05 13:26:53:691  💛 [SDSDatabaseStorage.swift:531 logFileSizes()]: Database: 33419264, WAL: 0, SHM: 32768
+2026/09/05 13:26:53:691  💛 [StorageCoordinator.m:158 -[StorageCoordinator postStorageIsReadyNotification]]: 
+2026/09/05 13:26:53:691  💛 [SDSDatabaseStorage.swift:107 runGrdbSchemaMigrationsOnMainDatabase(completion:)]: 
+2026/09/05 13:26:53:692  💛 [GRDBSchemaMigrator.swift:40 migrateDatabase(databaseStorage:isMainDatabase:runDataMigrations:)]: Using incrementalMigrator.
+2026/09/05 13:26:53:693  💛 [GRDBSchemaMigrator.swift:59 migrateDatabase(databaseStorage:isMainDatabase:runDataMigrations:)]: Migrations complete.
+2026/09/05 13:26:53:693  💛 [SDSDatabaseStorage.swift:120 runGrdbSchemaMigrationsOnMainDatabase(completion:)]: didPerformIncrementalMigrations: false
+2026/09/05 13:26:53:703  💛 [AppDelegate.m:324 -[AppDelegate application:didFinishLaunchingWithOptions:]]: application: didFinishLaunchingWithOptions completed.
+2026/09/05 13:26:53:703  💛 [AppDelegate.m:326 -[AppDelegate application:didFinishLaunchingWithOptions:]]: launchOptions: (null).
+2026/09/05 13:26:53:703  💛 [/Users/fahadaloraini/Desktop/TUW/Build-3/SignalServiceKit/src/Util/OWSAnalytics.m:84 -[OWSAnalytics appLaunchDidBegin]]: -[OWSAnalytics appLaunchDidBegin]:115 app_launch
+2026/09/05 13:26:53:744  💛 [JBDetectionHelper.swift:78 checkJB()]: This device is not jailbroken
+2026/09/05 13:26:53:745  ❤️ [RemoteConfigManager.swift:578 cachedConfig]: CachedConfig not yet set.
+2026/09/05 13:26:53:746  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:53:746  ❤️ [TracingManager.swift:28 startSpan(operation:category:request:)]: Couldn't find the tracer while creating new Span
+2026/09/05 13:26:53:746  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID PUT https://am.example.com:5609/v1/users
+2026/09/05 13:26:53:746  ❤️ [RemoteConfigManager.swift:578 cachedConfig]: CachedConfig not yet set.
+2026/09/05 13:26:53:750  💛 [Watermark.swift:118 getWatermarkId()]: Watermark Id: Found
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:28 setup()]: Setting up tracer configurations
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:135 setupOpenTelemetry(withToken:)]: Setting up open telemetry
+2026/09/05 13:26:53:751  💛 [WatermarkUtils.swift:13 drawWatermark(watermarkId:size:)]: Start drawing watermark
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:170 setupTracerProvider(_:resource:tracesURL:)]: Setting up tracer provider
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:177 setupTracerProvider(_:resource:tracesURL:)]: Span processor configuration: scheduleDelay -> 0.5, maxQueueSize -> 1024, maxExportBatchSize -> 256
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:194 setupLoggerProvider(_:resource:logsURL:)]: Setting up logger provider
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:200 setupLoggerProvider(_:resource:logsURL:)]: Log processor configuration: scheduleDelay -> 0.5, maxQueueSize -> 1024, maxExportBatchSize -> 256
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:166 setupOpenTelemetry(withToken:)]: OpenTelemetry setup complete.
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:43 setup()]: Tracing setup complete.
+2026/09/05 13:26:53:761  💛 [CrashDetection.swift:37 setupCrashReporter()]: Crash reporter enabled
+2026/09/05 13:26:53:761  💛 [CrashDetection.swift:50 checkForPreviousCrashes()]: No pending crash report
+2026/09/05 13:26:53:775  💛 [MainAppContext.swift:129 ensureSleepBlocking(_:blockingObjectsDescription:)]: Blocking sleep because of: SleepBlock(Optional(<SignalMessaging.DeviceSleepManager: 0x15e517320>))
+2026/09/05 13:26:53:775  💛 [AppDelegate.m:1298 -[AppDelegate storageIsReady]]: storageIsReady
+2026/09/05 13:26:53:775  💛 [TSAccountManager.m:196 -[TSAccountState log]]: isRegistered: 1
+2026/09/05 13:26:53:775  💛 [TSAccountManager.m:197 -[TSAccountState log]]: isDeregistered: 0
+2026/09/05 13:26:53:775  💛 [OWSIncompleteCallsJob.m:71 -[OWSIncompleteCallsJob runSync]]: Marked 0 calls as missed
+2026/09/05 13:26:53:777  💛 [RemoteConfigManager.swift:644 cacheCurrent()]: Loaded stored config. isEnabledFlags: ["print": false, "LOCK": false, "WIPE": false, "hide-watermark": false, "group-call": true, "share": false], valueFlags: [:]
+2026/09/05 13:26:53:777  💛 [RemoteConfigManager.swift:852 checkClientExpiration(valueFlags:)]: Received empty clientExpiration, clearing cached value.
+2026/09/05 13:26:53:777  💛 [RemoteConfigManager.swift:839 checkClientExpiration(valueFlags:)]: Minimum client versions: []
+2026/09/05 13:26:53:777  💛 [RemoteConfigManager.swift:845 checkClientExpiration(valueFlags:)]: Clearing client expiration date
+2026/09/05 13:26:53:777  🧡 [AppExpiry.swift:134 setExpirationDateForCurrentVersion(_:)]: nil
+2026/09/05 13:26:53:777  💛 [AppExpiry.swift:59 logExpirationState()]: Build expires in 162 days
+2026/09/05 13:26:53:786  💛 [AppDelegate.m:1333 -[AppDelegate checkIfAppIsReady:]]: checkIfAppIsReady
+2026/09/05 13:26:53:786  💛 [AppReadiness.swift:46 setAppIsReadyUIStillPending()]: 
+2026/09/05 13:26:53:786  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: share = false
+2026/09/05 13:26:53:786  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: print = false
+2026/09/05 13:26:53:786  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: group-call = true
+2026/09/05 13:26:53:786  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: hide-watermark = false
+2026/09/05 13:26:53:786  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: LOCK = false
+2026/09/05 13:26:53:786  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: WIPE = false
+2026/09/05 13:26:53:786  💛 [OWSWindowManager.m:375 -[OWSWindowManager ensureRootWindowHidden]]: hiding root window.
+2026/09/05 13:26:53:787  💛 [OWSWindowManager.m:433 -[OWSWindowManager ensureScreenBlockWindowShown]]: showing block window.
+2026/09/05 13:26:53:788  💛 [AppExpiry.swift:59 logExpirationState()]: Build expires in 162 days
+2026/09/05 13:26:53:788  💛 [OWSContactsManager.m:81 -[OWSContactsManager setup]_block_invoke]: loading 0 signal accounts from cache.
+2026/09/05 13:26:53:789  💛 [StorageServiceManager.swift:272 run()]: cleanUpUnknownData
+2026/09/05 13:26:53:789  💛 [MessageFetcherJob.swift:90 run()]: 
+2026/09/05 13:26:53:789  💛 [MessageFetcherJob.swift:580 run()]: 
+2026/09/05 13:26:53:789  💛 [MessageFetcherJob.swift:244 fetchMessages(future:)]: 
+2026/09/05 13:26:53:789  💛 [MessageFetcherJob.swift:253 fetchMessages(future:)]: delegating message fetching to SocketManager since we're using normal transport.
+2026/09/05 13:26:53:789  💛 [UUIDBackfillTask.swift:119 onqueue_start(with:)]: Modern CDS is not available. Completing early.
+2026/09/05 13:26:53:789  💛 [UUIDBackfillTask.swift:177 onqueue_complete()]: UUID Backfill complete
+2026/09/05 13:26:53:789  💛 [MessagePipelineSupervisor.swift:96 decrementSuspensionCount(for:)]: Decremented suspension refcount to 0 for reason: Handle invalidation: UUID Backfill
+2026/09/05 13:26:53:789  💛 [OWSWebSocket.swift:995 ensureWebsocketExists()]: Creating new websocket: identified
+2026/09/05 13:26:53:790  💛 [OWSProfileManager.m:187 -[OWSProfileManager logLocalAvatarStatus:label:]]: Local user profile (cached copy). avatarUrlPath: 0, avatarFileName: 0, hasAvatarFileOnDisk: 0
+2026/09/05 13:26:53:790  💛 [OWSWebSocket.swift:289 notifyStatusChange()]: [identified: 1]: closed -> connecting
+2026/09/05 13:26:53:790  💛 [JobQueue.swift:230 restartOldJobs()]: marking old `running` SessionReset JobRecords as ready: 0
+2026/09/05 13:26:53:790  💛 [JobQueue.swift:253 pruneStaleJobs()]: Pruning stale SessionReset JobRecords exclusively for previous process: 0
+2026/09/05 13:26:53:791  💛 [AppDelegate.m:1353 -[AppDelegate checkIfAppIsReady:]]: localAddress: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx9d1, uuid: xxxx-xx-xx-xxx9D1, Full Name: nil, Job Title: nil>
+2026/09/05 13:26:53:791  💛 [SyncPushTokensJob.swift:24 run()]: Starting.
+2026/09/05 13:26:53:791  💛 [PushRegistrationManager.swift:58 requestPushTokens()]: 
+2026/09/05 13:26:53:791  💛 [PushRegistrationManager.swift:590 registerUserNotificationSettings()]: registering user notification settings
+2026/09/05 13:26:53:791  💛 [OWSProfileManager.m:187 -[OWSProfileManager logLocalAvatarStatus:label:]]: Local user profile (database copy). avatarUrlPath: 0, avatarFileName: 0, hasAvatarFileOnDisk: 0
+2026/09/05 13:26:53:791  💛 [AppVersion.m:150 -[AppVersion appLaunchDidComplete]]: appLaunchDidComplete
+2026/09/05 13:26:53:791  💛 [SignalApp.m:398 -[SignalApp ensureRootViewController:]]: ensureRootViewController
+2026/09/05 13:26:53:791  💛 [AppUpdateNag.swift:31 showActivityIndicator()]: Show Activity Indicator
+2026/09/05 13:26:53:791  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:53:792  💛 [AppUpdateNag.swift:47 dismissActivityIndicator()]: Dismiss Activity Indicator
+2026/09/05 13:26:53:792  💛 [SignalApp.m:419 -[SignalApp ensureRootViewController:]]: Presenting app 0.14 seconds after launch started.
+2026/09/05 13:26:53:792  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID GET https://update.example.com:20900/v1/updates/version
+2026/09/05 13:26:53:795  💛 [OnboardingController.swift:121 init(onboardingMode:)]: onboardingMode: registering, requiredMilestones: [SCA.OnboardingController.OnboardingMilestone.verifiedPhoneNumber, SCA.OnboardingController.OnboardingMilestone.setupProfile], completedMilestones: [SCA.OnboardingController.OnboardingMilestone.verifiedPhoneNumber, SCA.OnboardingController.OnboardingMilestone.phoneNumberDiscoverability, SCA.OnboardingController.OnboardingMilestone.setupProfile], nextMilestone: nil
+2026/09/05 13:26:53:814  🧡 [AppDelegate.m:738 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive.
+2026/09/05 13:26:53:814  🧡 [AppDelegate.m:786 -[AppDelegate handleActivation]]: handleActivation.
+2026/09/05 13:26:53:815  💛 [AppDelegate.m:838 -[AppDelegate handleActivation]]: handleActivation completed.
+2026/09/05 13:26:53:815  💛 [AppDelegate.m:799 -[AppDelegate handleActivation]_block_invoke_2]: running post launch block for registered user: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx9d1, uuid: xxxx-xx-xx-xxx9D1, Full Name: nil, Job Title: nil>
+2026/09/05 13:26:53:816  💛 [AppDelegate.m:765 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive completed.
+2026/09/05 13:26:53:816  💛 [OWSBackgroundTask.m:198 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Ending background task.
+2026/09/05 13:26:53:816  💛 [LoadingViewController.swift:123 didBecomeActive()]: 
+2026/09/05 13:26:53:816  💛 [OWSScreenLockUI.m:207 -[OWSScreenLockUI setAppIsInactiveOrBackground:]]: setAppIsInactiveOrBackground clear screenLockCountdownDate.
+2026/09/05 13:26:53:816  💛 [OWSScreenLockUI.m:281 -[OWSScreenLockUI tryToPresentAuthUIToUnlockScreenLock]]: try to unlock screen lock
+2026/09/05 13:26:53:821  💛 [MainAppContext.swift:131 ensureSleepBlocking(_:blockingObjectsDescription:)]: Unblocking sleep.
+2026/09/05 13:26:53:821  💛 [PushRegistrationManager.swift:625 registerForVanillaPushToken()]: 
+2026/09/05 13:26:53:822  💛 [MessageFetcherJob.swift:90 run()]: 
+2026/09/05 13:26:53:832  💛 [MessageFetcherJob.swift:580 run()]: 
+2026/09/05 13:26:53:832  💛 [MessageFetcherJob.swift:244 fetchMessages(future:)]: 
+2026/09/05 13:26:53:832  💛 [MessageFetcherJob.swift:253 fetchMessages(future:)]: delegating message fetching to SocketManager since we're using normal transport.
+2026/09/05 13:26:53:841  💛 [OWSContactsManager.m:284 -[OWSContactsManager intersectContacts:isUserRequested:completion:]_block_invoke]: Skipping intersection; no contacts to intersect.
+2026/09/05 13:26:53:843  💛 [AppDelegate.m:509 -[AppDelegate application:didRegisterForRemoteNotificationsWithDeviceToken:]]: registered vanilla push token
+2026/09/05 13:26:53:847  💛 [PushRegistrationManager.swift:607 isSusceptibleToFailedPushRegistration()]: has backgroundRefreshStatus != .denied, not susceptible to push registration failure
+2026/09/05 13:26:53:847  💛 [PushRegistrationManager.swift:676 registerForVanillaPushToken()]: successfully registered for vanilla push notifications
+2026/09/05 13:26:53:847  💛 [PushRegistrationManager.swift:696 registerForVoipPushToken()]: 
+2026/09/05 13:26:53:847  💛 [PushRegistrationManager.swift:701 registerForVoipPushToken()]: Not using VOIP token because NSE is enabled.
+2026/09/05 13:26:53:847  💛 [SyncPushTokensJob.swift:29 run()]: Fetched pushToken: [ READACTED 23...23 ], voipToken: nil
+2026/09/05 13:26:53:847  💛 [SyncPushTokensJob.swift:43 run()]: Uploading for app launch.
+2026/09/05 13:26:53:847  🧡 [SyncPushTokensJob.swift:52 run()]: uploading tokens to account servers. pushToken: [ READACTED 23...23 ], voipToken: nil
+2026/09/05 13:26:53:847  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:53:847  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID PUT v1/accounts/apn
+2026/09/05 13:26:53:853  💛 [PushRegistrationManager.swift:570 pushRegistry(_:didUpdate:for:)]: 
+2026/09/05 13:26:53:865  🧡 [AppDelegate.m:868 -[AppDelegate applicationWillResignActive:]]: applicationWillResignActive.
+2026/09/05 13:26:53:866  💛 [OWSBackgroundTask.m:194 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Starting background task.
+2026/09/05 13:26:53:867  💛 [StorageServiceManager.swift:272 run()]: backup
+2026/09/05 13:26:53:897  💛 [OWSWebSocket.swift:289 notifyStatusChange()]: [identified: 1]: connecting -> open
+2026/09/05 13:26:53:901  💛 [OWSWebSocket.swift:515 processWebSocketRequestMessage(_:currentWebSocket:)]: Got message [identified: 1]: verb: PUT, path: /api/v1/queue/empty
+2026/09/05 13:26:53:903  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:53:903  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID GET v2/keys
+2026/09/05 13:26:53:949  💛 [OWSContactsManager.swift:810 buildSignalAccounts(forContacts:completion:)]: SignalAccount cache size: 0.
+2026/09/05 13:26:53:952  💛 [MessageSendLog.swift:358 forceCleanupStaleEntries(transaction:)]: Trimmed stale entries of MSL
+2026/09/05 13:26:53:989  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID GET https://update.example.com:20900/v1/updates/version
+2026/09/05 13:26:53:989  💛 [AppUpdateNag.swift:667 fetchLatestVersion()]: Resolving app store record
+2026/09/05 13:26:54:003  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID PUT v1/accounts/apn
+2026/09/05 13:26:54:003  🧡 [SyncPushTokensJob.swift:87 recordPushTokensLocally(pushToken:voipToken:)]: Recording push tokens locally. pushToken: [ READACTED 23...23 ], voipToken: nil
+2026/09/05 13:26:54:003  💛 [SyncPushTokensJob.swift:61 run()]: completed successfully.
+2026/09/05 13:26:54:003  💛 [SyncPushTokensJob.swift:77 run(uploadOnlyIfStale:)]: completed successfully.
+2026/09/05 13:26:54:008  💛 [RemoteAnnouncementFetcher.swift:46 syncRemoteAnnouncementsIfNecessary()]: Beginning remote announcement fetch.
+2026/09/05 13:26:54:008  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:008  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID GET https://am.example.com:5609/v1/announcements/realmInfo
+2026/09/05 13:26:54:035  💛 [JobQueue.swift:230 restartOldJobs()]: marking old `running` LocalUserLeaveGroup JobRecords as ready: 0
+2026/09/05 13:26:54:035  💛 [JobQueue.swift:253 pruneStaleJobs()]: Pruning stale LocalUserLeaveGroup JobRecords exclusively for previous process: 0
+2026/09/05 13:26:54:054  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID GET v2/keys
+2026/09/05 13:26:54:054  💛 [RefreshPreKeysOperation.swift:35 run()]: preKeysCount: 94
+2026/09/05 13:26:54:054  💛 [RefreshPreKeysOperation.swift:76 run()]: done
+2026/09/05 13:26:54:059  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:059  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID PUT v2/keys/signed
+2026/09/05 13:26:54:060  💛 [JobQueue.swift:230 restartOldJobs()]: marking old `running` MessageSender JobRecords as ready: 0
+2026/09/05 13:26:54:060  💛 [JobQueue.swift:253 pruneStaleJobs()]: Pruning stale MessageSender JobRecords exclusively for previous process: 0
+2026/09/05 13:26:54:112  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID PUT v2/keys/signed
+2026/09/05 13:26:54:112  💛 [RotateSignedKeyOperation.swift:36 run()]: Successfully uploaded signed PreKey
+2026/09/05 13:26:54:112  💛 [SSKSignedPreKeyStore.m:162 -[SSKSignedPreKeyStore setCurrentSignedPrekeyId:]]: 601953903.
+2026/09/05 13:26:54:114  💛 [TSPreKeyManager.m:276 +[TSPreKeyManager clearSignedPreKeyRecordsWithKeyId:]]: oldSignedPreKeyCount: 14., oldAcceptedSignedPreKeyCount: 14
+2026/09/05 13:26:54:114  💛 [TSPreKeyManager.m:285 +[TSPreKeyManager clearSignedPreKeyRecordsWithKeyId:]]: Considering signed prekey id: 533349320., generatedAt: 04/08/2026, 11:08 AM, createdAt: 04/08/2026, 11:08 AM, wasAcceptedByService: 1
+2026/09/05 13:26:54:114  💛 [/Users/fahadaloraini/Desktop/TUW/Build-3/SignalServiceKit/src/Util/OWSAnalytics.m:84 +[TSPreKeyManager clearSignedPreKeyRecordsWithKeyId:]]: +[TSPreKeyManager clearSignedPreKeyRecordsWithKeyId:]:307 prekeys_deleted_old_accepted_signed_prekey
+2026/09/05 13:26:54:114  💛 [SSKSignedPreKeyStore.m:146 -[SSKSignedPreKeyStore removeSignedPreKey:transaction:]]: Removing signed prekey id: 533349320.
+2026/09/05 13:26:54:114  💛 [TSPreKeyManager.m:285 +[TSPreKeyManager clearSignedPreKeyRecordsWithKeyId:]]: Considering signed prekey id: 712663597., generatedAt: 07/08/2026, 2:24 AM, createdAt: 07/08/2026, 2:24 AM, wasAcceptedByService: 1
+2026/09/05 13:26:54:114  💛 [RotateSignedKeyOperation.swift:48 run()]: done
+2026/09/05 13:26:54:117  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:117  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx7ee/…77c, […742] Making request
+2026/09/05 13:26:54:150  💛 [GroupV2UpdatesImpl.swift:52 autoRefreshGroupOnLaunch()]: Auto-refreshing group: …0b7 which has never been refreshed.
+2026/09/05 13:26:54:152  💛 [GroupsV2Impl.swift:1084 performServiceRequestAttempt(request:)]: Making group request: get /v1/groups/logs/0
+2026/09/05 13:26:54:162  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …742, status: 200
+2026/09/05 13:26:54:162  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx7ee/…77c, […742]: Request Succeeded
+2026/09/05 13:26:54:167  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx7ee
+2026/09/05 13:26:54:277  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:277  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx076/…03b, […157] Making request
+2026/09/05 13:26:54:299  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID PUT https://am.example.com:5609/v1/users
+2026/09/05 13:26:54:299  💛 [UserUpdates.swift:125 updateProfileVersions()]: Profile versions was updated successfully
+2026/09/05 13:26:54:310  💛 [OWSScreenLock.swift:267 tryToVerifyLocalAuthentication(localizedReason:completion:)]: local authentication succeeded.
+2026/09/05 13:26:54:310  💛 [OWSScreenLockUI.m:287 -[OWSScreenLockUI tryToPresentAuthUIToUnlockScreenLock]_block_invoke]: unlock screen lock succeeded.
+2026/09/05 13:26:54:312  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …157, status: 200
+2026/09/05 13:26:54:312  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx076/…03b, […157]: Request Succeeded
+2026/09/05 13:26:54:313  💛 [OWSProfileManager.swift:935 _downloadAndDecryptAvatar(avatarUrlPath:profileKey:remainingRetries:)]: 
+2026/09/05 13:26:54:320  💛 [RemoteConfigManager.swift:717 refresh()]: Refreshing remote config.
+2026/09/05 13:26:54:320  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:320  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID GET https://am.example.com:5609/v1/configs/
+2026/09/05 13:26:54:378  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID GET https://am.example.com:5609/v1/configs/
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:759 refresh()]: Hotswapped new remoteConfig. isEnabledFlags: ["print": false, "LOCK": false, "WIPE": false, "hide-watermark": false, "group-call": true, "share": false], valueFlags: [:]
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:852 checkClientExpiration(valueFlags:)]: Received empty clientExpiration, clearing cached value.
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:839 checkClientExpiration(valueFlags:)]: Minimum client versions: []
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:845 checkClientExpiration(valueFlags:)]: Clearing client expiration date
+2026/09/05 13:26:54:379  🧡 [AppExpiry.swift:134 setExpirationDateForCurrentVersion(_:)]: nil
+2026/09/05 13:26:54:379  💛 [AppExpiry.swift:59 logExpirationState()]: Build expires in 162 days
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:644 cacheCurrent()]: Loaded stored config. isEnabledFlags: ["print": false, "LOCK": false, "WIPE": false, "hide-watermark": false, "group-call": true, "share": false], valueFlags: [:]
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:852 checkClientExpiration(valueFlags:)]: Received empty clientExpiration, clearing cached value.
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:839 checkClientExpiration(valueFlags:)]: Minimum client versions: []
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:845 checkClientExpiration(valueFlags:)]: Clearing client expiration date
+2026/09/05 13:26:54:379  🧡 [AppExpiry.swift:134 setExpirationDateForCurrentVersion(_:)]: nil
+2026/09/05 13:26:54:379  💛 [AppExpiry.swift:59 logExpirationState()]: Build expires in 162 days
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: share = false
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: print = false
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: group-call = true
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: hide-watermark = false
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: LOCK = false
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:369]: Config.SupportedIsEnabled: WIPE = false
+2026/09/05 13:26:54:379  💛 [RemoteConfigManager.swift:800 refresh()]: Stored new remoteConfig. isEnabledFlags: ["LOCK": false, "print": false, "WIPE": false, "group-call": true, "hide-watermark": false, "share": false], valueFlags: [:]
+2026/09/05 13:26:54:380  💛 [RemoteConfigManager.swift:693 scheduleNextRefresh()]: Scheduling remote config refresh for 2026-09-05 15:26:54 +0000.
+2026/09/05 13:26:54:397  💛 [JobQueue.swift:230 restartOldJobs()]: marking old `running` BroadcastMediaMessage JobRecords as ready: 0
+2026/09/05 13:26:54:397  💛 [JobQueue.swift:253 pruneStaleJobs()]: Pruning stale BroadcastMediaMessage JobRecords exclusively for previous process: 0
+2026/09/05 13:26:54:423  💛 [JobQueue.swift:230 restartOldJobs()]: marking old `running` IncomingGroupSync JobRecords as ready: 0
+2026/09/05 13:26:54:423  💛 [JobQueue.swift:253 pruneStaleJobs()]: Pruning stale IncomingGroupSync JobRecords exclusively for previous process: 0
+2026/09/05 13:26:54:433  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID GET https://am.example.com:5609/v1/announcements/realmInfo
+2026/09/05 13:26:54:433  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:433  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:433  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID GET https://am.example.com:5609/v1/announcements
+2026/09/05 13:26:54:433  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID GET https://am.example.com:5609/v1/announcements
+2026/09/05 13:26:54:450  💛 [JobQueue.swift:230 restartOldJobs()]: marking old `running` IncomingContactSync JobRecords as ready: 0
+2026/09/05 13:26:54:450  💛 [JobQueue.swift:253 pruneStaleJobs()]: Pruning stale IncomingContactSync JobRecords exclusively for previous process: 0
+2026/09/05 13:26:54:451  💛 [GroupsV2Impl.swift:1099 performServiceRequestAttempt(request:)]: Request succeeded: get /v1/groups/logs/0
+2026/09/05 13:26:54:466  🧡 [ProfileFetcherJob.swift:449 downloadAvatarIfNeeded(_:)]: Error: serviceResponse(serviceResponse: SignalServiceKit.HTTPErrorServiceResponse(requestUrl: https://obs.example.com:20906/app06.profiles/…537?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20260905T132654Z&X-Amz-SignedHeaders=host&X-Amz-Credential=8WoZikmQk1_XvvDjumg-Vfm5KbNu8Xok%2F20260905%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=3600&X-Amz-Signature=…a9d, responseStatus: 404, responseHeaders: <SignalServiceKit.OWSHttpHeaders: 0x15fb7b5c0>, responseError: nil, responseData: nil, customRetryAfterDate: nil, customLocalizedDescription: nil, customLocalizedRecoverySuggestion: nil))
+2026/09/05 13:26:54:466  💛 [OWSUserProfile.m:734 -[OWSUserProfile applyChanges:userProfileWriter:transaction:completion:]_block_invoke]: address: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx076, uuid: xxxx-xx-xx-xxx076, Full Name: nil, Job Title: nil> (isLocal: 0), profileKeyDidChange: 0 (1 -> 1) [XXXX], givenNameDidChange: 0 (1 -> 1), familyNameDidChange: 0 (1 -> 1), avatarUrlPathDidChange: 1 (1 -> 1), avatarFileNameDidChange: 0 (0 -> 0), [OWSUserProfile.swift:336 update(givenName:familyName:bio:bioEmoji:username:isUuidCapable:avatarUrlPath:lastFetchDate:userProfileWriter:transaction:completion:)], ProfileFetch.
+2026/09/05 13:26:54:466  💛 [OWSUserProfile.m:734 -[OWSUserProfile applyChanges:userProfileWriter:transaction:completion:]_block_invoke]: address: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx076, uuid: xxxx-xx-xx-xxx076, Full Name: nil, Job Title: nil> (isLocal: 0), profileKeyDidChange: 0 (1 -> 1) [XXXX], givenNameDidChange: 0 (1 -> 1), familyNameDidChange: 0 (1 -> 1), avatarUrlPathDidChange: 1 (1 -> 1), avatarFileNameDidChange: 0 (0 -> 0), [OWSUserProfile.swift:336 update(givenName:familyName:bio:bioEmoji:username:isUuidCapable:avatarUrlPath:lastFetchDate:userProfileWriter:transaction:completion:)], ProfileFetch.
+2026/09/05 13:26:54:468  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx076
+2026/09/05 13:26:54:468  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx076
+2026/09/05 13:26:54:469  💛 [OWSProfileManager.swift:935 _downloadAndDecryptAvatar(avatarUrlPath:profileKey:remainingRetries:)]: 
+2026/09/05 13:26:54:490  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID GET https://am.example.com:5609/v1/announcements
+2026/09/05 13:26:54:491  💛 [RESTNetworkManager.m:181 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]_block_invoke]: Non-UD request succeeded : ID GET https://am.example.com:5609/v1/announcements
+2026/09/05 13:26:54:491  💛 [RemoteAnnouncementFetcher.swift:87 syncRemoteAnnouncementsIfNecessary()]: Channel logo ID remains unchanged
+2026/09/05 13:26:54:491  💛 [RemoteAnnouncementFetcher.swift:88 syncRemoteAnnouncementsIfNecessary()]: Syncing 0 fetched remote announcements with local state.
+2026/09/05 13:26:54:529  💛 [OWSRequestFactory.swift:337 deviceCapabilities(isSecondaryDevice:)]: local device capabilities: ["transfer": 1, "gv2-3": 1, "gv2-2": 1, "gv1-migration": 1, "announcementGroup": 1, "gv2": 1, "senderKey": 1]
+2026/09/05 13:26:54:529  💛 [TSAccountManager.swift:171 updateAccountAttributesIfNecessaryAttempt()]: Skipping; lastAppVersion: Optional("x.x.x.2"), currentAppVersion4: x.x.x.2.
+2026/09/05 13:26:54:529  💛 [TSAccountManager.swift:115 updateAccountAttributesIfNecessary()]: Success.
+2026/09/05 13:26:54:555  💛 [OWSSyncManager.m:282 -[OWSSyncManager syncContactsForSignalAccounts:skipIfRedundant:debounce:isDurableSend:]]: Skipping contact sync message.
+2026/09/05 13:26:54:577  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:577  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxb24/…9fa, […574] Making request
+2026/09/05 13:26:54:582  💛 [StorageServiceManager.swift:272 run()]: restoreOrCreate
+2026/09/05 13:26:54:582  💛 [StorageServiceManager.swift:272 run()]: backup
+2026/09/05 13:26:54:613  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …574, status: 200
+2026/09/05 13:26:54:613  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxb24/…9fa, […574]: Request Succeeded
+2026/09/05 13:26:54:617  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxb24
+2026/09/05 13:26:54:643  💛 [SSKKeychainStorage.swift:154 remove(service:key:)]: Keychain delete failed; item not found.
+2026/09/05 13:26:54:643  💛 [SSKKeychainStorage.swift:154 remove(service:key:)]: Keychain delete failed; item not found.
+2026/09/05 13:26:54:725  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:54:726  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx10a/…35f, […255] Making request
+2026/09/05 13:26:55:098  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …255, status: 200
+2026/09/05 13:26:55:098  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx10a/…35f, […255]: Request Succeeded
+2026/09/05 13:26:55:101  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx10a
+2026/09/05 13:26:55:209  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:55:210  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxdc6/…31d, […392] Making request
+2026/09/05 13:26:55:270  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …392, status: 200
+2026/09/05 13:26:55:271  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxdc6/…31d, […392]: Request Succeeded
+2026/09/05 13:26:55:274  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxdc6
+2026/09/05 13:26:55:275  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxdc6
+2026/09/05 13:26:55:385  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:55:385  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx0fb/…308, […363] Making request
+2026/09/05 13:26:55:421  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …363, status: 200
+2026/09/05 13:26:55:422  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx0fb/…308, […363]: Request Succeeded
+2026/09/05 13:26:55:425  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx0fb
+2026/09/05 13:26:55:426  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx0fb
+2026/09/05 13:26:55:534  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:55:535  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx049/…123, […830] Making request
+2026/09/05 13:26:55:577  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …830, status: 200
+2026/09/05 13:26:55:578  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx049/…123, […830]: Request Succeeded
+2026/09/05 13:26:55:583  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx049
+2026/09/05 13:26:55:585  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx049
+2026/09/05 13:26:55:693  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:55:694  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf1d/…1a1, […793] Making request
+2026/09/05 13:26:55:729  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …793, status: 200
+2026/09/05 13:26:55:730  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf1d/…1a1, […793]: Request Succeeded
+2026/09/05 13:26:55:740  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxf1d
+2026/09/05 13:26:55:741  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxf1d
+2026/09/05 13:26:55:851  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:55:852  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx26a/…aa1, […311] Making request
+2026/09/05 13:26:55:885  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …311, status: 200
+2026/09/05 13:26:55:885  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx26a/…aa1, […311]: Request Succeeded
+2026/09/05 13:26:55:889  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx26a
+2026/09/05 13:26:56:001  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:56:002  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx3d0/…fc8, […681] Making request
+2026/09/05 13:26:56:077  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …681, status: 200
+2026/09/05 13:26:56:077  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx3d0/…fc8, […681]: Request Succeeded
+2026/09/05 13:26:56:080  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx3d0
+2026/09/05 13:26:56:186  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:56:187  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx3e2/…d4f, […287] Making request
+2026/09/05 13:26:56:225  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …287, status: 200
+2026/09/05 13:26:56:226  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx3e2/…d4f, […287]: Request Succeeded
+2026/09/05 13:26:56:230  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx3e2
+2026/09/05 13:26:56:233  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx3e2
+2026/09/05 13:26:56:336  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:56:337  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf08/…f77, […770] Making request
+2026/09/05 13:26:56:384  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …770, status: 200
+2026/09/05 13:26:56:384  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf08/…f77, […770]: Request Succeeded
+2026/09/05 13:26:56:388  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxf08
+2026/09/05 13:26:56:501  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:56:502  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxc91/…813, […586] Making request
+2026/09/05 13:26:56:538  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …586, status: 200
+2026/09/05 13:26:56:538  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxc91/…813, […586]: Request Succeeded
+2026/09/05 13:26:56:543  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxc91
+2026/09/05 13:26:56:618  🧡 [AppDelegate.m:738 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive.
+2026/09/05 13:26:56:618  🧡 [AppDelegate.m:786 -[AppDelegate handleActivation]]: handleActivation.
+2026/09/05 13:26:56:618  💛 [AppDelegate.m:838 -[AppDelegate handleActivation]]: handleActivation completed.
+2026/09/05 13:26:56:624  💛 [AppDelegate.m:765 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive completed.
+2026/09/05 13:26:56:625  💛 [OWSBackgroundTask.m:198 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Ending background task.
+2026/09/05 13:26:56:625  💛 [OWSScreenLockUI.m:207 -[OWSScreenLockUI setAppIsInactiveOrBackground:]]: setAppIsInactiveOrBackground clear screenLockCountdownDate.
+2026/09/05 13:26:56:625  💛 [OWSWindowManager.m:357 -[OWSWindowManager ensureRootWindowShown]]: showing root window.
+2026/09/05 13:26:56:631  💛 [OWSWindowManager.m:445 -[OWSWindowManager ensureScreenBlockWindowHidden]]: hiding block window.
+2026/09/05 13:26:56:633  💛 [MessageFetcherJob.swift:90 run()]: 
+2026/09/05 13:26:56:633  💛 [MessageFetcherJob.swift:580 run()]: 
+2026/09/05 13:26:56:633  💛 [MessageFetcherJob.swift:244 fetchMessages(future:)]: 
+2026/09/05 13:26:56:633  💛 [MessageFetcherJob.swift:253 fetchMessages(future:)]: delegating message fetching to SocketManager since we're using normal transport.
+2026/09/05 13:26:56:642  💛 [OWSContactsManager.m:284 -[OWSContactsManager intersectContacts:isUserRequested:completion:]_block_invoke]: Skipping intersection; no contacts to intersect.
+2026/09/05 13:26:56:642  💛 [OWSContactsManager.swift:810 buildSignalAccounts(forContacts:completion:)]: SignalAccount cache size: 0.
+2026/09/05 13:26:56:720  💛 [JBDetectionHelper.swift:78 checkJB()]: This device is not jailbroken
+2026/09/05 13:26:56:735  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:56:740  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:750  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:751  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:56:753  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:769  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:775  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:778  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:780  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:56:780  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:782  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:56:782  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:788  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:56:789  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:56:811  💛 [AppReadiness.swift:55 setUIIsReady()]: 
+2026/09/05 13:26:56:811  💛 [PushRegistrationManager.swift:590 registerUserNotificationSettings()]: registering user notification settings
+2026/09/05 13:26:56:812  💛 [GetStartedBannerViewController.swift:163 fetchContent()]: Dismissing Get Started banner.
+2026/09/05 13:26:56:814  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:56:814  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx5e4/…d58, […547] Making request
+2026/09/05 13:26:56:825  💛 [Emoji+Available.swift:70 warmAvailableCache()]: Warmed emoji availability cache with 1903 available emoji for iOS 26.6.1 (23G83)
+2026/09/05 13:26:56:838  💛 [OWSFileSystem.m:273 +[OWSFileSystem ensureDirectoryExists:fileProtectionType:]]: Creating directory at: /private/var/mobile/Containers/Data/Application/xxxx-xx-xx-xxxD5E/tmp/ows_temp_xxxx-xx-xx-xxx48C
+2026/09/05 13:26:56:844  💛 [Bench.swift:65 Bench(title:logIfLongerThan:logInProduction:block:)]: [Bench] title: Checkpoint, duration: 31.63ms
+2026/09/05 13:26:56:859  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …547, status: 200
+2026/09/05 13:26:56:859  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx5e4/…d58, […547]: Request Succeeded
+2026/09/05 13:26:56:860  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx5e4
+2026/09/05 13:26:56:964  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:56:965  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx6d3/…c49, […262] Making request
+2026/09/05 13:26:57:009  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …262, status: 200
+2026/09/05 13:26:57:010  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx6d3/…c49, […262]: Request Succeeded
+2026/09/05 13:26:57:014  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx6d3
+2026/09/05 13:26:57:015  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx6d3
+2026/09/05 13:26:57:125  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:57:126  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx839/…e2b, […808] Making request
+2026/09/05 13:26:57:175  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …808, status: 200
+2026/09/05 13:26:57:175  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx839/…e2b, […808]: Request Succeeded
+2026/09/05 13:26:57:180  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx839
+2026/09/05 13:26:57:182  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx839
+2026/09/05 13:26:57:290  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:57:291  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx6de/…a2d, […326] Making request
+2026/09/05 13:26:57:335  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …326, status: 200
+2026/09/05 13:26:57:335  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx6de/…a2d, […326]: Request Succeeded
+2026/09/05 13:26:57:339  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx6de
+2026/09/05 13:26:57:387  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:26:57:393  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:57:447  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:57:448  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx029/…a5c, […388] Making request
+2026/09/05 13:26:57:509  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …388, status: 200
+2026/09/05 13:26:57:509  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx029/…a5c, […388]: Request Succeeded
+2026/09/05 13:26:57:510  💛 [OWSProfileManager.swift:935 _downloadAndDecryptAvatar(avatarUrlPath:profileKey:remainingRetries:)]: 
+2026/09/05 13:26:57:721  💛 [OWSUserProfile.m:734 -[OWSUserProfile applyChanges:userProfileWriter:transaction:completion:]_block_invoke]: address: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx029, uuid: xxxx-xx-xx-xxx029, Full Name: nil, Job Title: nil> (isLocal: 0), profileKeyDidChange: 0 (1 -> 1) [XXXX], givenNameDidChange: 0 (1 -> 1), familyNameDidChange: 0 (1 -> 1), avatarUrlPathDidChange: 1 (1 -> 1), avatarFileNameDidChange: 1 (1 -> 1), [OWSUserProfile.swift:364 update(givenName:familyName:bio:bioEmoji:username:isUuidCapable:avatarUrlPath:avatarFileName:lastFetchDate:userProfileWriter:transaction:completion:)], ProfileFetch.
+2026/09/05 13:26:57:721  💛 [OWSUserProfile.m:734 -[OWSUserProfile applyChanges:userProfileWriter:transaction:completion:]_block_invoke]: address: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx029, uuid: xxxx-xx-xx-xxx029, Full Name: nil, Job Title: nil> (isLocal: 0), profileKeyDidChange: 0 (1 -> 1) [XXXX], givenNameDidChange: 0 (1 -> 1), familyNameDidChange: 0 (1 -> 1), avatarUrlPathDidChange: 1 (1 -> 1), avatarFileNameDidChange: 1 (1 -> 1), [OWSUserProfile.swift:364 update(givenName:familyName:bio:bioEmoji:username:isUuidCapable:avatarUrlPath:avatarFileName:lastFetchDate:userProfileWriter:transaction:completion:)], ProfileFetch.
+2026/09/05 13:26:57:722  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx029
+2026/09/05 13:26:57:723  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx029
+2026/09/05 13:26:57:728  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:57:738  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:57:751  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:57:842  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:57:843  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxc7c/…287, […336] Making request
+2026/09/05 13:26:57:883  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …336, status: 200
+2026/09/05 13:26:57:884  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxc7c/…287, […336]: Request Succeeded
+2026/09/05 13:26:57:888  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxc7c
+2026/09/05 13:26:57:999  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:58:000  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx7f0/…142, […595] Making request
+2026/09/05 13:26:58:145  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …595, status: 200
+2026/09/05 13:26:58:145  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx7f0/…142, […595]: Request Succeeded
+2026/09/05 13:26:58:146  💛 [OWSProfileManager.swift:935 _downloadAndDecryptAvatar(avatarUrlPath:profileKey:remainingRetries:)]: 
+2026/09/05 13:26:58:468  💛 [OWSUserProfile.m:734 -[OWSUserProfile applyChanges:userProfileWriter:transaction:completion:]_block_invoke]: address: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx7f0, uuid: xxxx-xx-xx-xxx7F0, Full Name: nil, Job Title: nil> (isLocal: 0), profileKeyDidChange: 0 (1 -> 1) [XXXX], givenNameDidChange: 0 (1 -> 1), familyNameDidChange: 0 (1 -> 1), avatarUrlPathDidChange: 1 (1 -> 1), avatarFileNameDidChange: 1 (1 -> 1), [OWSUserProfile.swift:364 update(givenName:familyName:bio:bioEmoji:username:isUuidCapable:avatarUrlPath:avatarFileName:lastFetchDate:userProfileWriter:transaction:completion:)], ProfileFetch.
+2026/09/05 13:26:58:468  💛 [OWSUserProfile.m:734 -[OWSUserProfile applyChanges:userProfileWriter:transaction:completion:]_block_invoke]: address: <SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx7f0, uuid: xxxx-xx-xx-xxx7F0, Full Name: nil, Job Title: nil> (isLocal: 0), profileKeyDidChange: 0 (1 -> 1) [XXXX], givenNameDidChange: 0 (1 -> 1), familyNameDidChange: 0 (1 -> 1), avatarUrlPathDidChange: 1 (1 -> 1), avatarFileNameDidChange: 1 (1 -> 1), [OWSUserProfile.swift:364 update(givenName:familyName:bio:bioEmoji:username:isUuidCapable:avatarUrlPath:avatarFileName:lastFetchDate:userProfileWriter:transaction:completion:)], ProfileFetch.
+2026/09/05 13:26:58:469  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx7f0
+2026/09/05 13:26:58:470  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx7f0
+2026/09/05 13:26:58:482  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:58:495  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:58:508  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:26:58:605  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:58:605  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx83f/…26a, […224] Making request
+2026/09/05 13:26:58:782  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …224, status: 200
+2026/09/05 13:26:58:782  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxx83f/…26a, […224]: Request Succeeded
+2026/09/05 13:26:58:787  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxx83f
+2026/09/05 13:26:58:897  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:58:898  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf5d/…4f8, […450] Making request
+2026/09/05 13:26:58:949  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …450, status: 200
+2026/09/05 13:26:58:949  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf5d/…4f8, […450]: Request Succeeded
+2026/09/05 13:26:58:954  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxf5d
+2026/09/05 13:26:58:955  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxf5d
+2026/09/05 13:26:59:065  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:59:066  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf4d/…3cd, […929] Making request
+2026/09/05 13:26:59:259  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …929, status: 200
+2026/09/05 13:26:59:259  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxf4d/…3cd, […929]: Request Succeeded
+2026/09/05 13:26:59:264  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxf4d
+2026/09/05 13:26:59:349  🧡 [AppDelegate.m:868 -[AppDelegate applicationWillResignActive:]]: applicationWillResignActive.
+2026/09/05 13:26:59:351  💛 [OWSBackgroundTask.m:194 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Starting background task.
+2026/09/05 13:26:59:352  💛 [OWSScreenLockUI.m:236 -[OWSScreenLockUI startScreenLockCountdownIfNecessary]]: startScreenLockCountdown.
+2026/09/05 13:26:59:352  💛 [OWSWindowManager.m:375 -[OWSWindowManager ensureRootWindowHidden]]: hiding root window.
+2026/09/05 13:26:59:356  💛 [OWSWindowManager.m:433 -[OWSWindowManager ensureScreenBlockWindowShown]]: showing block window.
+2026/09/05 13:26:59:356  💛 [StorageServiceManager.swift:272 run()]: backup
+2026/09/05 13:26:59:373  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:59:373  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxeee/…041, […062] Making request
+2026/09/05 13:26:59:410  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …062, status: 200
+2026/09/05 13:26:59:410  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxeee/…041, […062]: Request Succeeded
+2026/09/05 13:26:59:413  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxeee
+2026/09/05 13:26:59:521  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:59:522  💛 [OWSWebSocket.swift:421 makeRequestInternal(_:unsubmittedRequestToken:webSocket:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxe8f/…dd1, […963] Making request
+2026/09/05 13:26:59:558  💛 [OWSWebSocket.swift:446 processWebSocketResponseMessage(_:currentWebSocket:)]: received WebSocket response [identified: 1], requestId: …963, status: 200
+2026/09/05 13:26:59:558  💛 [OWSWebSocket.swift:1236 makeRequest(_:unsubmittedRequestToken:success:failure:)]: identified, ID GET v1/profile/xxxx-xx-xx-xxxe8f/…dd1, […963]: Request Succeeded
+2026/09/05 13:26:59:561  ❤️ [FullTextSearchFinder.swift:599 AnySearchIndexer]: unexpected unparseable recipientId: xxxx-xx-xx-xxxe8f
+2026/09/05 13:27:00:298  💛 [OWSWebSocket.swift:515 processWebSocketRequestMessage(_:currentWebSocket:)]: Got message [identified: 1]: verb: PUT, path: /api/v1/message
+2026/09/05 13:27:00:301  💛 [MessageProcessor.swift:290 drainNextBatch()]: Processing batch of 1/1 received envelope(s). (memoryUsage: 56870120
+2026/09/05 13:27:00:301  💛 [OWSMessageDecrypter.swift:85 decryptEnvelope(_:envelopeData:transaction:)]: decrypting envelope: <Envelope type: UnidentifiedSender, source: nil.0, timestamp: 1788614820365, serverTimestamp: 1788614820488, serverGuid: xxxx-xx-xx-xxx80b, content.length: 768 />
+2026/09/05 13:27:00:302  💛 [rust/protocol/src/sealed_sender.rs:427] deserialized UnidentifiedSenderMessageContent from xxxx-xx-xx-xxx40f.1 with type SenderKey
+2026/09/05 13:27:00:304  💛 [SenderKeyStore.swift:577 init(from:)]: michlin unwrapping v3: [:]
+2026/09/05 13:27:00:309  ❤️ [SSKProto.swift:354 setSourceE164(_:)]: Assertion failed.
+2026/09/05 13:27:00:309  💛 [OWSMessageManager.swift:107 preprocessEnvelope(envelope:plaintext:transaction:)]: Received message with type: Typing Message
+2026/09/05 13:27:00:309  💛 [OWSMessageManager.m:133 -[OWSMessageManager canProcessEnvelope:transaction:]]: handling decrypted envelope: <Envelope type: UnidentifiedSender, source: Optional(<SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx40f, uuid: xxxx-xx-xx-xxx40F, Full Name: nil, Job Title: nil>).1, timestamp: 1788614820365, serverTimestamp: 1788614820488, serverGuid: xxxx-xx-xx-xxx80b, content.length: 768 />
+2026/09/05 13:27:00:310  💛 [OWSMessageManager.swift:812 init(envelope:plaintextData:wasReceivedByUD:serverDeliveryTimestamp:shouldDiscardVisibleMessages:transaction:)]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x16c7db800> />>
+2026/09/05 13:27:00:310  💛 [MessageProcessor.swift:345 handle(combinedRequest:transaction:)]: Process 1 related requests
+2026/09/05 13:27:00:310  💛 [MessageProcessor.swift:395 reallyHandleProcessingRequest(_:context:transaction:)]: Pass envelope to message manager
+2026/09/05 13:27:00:310  💛 [OWSMessageManager.m:376 -[OWSMessageManager throws_handleRequest:context:transaction:]]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x16c7db800> />>
+2026/09/05 13:27:00:310  💛 [TypingIndicators.swift:154 didReceiveTypingStartedMessage(inThread:address:deviceId:)]: 
+2026/09/05 13:27:00:529  💛 [AppDelegate.m:139 -[AppDelegate applicationDidEnterBackground:]]: applicationDidEnterBackground.
+2026/09/05 13:27:00:533  💛 [TracingConfiguration.swift:83 flushAllTelemetry()]: Flushing all traces
+2026/09/05 13:27:05:698  💛 [OWSWebSocket.swift:515 processWebSocketRequestMessage(_:currentWebSocket:)]: Got message [identified: 1]: verb: PUT, path: /api/v1/message
+2026/09/05 13:27:05:698  💛 [MessageProcessor.swift:290 drainNextBatch()]: Processing batch of 1/1 received envelope(s). (memoryUsage: 52839632
+2026/09/05 13:27:05:698  💛 [OWSMessageDecrypter.swift:85 decryptEnvelope(_:envelopeData:transaction:)]: decrypting envelope: <Envelope type: UnidentifiedSender, source: nil.0, timestamp: 1788614825725, serverTimestamp: 1788614825885, serverGuid: xxxx-xx-xx-xxx440, content.length: 767 />
+2026/09/05 13:27:05:699  💛 [rust/protocol/src/sealed_sender.rs:427] deserialized UnidentifiedSenderMessageContent from xxxx-xx-xx-xxx40f.1 with type SenderKey
+2026/09/05 13:27:05:702  💛 [SenderKeyStore.swift:577 init(from:)]: michlin unwrapping v3: [:]
+2026/09/05 13:27:05:708  ❤️ [SSKProto.swift:354 setSourceE164(_:)]: Assertion failed.
+2026/09/05 13:27:05:709  💛 [OWSMessageManager.swift:107 preprocessEnvelope(envelope:plaintext:transaction:)]: Received message with type: Typing Message
+2026/09/05 13:27:05:709  💛 [OWSMessageManager.m:133 -[OWSMessageManager canProcessEnvelope:transaction:]]: handling decrypted envelope: <Envelope type: UnidentifiedSender, source: Optional(<SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx40f, uuid: xxxx-xx-xx-xxx40F, Full Name: nil, Job Title: nil>).1, timestamp: 1788614825725, serverTimestamp: 1788614825885, serverGuid: xxxx-xx-xx-xxx440, content.length: 767 />
+2026/09/05 13:27:05:710  💛 [OWSMessageManager.swift:812 init(envelope:plaintextData:wasReceivedByUD:serverDeliveryTimestamp:shouldDiscardVisibleMessages:transaction:)]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x15fcff200> />>
+2026/09/05 13:27:05:710  💛 [MessageProcessor.swift:345 handle(combinedRequest:transaction:)]: Process 1 related requests
+2026/09/05 13:27:05:710  💛 [MessageProcessor.swift:395 reallyHandleProcessingRequest(_:context:transaction:)]: Pass envelope to message manager
+2026/09/05 13:27:05:710  💛 [OWSMessageManager.m:376 -[OWSMessageManager throws_handleRequest:context:transaction:]]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x15fcff200> />>
+2026/09/05 13:27:05:711  💛 [TypingIndicators.swift:154 didReceiveTypingStartedMessage(inThread:address:deviceId:)]: 
+2026/09/05 13:27:13:502  💛 [OWSWebSocket.swift:515 processWebSocketRequestMessage(_:currentWebSocket:)]: Got message [identified: 1]: verb: PUT, path: /api/v1/message
+2026/09/05 13:27:13:503  💛 [MessageProcessor.swift:290 drainNextBatch()]: Processing batch of 1/1 received envelope(s). (memoryUsage: 52626640
+2026/09/05 13:27:13:503  💛 [OWSMessageDecrypter.swift:85 decryptEnvelope(_:envelopeData:transaction:)]: decrypting envelope: <Envelope type: UnidentifiedSender, source: nil.0, timestamp: 1788614833377, serverTimestamp: 1788614833561, serverGuid: xxxx-xx-xx-xxxc9e, content.length: 768 />
+2026/09/05 13:27:13:504  💛 [rust/protocol/src/sealed_sender.rs:427] deserialized UnidentifiedSenderMessageContent from xxxx-xx-xx-xxx40f.1 with type SenderKey
+2026/09/05 13:27:13:511  ❤️ [SSKProto.swift:354 setSourceE164(_:)]: Assertion failed.
+2026/09/05 13:27:13:511  💛 [OWSMessageManager.swift:107 preprocessEnvelope(envelope:plaintext:transaction:)]: Received message with type: Typing Message
+2026/09/05 13:27:13:511  💛 [OWSMessageManager.m:133 -[OWSMessageManager canProcessEnvelope:transaction:]]: handling decrypted envelope: <Envelope type: UnidentifiedSender, source: Optional(<SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx40f, uuid: xxxx-xx-xx-xxx40F, Full Name: nil, Job Title: nil>).1, timestamp: 1788614833377, serverTimestamp: 1788614833561, serverGuid: xxxx-xx-xx-xxxc9e, content.length: 768 />
+2026/09/05 13:27:13:512  💛 [OWSMessageManager.swift:812 init(envelope:plaintextData:wasReceivedByUD:serverDeliveryTimestamp:shouldDiscardVisibleMessages:transaction:)]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x15fcff700> />>
+2026/09/05 13:27:13:512  💛 [MessageProcessor.swift:345 handle(combinedRequest:transaction:)]: Process 1 related requests
+2026/09/05 13:27:13:512  💛 [MessageProcessor.swift:395 reallyHandleProcessingRequest(_:context:transaction:)]: Pass envelope to message manager
+2026/09/05 13:27:13:512  💛 [OWSMessageManager.m:376 -[OWSMessageManager throws_handleRequest:context:transaction:]]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x15fcff700> />>
+2026/09/05 13:27:13:513  💛 [TypingIndicators.swift:154 didReceiveTypingStartedMessage(inThread:address:deviceId:)]: 
+2026/09/05 13:27:23:415  💛 [OWSWebSocket.swift:515 processWebSocketRequestMessage(_:currentWebSocket:)]: Got message [identified: 1]: verb: PUT, path: /api/v1/message
+2026/09/05 13:27:23:416  💛 [MessageProcessor.swift:290 drainNextBatch()]: Processing batch of 1/1 received envelope(s). (memoryUsage: 52610256
+2026/09/05 13:27:23:416  💛 [OWSMessageDecrypter.swift:85 decryptEnvelope(_:envelopeData:transaction:)]: decrypting envelope: <Envelope type: UnidentifiedSender, source: nil.0, timestamp: 1788614843372, serverTimestamp: 1788614843498, serverGuid: xxxx-xx-xx-xxx0cb, content.length: 768 />
+2026/09/05 13:27:23:417  💛 [rust/protocol/src/sealed_sender.rs:427] deserialized UnidentifiedSenderMessageContent from xxxx-xx-xx-xxx40f.1 with type SenderKey
+2026/09/05 13:27:23:425  ❤️ [SSKProto.swift:354 setSourceE164(_:)]: Assertion failed.
+2026/09/05 13:27:23:425  💛 [OWSMessageManager.swift:107 preprocessEnvelope(envelope:plaintext:transaction:)]: Received message with type: Typing Message
+2026/09/05 13:27:23:425  💛 [OWSMessageManager.m:133 -[OWSMessageManager canProcessEnvelope:transaction:]]: handling decrypted envelope: <Envelope type: UnidentifiedSender, source: Optional(<SignalServiceAddress phoneNumber: xxxx-xx-xx-xxx40f, uuid: xxxx-xx-xx-xxx40F, Full Name: nil, Job Title: nil>).1, timestamp: 1788614843372, serverTimestamp: 1788614843498, serverGuid: xxxx-xx-xx-xxx0cb, content.length: 768 />
+2026/09/05 13:27:23:426  💛 [OWSMessageManager.swift:812 init(envelope:plaintextData:wasReceivedByUD:serverDeliveryTimestamp:shouldDiscardVisibleMessages:transaction:)]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x15fcfdf40> />>
+2026/09/05 13:27:23:426  💛 [MessageProcessor.swift:345 handle(combinedRequest:transaction:)]: Process 1 related requests
+2026/09/05 13:27:23:426  💛 [MessageProcessor.swift:395 reallyHandleProcessingRequest(_:context:transaction:)]: Pass envelope to message manager
+2026/09/05 13:27:23:426  💛 [OWSMessageManager.m:376 -[OWSMessageManager throws_handleRequest:context:transaction:]]: handling content: <Content: <TypingMessage: <SignalServiceKit.SSKProtoTypingMessage: 0x15fcfdf40> />>
+2026/09/05 13:27:23:427  💛 [TypingIndicators.swift:154 didReceiveTypingStartedMessage(inThread:address:deviceId:)]: 
+2026/09/05 13:27:26:931  💛 [OWSBackgroundTask.m:393 -[OWSBackgroundTask startBackgroundTask]_block_invoke_2]: BackgroundKeepAlive background task expired.
+2026/09/05 13:46:38:703  💛 [OWSDisappearingMessagesJob.m:314 -[OWSDisappearingMessagesJob fallbackTimerDidFire]]: Ignoring fallbacktimer for app which is not main and active.
+2026/09/05 13:46:38:704  🧡 [OWSWebSocket.swift:1501 webSocketSendHeartBeat(_:)]: Closing web socket: [identified: 1].
+2026/09/05 13:46:38:705  💛 [AppDelegate.m:149 -[AppDelegate applicationWillEnterForeground:]]: applicationWillEnterForeground.
+2026/09/05 13:46:38:705  💛 [OWSWebSocket.swift:289 notifyStatusChange()]: [identified]: open -> closed
+2026/09/05 13:46:38:715  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:46:38:716  💛 [Bench.swift:65 Bench(title:logIfLongerThan:logInProduction:block:)]: [Bench] title: Slow WillEnterForeground, duration: 11.41ms
+2026/09/05 13:46:38:730  💛 [OWSScreenLockUI.m:469 -[OWSScreenLockUI clockDidChange:]]: clock did change
+2026/09/05 13:46:38:731  💛 [MessageFetcherJob.swift:90 run()]: 
+2026/09/05 13:46:38:731  💛 [OWSBackgroundTask.m:194 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Starting background task.
+2026/09/05 13:46:38:732  💛 [MessageFetcherJob.swift:580 run()]: 
+2026/09/05 13:46:38:732  💛 [MessageFetcherJob.swift:244 fetchMessages(future:)]: 
+2026/09/05 13:46:38:732  💛 [MessageFetcherJob.swift:253 fetchMessages(future:)]: delegating message fetching to SocketManager since we're using normal transport.
+2026/09/05 13:46:38:732  💛 [OWSWebSocket.swift:995 ensureWebsocketExists()]: Creating new websocket: identified
+2026/09/05 13:46:38:733  💛 [OWSWebSocket.swift:289 notifyStatusChange()]: [identified: 2]: closed -> connecting
+2026/09/05 13:46:38:733  💛 [SDSDatabaseStorage.swift:359 handleCrossProcessWrite()]: 
+2026/09/05 13:46:39:007  🧡 [AppDelegate.m:738 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive.
+2026/09/05 13:46:39:007  🧡 [AppDelegate.m:786 -[AppDelegate handleActivation]]: handleActivation.
+2026/09/05 13:46:39:007  💛 [AppDelegate.m:838 -[AppDelegate handleActivation]]: handleActivation completed.
+2026/09/05 13:46:39:010  💛 [AppDelegate.m:765 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive completed.
+2026/09/05 13:46:39:010  💛 [OWSBackgroundTask.m:198 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Ending background task.
+2026/09/05 13:46:39:011  💛 [OWSScreenLockUI.m:207 -[OWSScreenLockUI setAppIsInactiveOrBackground:]]: setAppIsInactiveOrBackground clear screenLockCountdownDate.
+2026/09/05 13:46:39:011  💛 [OWSScreenLockUI.m:281 -[OWSScreenLockUI tryToPresentAuthUIToUnlockScreenLock]]: try to unlock screen lock
+2026/09/05 13:46:39:028  💛 [GetStartedBannerViewController.swift:163 fetchContent()]: Dismissing Get Started banner.
+2026/09/05 13:46:39:030  💛 [Bench.swift:65 Bench(title:logIfLongerThan:logInProduction:block:)]: [Bench] title: Slow DidBecomeActive, duration: 19.91ms
+2026/09/05 13:46:39:030  💛 [SDSDatabaseStorage.swift:395 postCrossProcessNotificationActiveAsync()]: 
+2026/09/05 13:46:39:031  💛 [MessageFetcherJob.swift:90 run()]: 
+2026/09/05 13:46:39:033  💛 [MessageFetcherJob.swift:580 run()]: 
+2026/09/05 13:46:39:033  💛 [MessageFetcherJob.swift:244 fetchMessages(future:)]: 
+2026/09/05 13:46:39:033  💛 [MessageFetcherJob.swift:253 fetchMessages(future:)]: delegating message fetching to SocketManager since we're using normal transport.
+2026/09/05 13:46:39:045  💛 [OWSContactsManager.m:284 -[OWSContactsManager intersectContacts:isUserRequested:completion:]_block_invoke]: Skipping intersection; no contacts to intersect.
+2026/09/05 13:46:39:047  💛 [OWSContactsManager.swift:810 buildSignalAccounts(forContacts:completion:)]: SignalAccount cache size: 0.
+2026/09/05 13:46:39:061  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:074  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:077  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:46:39:078  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:083  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:086  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:089  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:090  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:46:39:092  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:093  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:46:39:094  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:097  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:39:098  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:46:39:104  🧡 [AppDelegate.m:868 -[AppDelegate applicationWillResignActive:]]: applicationWillResignActive.
+2026/09/05 13:46:39:105  💛 [OWSBackgroundTask.m:194 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Starting background task.
+2026/09/05 13:46:39:105  💛 [StorageServiceManager.swift:272 run()]: backup
+2026/09/05 13:46:39:539  💛 [OWSScreenLock.swift:267 tryToVerifyLocalAuthentication(localizedReason:completion:)]: local authentication succeeded.
+2026/09/05 13:46:39:539  💛 [OWSScreenLockUI.m:287 -[OWSScreenLockUI tryToPresentAuthUIToUnlockScreenLock]_block_invoke]: unlock screen lock succeeded.
+2026/09/05 13:46:41:846  🧡 [AppDelegate.m:738 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive.
+2026/09/05 13:46:41:846  🧡 [AppDelegate.m:786 -[AppDelegate handleActivation]]: handleActivation.
+2026/09/05 13:46:41:846  💛 [AppDelegate.m:838 -[AppDelegate handleActivation]]: handleActivation completed.
+2026/09/05 13:46:41:850  💛 [AppDelegate.m:765 -[AppDelegate applicationDidBecomeActive:]]: applicationDidBecomeActive completed.
+2026/09/05 13:46:41:850  💛 [OWSBackgroundTask.m:198 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Ending background task.
+2026/09/05 13:46:41:850  💛 [OWSScreenLockUI.m:207 -[OWSScreenLockUI setAppIsInactiveOrBackground:]]: setAppIsInactiveOrBackground clear screenLockCountdownDate.
+2026/09/05 13:46:41:850  💛 [OWSWindowManager.m:357 -[OWSWindowManager ensureRootWindowShown]]: showing root window.
+2026/09/05 13:46:41:857  💛 [OWSWindowManager.m:445 -[OWSWindowManager ensureScreenBlockWindowHidden]]: hiding block window.
+2026/09/05 13:46:41:859  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:46:41:861  💛 [GetStartedBannerViewController.swift:163 fetchContent()]: Dismissing Get Started banner.
+2026/09/05 13:46:41:862  💛 [Bench.swift:65 Bench(title:logIfLongerThan:logInProduction:block:)]: [Bench] title: Slow DidBecomeActive, duration: 11.98ms
+2026/09/05 13:46:41:863  💛 [MessageFetcherJob.swift:90 run()]: 
+2026/09/05 13:46:41:863  💛 [MessageFetcherJob.swift:580 run()]: 
+2026/09/05 13:46:41:864  💛 [MessageFetcherJob.swift:244 fetchMessages(future:)]: 
+2026/09/05 13:46:41:864  💛 [MessageFetcherJob.swift:253 fetchMessages(future:)]: delegating message fetching to SocketManager since we're using normal transport.
+2026/09/05 13:46:41:870  💛 [OWSContactsManager.m:284 -[OWSContactsManager intersectContacts:isUserRequested:completion:]_block_invoke]: Skipping intersection; no contacts to intersect.
+2026/09/05 13:46:41:870  💛 [OWSContactsManager.swift:810 buildSignalAccounts(forContacts:completion:)]: SignalAccount cache size: 0.
+2026/09/05 13:46:43:457  💛 [JBDetectionHelper.swift:78 checkJB()]: This device is not jailbroken
+2026/09/05 13:46:43:481  💛 [ThreadViewModel.swift:67 init(thread:forChatList:transaction:shouldUpdate:)]: Updating conversation settings
+2026/09/05 13:46:43:482  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:46:43:482  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID GET v1/profile/xxxx-xx-xx-xxxd1a/…1fe
+2026/09/05 13:46:43:482  💛 [GroupsV2Impl.swift:1084 performServiceRequestAttempt(request:)]: Making group request: get /v1/groups/token
+2026/09/05 13:46:43:488  🧡 [OWSProfileManager.m:1593 -[OWSProfileManager profileAvatarDataForAddress:transaction:]]: Failed to get user profile to generate avatar data
+2026/09/05 13:46:48:861  🧡 [ConversationViewController+Delegates.swift:465 scrollingAnimationCompletionTimerDidFire(_:)]: Scrolling animation did not complete in a timely way.
+2026/09/05 13:46:49:162  🧡 [HTTPUtils.swift:79 buildServiceError(request:requestUrl:responseStatus:responseHeaders:responseError:responseData:)]: The server returned an error about the authorization header: URL: GET v1/profile/xxxx-xx-xx-xxxd1a/…1fe, status: 401, error: Error Domain=com.alamofire.error.serialization.response Code=-1011 "Request failed: unauthorized (401)" UserInfo={NSLocalizedDescription=Request failed: unauthorized (401), NSErrorFailingURLKey=https://sca.example.com:5600/v1/profile/xxxx-xx-xx-xxxd1a/…1fe, com.alamofire.serialization.response.error.data=<43…>, com.alamofire.serialization.response.error.response=<NSHTTPURLResponse: 0x16c6ff980> { URL: https://sca.example.com:5600/v1/profile/xxxx-xx-xx-xxxd1a/…1fe } { Status Code: 401, Headers {
+    "Content-Length" =     (
+        49
+    );
+    "Content-Type" =     (
+        "text/plain"
+    );
+    Date =     (
+        "Sat, 05 Sep 2026 13:46:49 GMT"
+    );
+    "Set-Cookie" =     (
+        "TS01cf82f2=…b64; Path=/; Domain=.sca.example.com"
+    );
+    Vary =     (
+        Origin
+    );
+    "Www-Authenticate" =     (
+        "Bearer realm=\"realm\""
+    );
+    "X-Signal-Timestamp" =     (
+        1788616009553
+    );
+} }}
+2026/09/05 13:46:49:162  🧡 [HTTPUtils.swift:156 deregisterAfterAuthErrorIfNecessary(request:requestUrl:statusCode:)]: Ignoring 401 for URL: GET v1/profile/xxxx-xx-xx-xxxd1a/…1fe
+2026/09/05 13:46:49:163  💛 [TokenRefreshManager.swift:28 tryToRefreshToken(request:remainingRetryCount:tokenRefreshRetryCount:error:networkManager:)]: Will try to refresh access token
+2026/09/05 13:46:49:163  💛 [GroupsV2Impl.swift:1099 performServiceRequestAttempt(request:)]: Request succeeded: get /v1/groups/token
+2026/09/05 13:46:49:163  💛 [TokenRefreshManager.swift:135 refreshTokenRequest(future:retryCount:)]: Refreshing access token, with retryCount: 0
+2026/09/05 13:46:49:168  💛 [sfu.rs:479 ringrtc]: rtc_sfu_peek():
+2026/09/05 13:46:49:170  💛 [http.rs:201 ringrtc]: http:DelegatingClient:make_request()
+2026/09/05 13:46:49:170  💛 [http.rs:369 ringrtc]: rtc_http_Delegate:send_request(): request_id: 0
+2026/09/05 13:46:49:170  💛 [LightweightCallManager.swift:225 sendRequest(requestId:request:)]: sendRequest
+2026/09/05 13:46:49:473  💛 [http.rs:335 ringrtc]: rtc_http_Client_received_response():
+2026/09/05 13:46:49:473  💛 [http.rs:165 ringrtc]: http:DelegatingClient:received_response(): request_id: 0
+2026/09/05 13:46:49:473  💛 [http.rs:172 ringrtc]:   status_code: 404
+2026/09/05 13:46:49:473  💛 [sfu.rs:370 ringrtc]: Got group call peek result with device count = 0 (status code 404)
+2026/09/05 13:46:49:473  💛 [LightweightCallManager.swift:53 peekCallAndUpdateThread(_:expectedEraId:triggerEventTimestamp:completion:)]: Applying group call PeekInfo for thread: g…8Lc= eraId: (null)
+2026/09/05 13:46:49:475  💛 [LightweightCallManager.swift:84 updateGroupCallMessageWithInfo(_:for:timestamp:)]: No active call
+2026/09/05 13:46:50:142  💛 [OWSURLSession.swift:591 urlSession(_:task:didCompleteWithError:)]: Error Domain=NSURLErrorDomain Code=-1011 There was a bad response from the server.
+2026/09/05 13:46:50:143  🧡 [SSKWebSocket.swift:393 reportErrorWithLock(_:context:)]: [2, context: close] Socket error: httpError(statusCode: 403, retryAfter: nil)
+2026/09/05 13:46:50:143  🧡 [OWSWebSocket.swift:1421 websocketDidDisconnectOrFail(socket:error:)]: Websocket did fail [identified: 2]: httpError(statusCode: 403, retryAfter: nil)
+2026/09/05 13:46:50:143  💛 [OWSWebSocket.swift:289 notifyStatusChange()]: [identified]: connecting -> closed
+2026/09/05 13:46:50:143  💛 Will try to refresh access token from websocket
+2026/09/05 13:46:50:418  💛 [TracingConfiguration.swift:103 reinitializeWithNewToken(_:)]: Re-initializing OpenTelemetry with new auth token...
+2026/09/05 13:46:50:418  💛 [TracingConfiguration.swift:170 setupTracerProvider(_:resource:tracesURL:)]: Setting up tracer provider
+2026/09/05 13:46:50:418  💛 [TracingConfiguration.swift:177 setupTracerProvider(_:resource:tracesURL:)]: Span processor configuration: scheduleDelay -> 0.5, maxQueueSize -> 1024, maxExportBatchSize -> 256
+2026/09/05 13:46:50:419  💛 [TracingConfiguration.swift:194 setupLoggerProvider(_:resource:logsURL:)]: Setting up logger provider
+2026/09/05 13:46:50:419  💛 [TracingConfiguration.swift:200 setupLoggerProvider(_:resource:logsURL:)]: Log processor configuration: scheduleDelay -> 0.5, maxQueueSize -> 1024, maxExportBatchSize -> 256
+2026/09/05 13:46:50:419  💛 [TracingConfiguration.swift:131 reinitializeWithNewToken(_:)]: OpenTelemetry re-initialized with new token.
+2026/09/05 13:46:50:419  💛 [TokenRefreshManager.swift:156 refreshTokenRequest(future:retryCount:)]: Got new access and refresh token and saved them
+2026/09/05 13:46:50:419  💛 [TokenRefreshManager.swift:32 tryToRefreshToken(request:remainingRetryCount:tokenRefreshRetryCount:error:networkManager:)]: Refreshed access token successfully
