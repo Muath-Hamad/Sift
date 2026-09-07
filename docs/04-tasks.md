@@ -396,9 +396,9 @@ Acceptance: all within §17 budgets, or a documented decision explaining the mis
 - [x] Startup clears `tmp/`.
 
 ### 7.4 Accessibility and polish
-- [ ] Keyboard: all actions reachable; visible focus; viewer shortcuts documented in a `?` overlay.
-- [ ] `prefers-reduced-motion` respected; contrast checked against design tokens.
-- [ ] Every error surface shows a sentence; no raw Go errors reach the UI.
+- [x] Keyboard: all actions reachable; visible focus; viewer shortcuts documented in a `?` overlay. *(e2e walks Tab over every visible control on the list and the submission page and checks the ring; the list's row actions were unfocusable until hovered and are now in the tab order; the `?` overlay closed itself on the keystroke that opened it and now ignores it.)*
+- [x] `prefers-reduced-motion` respected; contrast checked against design tokens. *(e2e emulates the preference and reads the computed transitions; `TestTokensMeetContrast` pins every text token at 4.5:1 and the focus ring at 3:1 from `design/tokens.css`.)*
+- [x] Every error surface shows a sentence; no raw Go errors reach the UI. *(`TestErrorSurfacesAreSentences` reads the web sources: 88 call sites, each a sentence, none interpolating an error.)*
 
 ### 7.5 Docs and release
 - [ ] `README.md` complete: run with compose, env table, backup (copy `/data`), restore, delete, upgrade.

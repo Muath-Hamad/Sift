@@ -911,7 +911,14 @@ export class Viewer {
     panel.appendChild(list);
     ov.appendChild(panel);
     ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
-    document.addEventListener("keydown", function onKey(e) { if (e.key === "Escape" || e.key === "?") { ov.remove(); document.removeEventListener("keydown", onKey); } });
+    // The "?" that opened this is still bubbling towards document, and a
+    // listener added now would see it and close the overlay at once; so
+    // the listener ignores any event older than the overlay.
+    const openedAt = performance.now();
+    document.addEventListener("keydown", function onKey(e) {
+      if (e.timeStamp <= openedAt) return;
+      if (e.key === "Escape" || e.key === "?") { ov.remove(); document.removeEventListener("keydown", onKey); }
+    });
     document.body.appendChild(ov);
   }
 }
