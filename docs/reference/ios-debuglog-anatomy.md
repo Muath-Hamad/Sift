@@ -38,6 +38,8 @@ A single log file is a plain UTF-8 text stream, LF line endings, no BOM, no tabs
 
 Unlike Android there is no banner-delimited prefix. A file is one stream of entries from one process, and every launch of that process writes a metadata block (§7) as ordinary info lines. The main-app file for 5 September contains eight launches; the mock contains one (`L1`). What Sift calls "sections" therefore has no iOS counterpart; the launch block is the only structured metadata and it is part of the line stream. Sift records each launch block as a section titled `LAUNCH` (then `LAUNCH 2`, …) with the block's `Key: value` messages as its body — a Sift choice recorded in `docs/DECISIONS.md`, not a feature of the format.
 
+**Joined reports (task 2i.7).** When a zip carried several logs, `log.txt` is their concatenation and every member sits behind a banner line `===== FILE: <member name> =====` written by `ingest`, never by the app. The parser reports each banner as a raw section titled `FILE <member name>` whose body is `Process: <main|NSE|SAE>` and `File: <member name>`; the banner line itself is neither an entry nor a continuation and has no sidecar record. A launch block inside any member still becomes its `LAUNCH n` section.
+
 ## 3. Line grammar
 
 Every entry begins with a line of this shape (`mock L1`, `L2`, `L3`):
@@ -203,12 +205,12 @@ Useful for rules and for recognising the log at a glance:
 
 Undecidable from the samples or unsettled by the architecture; each needs an owner decision before the task that depends on it.
 
-1. **Several logs per zip.** `03-system-architecture.md` §5.2 rejects a zip with more than one log member; every real iOS report has five. Options: concatenate the members in collector order into one `log.txt` (the app's own preview does exactly that); or one submission per member. Needs a decision in `ingest`, a shared layer, before 2i.6.
+1. **Several logs per zip** — *decided 2026-09-08 (task 2i.7)*: the iOS registration says `MultiLog`, so `ingest` keeps every log member in archive order and writes them into one `log.txt`, each behind a `===== FILE: <member> =====` banner; the parser turns each banner into a `FILE <member>` section (kv rows `Process`, `File`) and stamps the process — `main`, `NSE` for `<bundle>.SignalNSE …`, `SAE` for `<bundle>.shareextension …` — into every following entry's thread. Members are recorded in `submission_logs`; a one-log zip is unchanged. Open: whether the three rolled main-app files should instead be shown as one process timeline.
 2. **Description member when empty.** Not known whether the `.txt` is absent or zero-length when the user typed nothing.
 3. **Local time zone** is not in the log (§4). Proposal: store `utc_offset_min = 0`, show times as UTC, and not flag it as unresolved, since the instants are exact.
 4. **`package`** is only recoverable from the zip member name, which the parser never sees (`ingest` hands it a reader). Proposal: leave NULL, or let `ingest` pass member names through a neutral hook.
 5. **`first_version`** is a dotted string; the column is an integer built for Android's build number. Proposal: NULL in the column, string in `kv`.
-6. **Tag and thread.** The format has no tag and no thread. Proposal: `tag` = the location's file base name without extension (`AppDelegate`, `OWSWebSocket`, `sealed_sender`), empty for form 3; `thread` empty. Both shape signatures, so this is a design conversation.
+6. **Tag and thread.** The format has no tag and no thread. Proposal: `tag` = the location's file base name without extension (`AppDelegate`, `OWSWebSocket`, `sealed_sender`), empty for form 3; `thread` empty. Both shape signatures, so this is a design conversation. *Since 2i.7 the thread of an entry from a joined zip is its process (`main`, `NSE`, `SAE`); a lone file still has none.*
 7. **Scrubbing tokens versus the normalizer.** `\*{3,}` in §8.1 matches nothing here; `xxxx-xx-xx-xxxHHH` and `…hhh` would stay literal in signatures and split one problem into hundreds. The token rules must gain iOS shapes (shared `analyze`).
 8. **Crash, hang and watchdog shapes** are from source, not samples (§9); the synthetic fixtures for them must be labelled as such, and the hang rule has nothing to match.
 9. **Emoji outside 💛🧡❤️💚💙** and lines in form 2 or 3: how to level and tag them.

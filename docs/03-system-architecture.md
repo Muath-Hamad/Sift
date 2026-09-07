@@ -109,7 +109,7 @@ Zip layout is to be finalized with the owner. The extractor is written against a
 - Members are inspected by content, not name. The log member is the one for which `parse.Detect` returns `ok` (after gunzip if the member is gzip). `ingest` never inspects the format itself — that is the only way it stays platform-neutral.
 - The message member is the largest remaining `.txt`/`.md`/no-extension text member under 64 KB. Absent → empty message.
 - Nested zips are not followed. Directories are ignored. Zip-slip paths are rejected.
-- More than one log member → reject with "Zip contains more than one log".
+- More than one log member → for a platform whose registration says `MultiLog` (iOS: a report zips up to five), and only when every log member is that platform, all are kept in archive order and written into one `log.txt`, each behind a banner line `===== FILE: <member name> =====` (`parse.FileBanner`), with a newline added after a member that lacks one; the platform's parser reads the banner as a section and attributes what follows to the member. Any other case → reject with "Zip contains more than one log". A single log is never prefixed. Each member's name, hash, size and line range is recorded in `submission_logs` (task 2i.7).
 
 ### 5.3 Dedup
 
@@ -428,6 +428,18 @@ CREATE TABLE metrics (
   event TEXT NOT NULL, split TEXT NOT NULL DEFAULT '',   -- '' = event-level row
   count INTEGER, p50 INTEGER, p90 INTEGER, p99 INTEGER,
   PRIMARY KEY (submission_id, event, split)
+);
+
+CREATE TABLE submission_logs (                 -- 0004: the logs inside an upload (2i.7, 2.10)
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  ordinal       INTEGER NOT NULL,              -- position in the upload
+  name          TEXT NOT NULL,                 -- member name, or the upload's file name
+  sha256        TEXT NOT NULL,                 -- of the member's decompressed text
+  size_bytes    INTEGER NOT NULL,
+  line_start    INTEGER,                       -- first line in log.txt; NULL when skipped
+  line_count    INTEGER,
+  duplicate_of  TEXT,                          -- the submission that already holds this log
+  PRIMARY KEY (submission_id, ordinal)
 );
 
 CREATE TABLE threads (

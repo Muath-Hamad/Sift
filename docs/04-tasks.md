@@ -168,6 +168,15 @@ Acceptance: uploading `mock-submission.zip` via `curl` results in a `ready` subm
 
 ---
 
+### 2.10 Duplicate logs are ignored and reported
+*Created 2026-09-08 at the owner's request (SIF-71). Both platforms.*
+- [ ] `ingest` hashes every log member; a member whose hash matches a log already stored is skipped. All members duplicates → the upload is a duplicate of that submission, as today; some → a submission from the new members that records the skipped ones and where they live.
+- [ ] The upload row and the submission page say what was skipped, in a sentence, with a link.
+
+Acceptance: the same file twice is a duplicate with a link (pinned); a zip whose members are all stored is a duplicate naming the earlier submission; a zip with one new and one stored member yields one submission with only the new member's lines, the notice names the skipped member, and the signatures' totals do not grow for it.
+
+---
+
 ## Phase 2i — iOS ingestion and parsing
 
 **Track: iOS.** Mirrors Phase 2's parser tasks for the iOS format. Everything Phase 2 built outside the grammar — files layout, container sniffing, the sidecar index, the ingest pipeline, the worker pool — is shared and is **not** rebuilt here.
@@ -231,6 +240,22 @@ Acceptance: uploading the iOS `mock-submission.zip` yields a `ready` submission 
 
 ---
 
+### 2i.7 Multi-log iOS zips
+*Created 2026-09-08 at the owner's request (SIF-70).*
+- [x] A platform declares `MultiLog` in its registration; `ingest` then keeps every log member in archive order and writes `log.txt` as their concatenation, each behind a `===== FILE: <member> =====` banner (`parse.FileBanner`). Android zips with two logs are still refused. *(§5.2 updated; `submission_logs` records each member.)*
+- [x] The iOS parser reads a banner as a `FILE <member>` section and stamps the process (`main`, `NSE`, `SAE`) into each following entry's thread; the content span is earliest-to-latest; a member starts without a version until its own launch block.
+
+Acceptance: a zip shaped like the real report becomes one ready submission whose sections list the files, whose Thread filter offers the processes, and whose line and entry counts are the members' sums; the one-log mock zip parses exactly as before; an Android zip with two logs is refused. Human verification: a real zip from the app.
+
+### 2i.8 App frame for iOS stacks
+*Created 2026-09-08 at the owner's request (SIF-73).*
+- [ ] With `SIFT_IOS_APP_PREFIX` unset or unmatched, `top_app_frame` is the first frame whose image is not a system image, before falling back to the first frame.
+- [ ] The owner sets `SIFT_IOS_APP_PREFIX` to the app target's Product Name in the instance's `.env`; the value is never committed.
+
+Acceptance: the synthetic crash fixture's `top_app_frame` is `-[ConversationViewController updateNavigationTitle]` with the prefix unset and with the prefix `App`.
+
+---
+
 ## Phase 3 — Submissions page and timeline
 
 ### 3.1 Submissions list
@@ -279,6 +304,15 @@ Acceptance: searching `JOB::b8e2c4d6` with `section=logger` in the mock returns 
 
 ---
 
+### 4.5 Viewer and submission page for iOS
+*Created 2026-09-08 at the owner's request (SIF-72).*
+- [ ] Thread column prints nothing for an empty thread; the Thread filter is offered only when the submission has threads.
+- [ ] Jobs and Metrics tabs are absent for a platform that produces no jobs or metrics (iOS), present for Android even at 0. `LAUNCH` and `FILE` sections render like Android's.
+
+Acceptance: e2e — the iOS mock's page shows the tabs log, events, sections and no `[]` in the thread column; the Android mock's page is unchanged.
+
+---
+
 ## Phase 5 — Analysis engine: signatures, rules, events
 
 ### 5.1 Normalizer
@@ -306,6 +340,12 @@ Acceptance: mock yields events — one `exception` (medium, W) on the Attachment
 - [x] Severity mapping consistent with Android, so `worst_severity` means the same thing on both platforms and the analysis page can rank them together. *(critical = crash class, high = exception with stack, medium = error lines and the app's own error signals, low = retried failures and storms — the same scale as rows 1–9.)*
 
 Acceptance: the iOS mock yields its documented events with the right kinds and severities and zero Android rules firing; the synthetic iOS crash fixture yields one `crash` critical; loading an Android submission fires no iOS rule. Cross-check: with one Android and one iOS submission loaded, the analysis page's top-signature list contains both and neither is double-counted.
+
+### 5.2i iOS scrub shapes in the normalizer
+*Created 2026-09-08 at the owner's request (SIF-68).*
+- [ ] `xxxx-xx-xx-xxxHHH`, `…hhh`, `<hh…>`, `x.x.x.N`, `[ READACTED N...N ]` and `g…8Lc=` become tokens in `analyze.Normalize`, platform-neutral; Android tokens untouched.
+
+Acceptance: the iOS mock's 36 "unexpected unparseable recipientId" lines are one signature with `total_count` 36; the Android oracle's signatures are unchanged; a table test per shape.
 
 ### 5.4 Rescan
 - [x] `POST /rescan` and per-submission rescan on the worker pool; deletes and rebuilds events/occurrences; job status fragment with polling.
@@ -368,6 +408,14 @@ Acceptance: all within §17 budgets, or a documented decision explaining the mis
 - [ ] Tag `v1.0.0`; `make image` reproducible.
 
 Acceptance: a fresh machine with Docker and the repo can be at a working login page within five minutes following only the README.
+
+---
+
+### 7.5a Docs for both platforms
+*Created 2026-09-08 at the owner's request (SIF-69); split out of 7.5.*
+- [ ] README: a submission on each platform, the header card, the two mocks, the built-in rules per platform, backup/restore/delete/upgrade, the note that built-ins are seeded by name at start. `docs/reference/README.md` lists both references. The env table is platform-agnostic. `docs/DEPENDENCIES.md` current.
+
+Acceptance: a reader of the README alone can upload either platform's mock and knows what to expect; nothing in the docs names the owner's app, company, bundle id or a person.
 
 ---
 

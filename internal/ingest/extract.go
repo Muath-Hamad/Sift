@@ -57,13 +57,32 @@ var DefaultLimits = Limits{
 	MaxMessage:      64 << 10,
 }
 
-// Result is an extracted upload. Log streams the decompressed log with
-// the size guard applied; the caller reads it to the end and closes it.
+// Member is one log inside an upload. Open yields its decompressed text
+// with the size guard applied; the caller reads it to the end and closes
+// it. A member may be opened more than once.
+type Member struct {
+	Name string // the zip member's base name; empty for a loose text or gzip upload
+	Open func() (io.ReadCloser, error)
+}
+
+// Result is an extracted upload: its log members in archive order — one
+// for a text or gzip upload, one or more for a zip whose platform allows
+// several (§5.2) — and the user's message. Close releases the archive once
+// every member has been read.
 type Result struct {
 	Container Container
 	Platform  parse.Platform
 	Message   string
-	Log       io.ReadCloser
+	Members   []Member
+	closer    io.Closer
+}
+
+// Close releases what Extract holds open.
+func (r *Result) Close() error {
+	if r.closer != nil {
+		return r.closer.Close()
+	}
+	return nil
 }
 
 // DetectContainer classifies by the first bytes.
@@ -100,60 +119,76 @@ func Extract(p string, reg *parse.Registry, lim Limits) (*Result, error) {
 		f.Close()
 		return extractZip(p, st.Size(), reg, lim)
 	case Gzip:
-		return extractGzip(f, st.Size(), reg, lim)
+		return extractGzip(p, f, st.Size(), reg, lim)
 	default:
-		return extractText(f, reg)
+		return extractText(p, f, reg)
 	}
 }
 
-func extractText(f *os.File, reg *parse.Registry) (*Result, error) {
+func extractText(p string, f *os.File, reg *parse.Registry) (*Result, error) {
+	defer f.Close()
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		f.Close()
 		return nil, err
 	}
 	br := bufio.NewReaderSize(f, 64<<10)
 	platform, ok := reg.Detect(br)
 	if !ok {
-		f.Close()
 		return nil, ErrNotLog
 	}
-	return &Result{Container: Text, Platform: platform, Log: readCloser{br, f}}, nil
+	open := func() (io.ReadCloser, error) { return os.Open(p) }
+	return &Result{Container: Text, Platform: platform, Members: []Member{{Open: open}}}, nil
 }
 
-func extractGzip(f *os.File, compressed int64, reg *parse.Registry, lim Limits) (*Result, error) {
+func extractGzip(p string, f *os.File, compressed int64, reg *parse.Registry, lim Limits) (*Result, error) {
+	defer f.Close()
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		f.Close()
 		return nil, err
 	}
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		f.Close()
 		return nil, ErrNotLog
 	}
 	guarded := &guard{r: gz, compressed: compressed, lim: lim}
 	br := bufio.NewReaderSize(guarded, 64<<10)
 	platform, ok := reg.Detect(br)
 	if !ok {
-		f.Close()
 		return nil, ErrNotLog
 	}
-	return &Result{Container: Gzip, Platform: platform, Log: readCloser{br, f}}, nil
+	open := func() (io.ReadCloser, error) {
+		f, err := os.Open(p)
+		if err != nil {
+			return nil, err
+		}
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			f.Close()
+			return nil, ErrNotLog
+		}
+		return readCloser{&guard{r: gz, compressed: compressed, lim: lim}, f}, nil
+	}
+	return &Result{Container: Gzip, Platform: platform, Members: []Member{{Open: open}}}, nil
 }
 
 // extractZip applies the §5.2 member rules: content decides, names do not;
-// exactly one log; the message is the largest small text member left over;
-// nested zips and directories are ignored; unsafe paths reject the upload.
+// the message is the largest small text member left over; nested zips and
+// directories are ignored; unsafe paths reject the upload. One log member
+// is the log. Several are kept, in archive order, only when they are all
+// the same platform and that platform's registration allows it (an iOS
+// report holds up to five); otherwise the zip is refused.
 func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result, error) {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
 		return nil, ErrNotLog
 	}
-	// zr stays open for the returned Log; closed on error or by Result.Close.
+	// zr stays open for the members; closed on error or by Result.Close.
 
+	type logMember struct {
+		f    *zip.File
+		plat parse.Platform
+		gz   bool
+	}
 	var (
-		logFile  *zip.File
-		logPlat  parse.Platform
-		logGzip  bool
+		logs     []logMember
 		msgFile  *zip.File
 		msgBytes int64
 	)
@@ -170,11 +205,7 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 			continue // nested archives are not followed
 		}
 		if ok {
-			if logFile != nil {
-				zr.Close()
-				return nil, ErrMultipleLogs
-			}
-			logFile, logPlat, logGzip = m, plat, isGz
+			logs = append(logs, logMember{m, plat, isGz})
 			continue
 		}
 		if isGz {
@@ -184,9 +215,20 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 			msgFile, msgBytes = m, int64(m.UncompressedSize64)
 		}
 	}
-	if logFile == nil {
+	if len(logs) == 0 {
 		zr.Close()
 		return nil, ErrNoLogInZip
+	}
+	plat := logs[0].plat
+	for _, l := range logs[1:] {
+		if l.plat != plat {
+			zr.Close()
+			return nil, ErrMultipleLogs
+		}
+	}
+	if len(logs) > 1 && !reg.MultiLog(plat) {
+		zr.Close()
+		return nil, ErrMultipleLogs
 	}
 
 	message := ""
@@ -194,28 +236,34 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 		message = readMessage(msgFile, lim)
 	}
 
-	rc, err := logFile.Open()
+	members := make([]Member, 0, len(logs))
+	for _, l := range logs {
+		l := l
+		members = append(members, Member{
+			Name: path.Base(l.f.Name),
+			Open: func() (io.ReadCloser, error) { return openMember(l.f, l.gz, lim) },
+		})
+	}
+	return &Result{Container: Zip, Platform: plat, Message: message, Members: members, closer: zr}, nil
+}
+
+// openMember opens one log member: gunzipped if it is gzip, size-guarded
+// either way.
+func openMember(m *zip.File, isGz bool, lim Limits) (io.ReadCloser, error) {
+	rc, err := m.Open()
 	if err != nil {
-		zr.Close()
 		return nil, fmt.Errorf("open zip member: %w", err)
 	}
 	var r io.Reader = rc
-	if logGzip {
+	if isGz {
 		gz, err := gzip.NewReader(rc)
 		if err != nil {
 			rc.Close()
-			zr.Close()
 			return nil, ErrNotLog
 		}
 		r = gz
 	}
-	guarded := &guard{r: r, compressed: int64(logFile.CompressedSize64), lim: lim}
-	return &Result{
-		Container: Zip,
-		Platform:  logPlat,
-		Message:   message,
-		Log:       readCloser{bufio.NewReaderSize(guarded, 64<<10), multiCloser{rc, zr}},
-	}, nil
+	return readCloser{&guard{r: r, compressed: int64(m.CompressedSize64), lim: lim}, rc}, nil
 }
 
 // sniffMember opens a member just far enough to classify it.

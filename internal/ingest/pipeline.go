@@ -196,14 +196,17 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		rc.Err = err
 		return rc
 	}
+	defer res.Close()
 
 	// stream the log to staging while hashing it (§5.3: hash of the
-	// decompressed text)
+	// decompressed text); several members become one file, each behind a
+	// banner, and every member's own hash and line range are kept (2i.7)
 	tmpLog := filepath.Join(p.Files.TmpDir(), files.NewULID()+"-log.txt")
 	defer os.Remove(tmpLog)
 	h := sha256.New()
-	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(res.Log, h))
-	_ = res.Log.Close()
+	cat := newConcat(res.Members, filepath.Base(name))
+	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(cat, h))
+	_ = cat.Close()
 	if err != nil {
 		rc.Err = errors.New(strings.TrimSpace(err.Error()))
 		if !strings.HasPrefix(rc.Err.Error(), "The ") {
@@ -260,6 +263,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		SizeBytes:     logSize,
 		UserMessage:   res.Message,
 		Platform:      string(res.Platform),
+		Logs:          cat.Logs(),
 	})
 	if err != nil {
 		cleanup()
@@ -267,7 +271,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		return rc
 	}
 	rc.ID = id
-	slog.Info("submission received", "id", id, "name", rc.Name, "container", res.Container, "platform", res.Platform, "bytes", logSize)
+	slog.Info("submission received", "id", id, "name", rc.Name, "container", res.Container, "platform", res.Platform, "logs", len(res.Members), "bytes", logSize)
 	p.enqueue(id)
 	return rc
 }

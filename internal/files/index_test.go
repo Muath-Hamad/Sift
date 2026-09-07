@@ -260,7 +260,6 @@ func TestThreadIDMapping(t *testing.T) {
 		{parse.SectionLogger, "main", mainThreadID},
 		{parse.SectionLogger, "25", 25},
 		{parse.SectionLogger, "", mainThreadID},
-		{parse.SectionLogger, "abc", mainThreadID},
 		{parse.SectionLogcat, "12345 12401", 12401},
 		{parse.SectionLogcat, "1204 1290", 1290},
 	}
@@ -268,6 +267,10 @@ func TestThreadIDMapping(t *testing.T) {
 		if got := threadID(c.section, c.thread); got != c.want {
 			t.Errorf("threadID(%v, %q) = %d, want %d", c.section, c.thread, got, c.want)
 		}
+	}
+	// a named thread (an iOS process, 2i.7) is a stable id of its own, never main
+	if got := threadID(parse.SectionLogger, "NSE"); got == mainThreadID || got != parse.ThreadID(parse.SectionLogger, "NSE") {
+		t.Errorf("threadID(NSE) = %d", got)
 	}
 	if LevelMask("WE") != (1<<parse.LevelW)|(1<<parse.LevelE) || LevelMask("") != 0 || LevelMask("VDIWE") != 0b11111 {
 		t.Error("LevelMask wrong")

@@ -37,6 +37,7 @@ type submissionPage struct {
 
 	// Data blocks for viewer.js: thread id → name, and events for the gutter.
 	Threads      map[string]string
+	Logs         []logRow // only when the upload held several logs
 	EventsJSON   []eventJSON
 	MetricEvents int
 }
@@ -151,6 +152,16 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 	p.Threads = make(map[string]string, len(threads))
 	for _, t := range threads {
 		p.Threads[fmt.Sprint(t.TID)] = t.Name
+	}
+	// the logs a zip carried (task 2i.7); one log is the file itself
+	logs, err := db.LogsFor(ctx, id)
+	if err != nil {
+		return err
+	}
+	if len(logs) > 1 {
+		for _, l := range logs {
+			p.Logs = append(p.Logs, logRow{N: l.Ordinal + 1, Name: l.Name, LineStart: l.LineStart, LineEnd: l.LineStart + l.LineCount - 1, DuplicateOf: l.DuplicateOf})
+		}
 	}
 	for _, e := range p.Events {
 		p.EventsJSON = append(p.EventsJSON, eventJSON{
@@ -389,4 +400,15 @@ func (s *Server) fail(w http.ResponseWriter, sentence string, err error) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusInternalServerError)
 	s.renderFragmentTo(w, "notice", map[string]any{"Kind": "error", "Text": sentence})
+}
+
+// logRow is one log of a submission that was a zip of several (2i.7):
+// its place in log.txt, or the earlier submission that already held it
+// (2.11).
+type logRow struct {
+	N           int
+	Name        string
+	LineStart   int64
+	LineEnd     int64
+	DuplicateOf string
 }

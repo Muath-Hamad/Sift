@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -74,14 +76,22 @@ func writeFile(t *testing.T, name string, b []byte) string {
 	return p
 }
 
+// readAll reads an extracted upload the way Receive does: every member,
+// joined by concat, then the archive released.
 func readAll(t *testing.T, r *Result) []byte {
 	t.Helper()
-	b, err := io.ReadAll(r.Log)
+	b, err := readJoined(r)
 	if err != nil {
 		t.Fatalf("reading log: %v", err)
 	}
-	r.Log.Close()
 	return b
+}
+
+func readJoined(r *Result) ([]byte, error) {
+	defer r.Close()
+	cat := newConcat(r.Members, "upload.txt")
+	defer cat.Close()
+	return io.ReadAll(cat)
 }
 
 func TestDetectContainer(t *testing.T) {
@@ -244,8 +254,7 @@ func TestDecompressionBombIsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Extract should succeed and the read should fail: %v", err)
 	}
-	_, err = io.ReadAll(res.Log)
-	res.Log.Close()
+	_, err = readJoined(res)
 	if err == nil || !strings.Contains(err.Error(), "expands to more than 1 MB") {
 		t.Errorf("read err = %v, want the size sentence", err)
 	}
@@ -258,18 +267,16 @@ func TestDecompressionBombIsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.ReadAll(res.Log); err != nil {
+	if _, err := readJoined(res); err != nil {
 		t.Errorf("compressible log under the floor rejected: %v", err)
 	}
-	res.Log.Close()
 	// …and rejected once it is over the floor.
 	ratio.RatioFloor = 1 << 10
 	res, err = Extract(p, registry(t), ratio)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = io.ReadAll(res.Log)
-	res.Log.Close()
+	_, err = readJoined(res)
 	if err == nil || !strings.Contains(err.Error(), "expands to more than 8×") {
 		t.Errorf("ratio: read err = %v, want the ratio sentence", err)
 	}
@@ -281,10 +288,9 @@ func TestRealSubmissionZipHasSaneLimitsByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.ReadAll(res.Log); err != nil {
+	if _, err := readJoined(res); err != nil {
 		t.Errorf("default limits rejected the mock: %v", err)
 	}
-	res.Log.Close()
 }
 
 // ---- iOS (task 2i.0b): the real submission layout through the shared extractor ----
@@ -333,21 +339,135 @@ func TestExtractIOSMockZip(t *testing.T) {
 }
 
 // TestIOSZipWithSeveralLogsIsRejectedUntilDecided pins today's behaviour on
-// the layout the app really produces — five log members — which §5.2's
-// one-log rule refuses. docs/reference/ios-debuglog-anatomy.md §11.1 holds
-// the decision that will change this test.
-func TestIOSZipWithSeveralLogsIsRejectedUntilDecided(t *testing.T) {
-	log, err := os.ReadFile(iosMockTxt)
+// The real report layout has several log members (anatomy §1). iOS says
+// so in its registration, so the extractor keeps them all, in archive
+// order, and Receive joins them behind file banners (task 2i.7).
+const (
+	iosZipDir   = "iOS_Other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1/"
+	iosMainName = "com.example.app 2026-09-05--13-26-53-658.log"
+	iosSAEName  = "com.example.app.shareextension 2026-09-07--10-36-07-198.log"
+	iosNSEName  = "com.example.app.SignalNSE 2026-09-05--13-26-48-346.log"
+)
+
+// iosParts cuts the iOS mock into three member texts: lines 1–300 for the
+// main app, 301–450 for the share extension — without its final newline,
+// to exercise the join — and 451–600 for the notification extension.
+func iosParts(t *testing.T) (main, sae, nse []byte) {
+	t.Helper()
+	raw, err := os.ReadFile(iosMockTxt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := "iOS_Other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1/"
-	p := writeZip(t,
-		[2]string{dir + "message_description_other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1.txt", "hello"},
-		[2]string{dir + "com.example.app 2026-09-05--13-26-53-658.log", string(log)},
-		[2]string{dir + "com.example.app.SignalNSE 2026-09-05--13-26-48-346.log", string(log)},
+	lines := bytes.SplitAfter(raw, []byte("\n"))
+	if len(lines) < 600 {
+		t.Fatalf("mock has %d lines", len(lines))
+	}
+	main = bytes.Join(lines[:300], nil)
+	sae = bytes.TrimSuffix(bytes.Join(lines[300:450], nil), []byte("\n"))
+	nse = bytes.Join(lines[450:600], nil)
+	return main, sae, nse
+}
+
+// iosJoinedZip is a zip shaped like the real report with three of its
+// five logs, plus the description member.
+func iosJoinedZip(t *testing.T) string {
+	t.Helper()
+	main, sae, nse := iosParts(t)
+	return writeZip(t,
+		[2]string{iosZipDir + "message_description_other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1.txt", "Notifications stop arriving until I open the app"},
+		[2]string{iosZipDir + iosMainName, string(main)},
+		[2]string{iosZipDir + iosSAEName, string(sae)},
+		[2]string{iosZipDir + iosNSEName, string(nse)},
 	)
+}
+
+// iosJoined is what log.txt must hold for iosJoinedZip: every member
+// behind its banner, and a newline after the one that lacked it.
+func iosJoined(t *testing.T) []byte {
+	t.Helper()
+	main, sae, nse := iosParts(t)
+	var b bytes.Buffer
+	b.WriteString(parse.FileBanner(iosMainName) + "\n")
+	b.Write(main)
+	b.WriteString(parse.FileBanner(iosSAEName) + "\n")
+	b.Write(sae)
+	b.WriteString("\n")
+	b.WriteString(parse.FileBanner(iosNSEName) + "\n")
+	b.Write(nse)
+	return b.Bytes()
+}
+
+func TestIOSZipWithSeveralLogsIsJoined(t *testing.T) {
+	res, err := Extract(iosJoinedZip(t), bothPlatforms(t), DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Container != Zip || res.Platform != parse.IOS || res.Message != "Notifications stop arriving until I open the app" {
+		t.Errorf("result = %+v", res)
+	}
+	var names []string
+	for _, m := range res.Members {
+		names = append(names, m.Name)
+	}
+	if strings.Join(names, "|") != iosMainName+"|"+iosSAEName+"|"+iosNSEName {
+		t.Errorf("members = %v; want the three logs in archive order, base names only", names)
+	}
+	got := readAll(t, res)
+	if !bytes.Equal(got, iosJoined(t)) {
+		t.Errorf("joined text differs: %d bytes, want %d", len(got), len(iosJoined(t)))
+	}
+	// the member records concat kept: line ranges account for the banners
+	res, _ = Extract(iosJoinedZip(t), bothPlatforms(t), DefaultLimits)
+	cat := newConcat(res.Members, "upload")
+	if _, err := io.ReadAll(cat); err != nil {
+		t.Fatal(err)
+	}
+	res.Close()
+	logs := cat.Logs()
+	if len(logs) != 3 || logs[0].LineStart != 2 || logs[0].LineCount != 300 || logs[1].LineStart != 303 || logs[1].LineCount != 150 || logs[2].LineStart != 454 || logs[2].LineCount != 150 {
+		t.Errorf("logs = %+v", logs)
+	}
+	main, _, _ := iosParts(t)
+	sum := sha256.Sum256(main)
+	if logs[0].Name != iosMainName || logs[0].SHA256 != hex.EncodeToString(sum[:]) || logs[0].SizeBytes != int64(len(main)) {
+		t.Errorf("first log record = %+v", logs[0])
+	}
+}
+
+// A lone member is never given a banner: the single-log fixture stays the
+// log, byte for byte, and its one record spans the whole file.
+func TestSingleLogIsNotBannered(t *testing.T) {
+	res, err := Extract(iosMockZip, bothPlatforms(t), DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := newConcat(res.Members, "upload")
+	got, err := io.ReadAll(cat)
+	res.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.ReadFile(iosMockTxt)
+	if !bytes.Equal(got, want) {
+		t.Error("a single member was altered")
+	}
+	logs := cat.Logs()
+	if len(logs) != 1 || logs[0].Name != iosMainName || logs[0].LineStart != 1 || logs[0].LineCount != 600 || logs[0].SizeBytes != int64(len(want)) {
+		t.Errorf("logs = %+v", logs)
+	}
+}
+
+// Two platforms in one zip is not a report either platform produces.
+func TestZipWithLogsOfTwoPlatformsIsRefused(t *testing.T) {
+	android, _ := os.ReadFile(mockTxt)
+	ios, _ := os.ReadFile(iosMockTxt)
+	p := writeZip(t, [2]string{"a.txt", string(android)}, [2]string{"b.log", string(ios)})
 	if _, err := Extract(p, bothPlatforms(t), DefaultLimits); !errors.Is(err, ErrMultipleLogs) {
 		t.Errorf("err = %v; want ErrMultipleLogs", err)
+	}
+	// and Android alone still refuses a second log (§5.2)
+	p = writeZip(t, [2]string{"a.txt", string(android)}, [2]string{"b.txt", string(android)})
+	if _, err := Extract(p, bothPlatforms(t), DefaultLimits); !errors.Is(err, ErrMultipleLogs) {
+		t.Errorf("android two logs: err = %v; want ErrMultipleLogs", err)
 	}
 }
