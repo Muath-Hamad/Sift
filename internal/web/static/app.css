@@ -604,3 +604,12 @@ time[data-local] { cursor: default; }
    has more day columns than fit; presets keep the common case legible. */
 .timeline-canvas { overflow: hidden; }
 .timeline-canvas .tl-col.sel { background: var(--bg-2); }
+
+/* 7.4 keyboard reach: the design hides a row's actions until the row is
+   hovered with visibility:hidden, which also makes the button unfocusable,
+   so a keyboard user could never delete from the list. Keep the button in
+   the tab order and in the accessibility tree; reveal it when focused as
+   well as when the row is hovered or selected. */
+.table .row-actions .btn { visibility: visible; opacity: 0; }
+.table tr:hover .row-actions .btn, .table tr.sel .row-actions .btn, .table tr.show-actions .row-actions .btn,
+.table .row-actions .btn:focus-visible, .table tr:focus-within .row-actions .btn { opacity: 1; }
