@@ -36,7 +36,7 @@ A single log file is a plain UTF-8 text stream, LF line endings, no BOM, no tabs
 
 ## 2. There are no sections
 
-Unlike Android there is no banner-delimited prefix. A file is one stream of entries from one process, and every launch of that process writes a metadata block (§7) as ordinary info lines. The main-app file for 5 September contains eight launches; the mock contains one (`L1`). What Sift calls "sections" therefore has no iOS counterpart; the launch block is the only structured metadata and it is part of the line stream.
+Unlike Android there is no banner-delimited prefix. A file is one stream of entries from one process, and every launch of that process writes a metadata block (§7) as ordinary info lines. The main-app file for 5 September contains eight launches; the mock contains one (`L1`). What Sift calls "sections" therefore has no iOS counterpart; the launch block is the only structured metadata and it is part of the line stream. Sift records each launch block as a section titled `LAUNCH` (then `LAUNCH 2`, …) with the block's `Key: value` messages as its body — a Sift choice recorded in `docs/DECISIONS.md`, not a feature of the format.
 
 ## 3. Line grammar
 
