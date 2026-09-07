@@ -167,7 +167,17 @@ type Receipt struct {
 	Duplicate   bool
 	DuplicateOf string // existing id
 	DuplicateAt int64  // its uploaded_at
-	Err         error  // a sentence for the admin
+	Logs        int    // how many logs the upload held
+	Skipped     []SkippedLog
+	Err         error // a sentence for the admin
+}
+
+// SkippedLog is a member of the upload that was already stored (§5.3,
+// task 2.10) and so was left out of the submission.
+type SkippedLog struct {
+	Name string
+	Of   string // the submission that holds it; the new submission's own id for a copy inside the same upload
+	At   int64  // its uploaded_at
 }
 
 // Receive stores one uploaded file. It never returns a partial submission:
@@ -197,14 +207,54 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		return rc
 	}
 	defer res.Close()
+	rc.Logs = len(res.Members)
+	id := files.NewULID()
+
+	// §5.3, task 2.10: a log seen before — on its own or inside an earlier
+	// report — is not stored twice. A report of several logs is hashed
+	// member by member first, so the file holds only the new ones; a lone
+	// log is hashed while it is written, as before, and checked after.
+	kept := res.Members
+	skipped := map[string]store.NewLog{} // by member name
+	if len(res.Members) > 1 {
+		kept = kept[:0:0]
+		seen := map[string]bool{}
+		for _, m := range res.Members {
+			sha, size, err := hashMember(m)
+			if err != nil {
+				rc.Err = fmt.Errorf("Could not read %s: %v", m.Name, err)
+				return rc
+			}
+			var holder store.LogHolder
+			if seen[sha] {
+				holder = store.LogHolder{SubmissionID: id, UploadedAt: time.Now().UnixMilli()}
+			} else if h, err := p.DB.FindLogBySHA256(ctx, sha); err == nil {
+				holder = h
+			} else if !errors.Is(err, store.ErrNotFound) {
+				rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+				return rc
+			}
+			seen[sha] = true
+			if holder.SubmissionID != "" {
+				skipped[m.Name] = store.NewLog{Name: m.Name, SHA256: sha, SizeBytes: size, DuplicateOf: holder.SubmissionID}
+				rc.Skipped = append(rc.Skipped, SkippedLog{Name: m.Name, Of: holder.SubmissionID, At: holder.UploadedAt})
+				continue
+			}
+			kept = append(kept, m)
+		}
+		if len(kept) == 0 {
+			rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, rc.Skipped[0].Of, rc.Skipped[0].At
+			return rc
+		}
+	}
 
 	// stream the log to staging while hashing it (§5.3: hash of the
-	// decompressed text); several members become one file, each behind a
-	// banner, and every member's own hash and line range are kept (2i.7)
+	// decompressed text); the members of a report become one file, each
+	// behind a banner, and every member's own hash and line range are kept
 	tmpLog := filepath.Join(p.Files.TmpDir(), files.NewULID()+"-log.txt")
 	defer os.Remove(tmpLog)
 	h := sha256.New()
-	cat := newConcat(res.Members, filepath.Base(name))
+	cat := newConcat(kept, filepath.Base(name), len(res.Members) > 1)
 	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(cat, h))
 	_ = cat.Close()
 	if err != nil {
@@ -216,15 +266,34 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	}
 	sha := hex.EncodeToString(h.Sum(nil))
 
-	if id, at, err := p.DB.FindBySHA256(ctx, sha); err == nil {
-		rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, id, at
+	if len(res.Members) == 1 {
+		if holder, err := p.DB.FindLogBySHA256(ctx, cat.Logs()[0].SHA256); err == nil {
+			rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, holder.SubmissionID, holder.UploadedAt
+			return rc
+		} else if !errors.Is(err, store.ErrNotFound) {
+			rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+			return rc
+		}
+	}
+	if dupID, at, err := p.DB.FindBySHA256(ctx, sha); err == nil {
+		rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, dupID, at
 		return rc
 	} else if !errors.Is(err, store.ErrNotFound) {
 		rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
 		return rc
 	}
 
-	id := files.NewULID()
+	// the members in upload order: the written ones with their ranges, the
+	// skipped ones with the submission that holds them
+	var logs []store.NewLog
+	written := cat.Logs()
+	for _, m := range res.Members {
+		if l, ok := skipped[m.Name]; ok {
+			logs = append(logs, l)
+			continue
+		}
+		logs, written = append(logs, written[0]), written[1:]
+	}
 	dir, err := p.Files.SubmissionDir(id)
 	if err != nil {
 		rc.Err = err
@@ -263,7 +332,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		SizeBytes:     logSize,
 		UserMessage:   res.Message,
 		Platform:      string(res.Platform),
-		Logs:          cat.Logs(),
+		Logs:          logs,
 	})
 	if err != nil {
 		cleanup()
@@ -271,7 +340,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		return rc
 	}
 	rc.ID = id
-	slog.Info("submission received", "id", id, "name", rc.Name, "container", res.Container, "platform", res.Platform, "logs", len(res.Members), "bytes", logSize)
+	slog.Info("submission received", "id", id, "name", rc.Name, "container", res.Container, "platform", res.Platform, "logs", len(res.Members), "skipped", len(rc.Skipped), "bytes", logSize)
 	p.enqueue(id)
 	return rc
 }
@@ -536,4 +605,19 @@ func (p *Pipeline) Status(ctx context.Context) (Status, error) {
 	n := len(p.rescanning)
 	p.rescanMu.Unlock()
 	return Status{Queued: q, Parsing: parsing, Rescanning: n}, nil
+}
+
+// hashMember reads one member to the end for its content hash and size.
+func hashMember(m Member) (sha string, size int64, err error) {
+	rc, err := m.Open()
+	if err != nil {
+		return "", 0, err
+	}
+	defer rc.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, rc)
+	if err != nil {
+		return "", 0, err
+	}
+	return hex.EncodeToString(h.Sum(nil)), n, nil
 }

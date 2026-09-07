@@ -89,7 +89,7 @@ func readAll(t *testing.T, r *Result) []byte {
 
 func readJoined(r *Result) ([]byte, error) {
 	defer r.Close()
-	cat := newConcat(r.Members, "upload.txt")
+	cat := newConcat(r.Members, "upload.txt", len(r.Members) > 1)
 	defer cat.Close()
 	return io.ReadAll(cat)
 }
@@ -418,7 +418,7 @@ func TestIOSZipWithSeveralLogsIsJoined(t *testing.T) {
 	}
 	// the member records concat kept: line ranges account for the banners
 	res, _ = Extract(iosJoinedZip(t), bothPlatforms(t), DefaultLimits)
-	cat := newConcat(res.Members, "upload")
+	cat := newConcat(res.Members, "upload", len(res.Members) > 1)
 	if _, err := io.ReadAll(cat); err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestSingleLogIsNotBannered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cat := newConcat(res.Members, "upload")
+	cat := newConcat(res.Members, "upload", len(res.Members) > 1)
 	got, err := io.ReadAll(cat)
 	res.Close()
 	if err != nil {
