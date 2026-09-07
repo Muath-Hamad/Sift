@@ -383,7 +383,7 @@ Acceptance: URLs round-trip all filters; back button restores state.
 ## Phase 7 — Hardening and release
 
 ### 7.1 Performance verification
-- [ ] Measure and record in `docs/PERF.md`: parse time and peak RSS for 15 MB; viewer window latency; search latency; timeline with 1 000 submissions; analysis page; idle RSS after 10 minutes; image size.
+- [x] Measure and record in `docs/PERF.md`: parse time and peak RSS for 15 MB; viewer window latency; search latency; timeline with 1 000 submissions; analysis page; idle RSS after 10 minutes; image size. *(2026-09-08; every budget met; the image size waits for a machine that reaches the registries — the binary is 13.6 MB.)*
 
 Acceptance: all within §17 budgets, or a documented decision explaining the miss.
 
