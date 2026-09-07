@@ -192,7 +192,7 @@ Acceptance: the mock is real output from a real device, scrubbed the way the app
 
 ### 2i.1 iOS structure splitter
 Counterpart of 2.3.
-- [ ] Streaming splitter for whatever the iOS format uses to delimit its prefix blocks; emits `(title, body)` into the same generic `sections` shape.
+- [x] Streaming splitter for whatever the iOS format uses to delimit its prefix blocks; emits `(title, body)` into the same generic `sections` shape. *(iOS has no prefix blocks; the per-launch metadata block is emitted as `LAUNCH`, `LAUNCH 2`, … — anatomy §2, §7.)*
 
 Acceptance: the iOS mock yields its documented blocks in order; a body line that merely resembles a delimiter is not treated as one; the splitter streams (`bufio.Scanner`, 1 MB buffer) and never holds the file.
 
