@@ -40,6 +40,7 @@ const foldWindowMs = 2_000
 var frameRe = regexp.MustCompile(`^\s*"?(\d+)\s+(\S+)\s+0x[0-9a-fA-F]+\s+(.+?)(?: \+ \d+)?"?,?$`)
 
 type folder struct {
+	thread    string // the process that wrote the current file (task 2i.7); empty for a lone file
 	sink      parse.EntrySink
 	appPrefix string
 	version   string // the running app version, set by the parser from each launch block
@@ -82,6 +83,7 @@ func (f *folder) line(ln parse.Line) error {
 		Section: parse.SectionLogger,
 		Level:   l.Level,
 		Tag:     l.Tag(),
+		Thread:  f.thread,
 		Version: f.version,
 		TS:      l.TS,
 		TSMs:    ms,

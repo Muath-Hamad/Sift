@@ -422,6 +422,10 @@ func TestReceiveParsesTheIOSMockToReady(t *testing.T) {
 	if len(secs) != 1 || len(kv) != 16 || len(jobs) != 0 || len(th) != 0 || len(ms) != 0 {
 		t.Errorf("rows: sections %d kv %d jobs %d threads %d metrics %d", len(secs), len(kv), len(jobs), len(th), len(ms))
 	}
+	// one log, recorded as spanning the whole file (2i.7)
+	if logs, _ := h.db.LogsFor(ctx, rc.ID); len(logs) != 1 || logs[0].Name != iosMainName || logs[0].LineStart != 1 || logs[0].LineCount != 600 || logs[0].SizeBytes != 90546 {
+		t.Errorf("logs = %+v", logs)
+	}
 	entries, _ := os.ReadDir(h.dir.TmpDir())
 	if len(entries) != 0 {
 		t.Errorf("tmp not clean after receive: %d files", len(entries))
@@ -536,5 +540,99 @@ func TestLargeIOSLogMemory(t *testing.T) {
 	}
 	if took > 6*time.Second {
 		t.Errorf("parse took %s, budget 3 s (allowing 2× for a cold test machine)", took)
+	}
+}
+
+// TestReceiveJoinsSeveralIOSLogs is 2i.7 end to end: a zip shaped like the
+// real report becomes one submission whose log.txt is the members behind
+// their banners, whose sections list the files, whose threads are the
+// processes, and whose counts are the sum of the members'.
+func TestReceiveJoinsSeveralIOSLogs(t *testing.T) {
+	h := newHarness(t, 1)
+	rc := receiveFile(t, h, iosJoinedZip(t))
+	if rc.Err != nil || rc.Duplicate {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	if st := h.waitDone(t, rc.ID); st != "ready" {
+		sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+		t.Fatalf("status = %s (%s)", st, sub.ParseError)
+	}
+	ctx := context.Background()
+	sub, _ := h.db.GetSubmission(ctx, rc.ID)
+	if sub.Platform != "ios" || sub.LineCount != 603 || sub.EntryCount != 578 || sub.Model != "iPhone18,1" || sub.AppVersion != "5.21.27" {
+		t.Errorf("submission = %+v", sub)
+	}
+	start := time.Date(2026, 9, 5, 13, 26, 53, 658e6, time.UTC).UnixMilli()
+	end := time.Date(2026, 9, 5, 13, 46, 50, 419e6, time.UTC).UnixMilli()
+	if sub.ContentStart != start || sub.ContentEnd != end {
+		t.Errorf("span %d–%d, want %d–%d", sub.ContentStart, sub.ContentEnd, start, end)
+	}
+	dir, _ := h.dir.SubmissionDir(rc.ID)
+	got, _ := os.ReadFile(filepath.Join(dir, "log.txt"))
+	if !bytes.Equal(got, iosJoined(t)) {
+		t.Error("log.txt is not the members behind their banners")
+	}
+	if int64(len(got)) != sub.SizeBytes {
+		t.Errorf("size_bytes %d, file %d", sub.SizeBytes, len(got))
+	}
+	logs, _ := h.db.LogsFor(ctx, rc.ID)
+	if len(logs) != 3 || logs[0].Name != iosMainName || logs[0].LineStart != 2 || logs[0].LineCount != 300 ||
+		logs[1].Name != iosSAEName || logs[1].LineStart != 303 || logs[1].LineCount != 150 ||
+		logs[2].Name != iosNSEName || logs[2].LineStart != 454 || logs[2].LineCount != 150 || logs[2].DuplicateOf != "" {
+		t.Errorf("logs = %+v", logs)
+	}
+	secs, _ := h.db.SectionsFor(ctx, rc.ID)
+	var titles []string
+	for _, s := range secs {
+		titles = append(titles, s.Title)
+	}
+	if strings.Join(titles, "|") != "FILE "+iosMainName+"|LAUNCH|FILE "+iosSAEName+"|FILE "+iosNSEName {
+		t.Errorf("sections = %v", titles)
+	}
+	kv, _ := h.db.KVFor(ctx, rc.ID)
+	if len(kv) != 16+6 {
+		t.Errorf("kv rows = %d, want the launch block's 16 and two per file", len(kv))
+	}
+	th, _ := h.db.ThreadsFor(ctx, rc.ID)
+	names := map[string]bool{}
+	for _, x := range th {
+		names[x.Name] = true
+		if x.TID != int64(parse.ThreadID(parse.SectionLogger, x.Name)) {
+			t.Errorf("thread %q has tid %d, want the sidecar's %d", x.Name, x.TID, parse.ThreadID(parse.SectionLogger, x.Name))
+		}
+	}
+	if len(th) != 3 || !names["main"] || !names["SAE"] || !names["NSE"] {
+		t.Errorf("threads = %+v", th)
+	}
+	// the index attributes every entry to its file's process
+	ix, err := files.OpenIndex(filepath.Join(dir, "log.idx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ix.Header.Lines != 600 || ix.Header.Entries != 578 {
+		t.Errorf("index header = %+v (banners are not body lines)", ix.Header)
+	}
+	for _, c := range []struct {
+		line int
+		proc string
+	}{{2, "main"}, {301, "main"}, {303, "SAE"}, {452, "SAE"}, {454, "NSE"}, {603, "NSE"}} {
+		i, ok := ix.EntryAt(c.line)
+		if !ok {
+			t.Errorf("line %d has no entry", c.line)
+			continue
+		}
+		rec, _ := ix.Entry(i)
+		if rec.ThreadID != parse.ThreadID(parse.SectionLogger, c.proc) {
+			t.Errorf("line %d: thread id %d, want %s", c.line, rec.ThreadID, c.proc)
+		}
+	}
+	for _, n := range []int{1, 302, 453} {
+		if _, ok := ix.EntryAt(n); ok {
+			t.Errorf("banner line %d is indexed as a body line", n)
+		}
+	}
+	// the upload is a duplicate of itself, as any upload is
+	if rc2 := receiveFile(t, h, iosJoinedZip(t)); !rc2.Duplicate || rc2.DuplicateOf != rc.ID {
+		t.Errorf("second receipt = %+v", rc2)
 	}
 }

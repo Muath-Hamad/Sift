@@ -18,7 +18,10 @@ import (
 // byte position to Body, and hands each launch block to Section as a
 // generic (title, body) the way the Android splitter hands over its
 // prefix sections. The first block is "LAUNCH", the next "LAUNCH 2", and
-// so on, so a file with several launches keeps them all.
+// so on, so a file with several launches keeps them all. When ingest
+// joined several members into the file (a zip with the app's five logs,
+// task 2i.7), each member sits behind a parse.FileBanner line; the
+// splitter reports those to File and keeps them out of the body.
 
 // maxLine is the scanner's per-line buffer (§Working rules: 1 MB).
 const maxLine = 1 << 20
@@ -35,6 +38,11 @@ var startupRe = regexp.MustCompile(`^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d:\d{3}  \S+ \
 
 // splitEvents receives what the splitter finds.
 type splitEvents struct {
+	// File is called for each parse.FileBanner line — the marker ingest
+	// writes before every member of a zip that carried several logs
+	// (task 2i.7) — with the member's name and the banner's file line.
+	// The banner is not a log line: Body does not see it.
+	File func(name string, line int) error
 	// Section is called once per launch block with its title, the file
 	// line of its first line, and its body: the block's "Key: value"
 	// messages, one per line, in file order.
@@ -96,6 +104,17 @@ func split(r io.Reader, ev splitEvents) (lines int, err error) {
 		ln := parse.Line{Number: lineNo, Offset: offset, Length: len(text), Text: strings.TrimSuffix(text, "\r")}
 		offset += int64(advance)
 
+		if name, ok := parse.FileBannerName(ln.Text); ok {
+			if err := flush(); err != nil {
+				return lineNo, err
+			}
+			if ev.File != nil {
+				if err := ev.File(name, lineNo); err != nil {
+					return lineNo, err
+				}
+			}
+			continue
+		}
 		if ev.Body != nil {
 			if err := ev.Body(ln); err != nil {
 				return lineNo, err

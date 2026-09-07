@@ -21,15 +21,75 @@ type NewSubmission struct {
 	SizeBytes     int64
 	UserMessage   string
 	Platform      string
+	Logs          []NewLog
 }
 
-// InsertSubmission records a freshly received upload as queued.
+// NewLog is one log inside a received upload (2i.7): its member name, or
+// the upload's file name for a loose file; the hash and size of its
+// decompressed text; and where it sits in log.txt.
+type NewLog struct {
+	Name      string
+	SHA256    string
+	SizeBytes int64
+	LineStart int
+	LineCount int
+}
+
+// InsertSubmission records a freshly received upload as queued, with the
+// logs it holds.
 func (d *DB) InsertSubmission(ctx context.Context, s NewSubmission) error {
-	_, err := d.w.ExecContext(ctx, `
+	tx, err := d.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO submissions (id, uploaded_at, original_name, container_type, sha256, size_bytes, user_message, platform, parse_status)
 		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, 'queued')`,
-		s.ID, s.UploadedAt, s.OriginalName, s.ContainerType, s.SHA256, s.SizeBytes, s.UserMessage, s.Platform)
-	return err
+		s.ID, s.UploadedAt, s.OriginalName, s.ContainerType, s.SHA256, s.SizeBytes, s.UserMessage, s.Platform); err != nil {
+		return err
+	}
+	for i, l := range s.Logs {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO submission_logs (submission_id, ordinal, name, sha256, size_bytes, line_start, line_count)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			s.ID, i, l.Name, l.SHA256, l.SizeBytes, l.LineStart, l.LineCount); err != nil {
+			return fmt.Errorf("submission log %q: %w", l.Name, err)
+		}
+	}
+	return tx.Commit()
+}
+
+// SubmissionLog is one row of submission_logs: a log inside an upload,
+// where it sits in log.txt, and — once 2.10 skips duplicates — which
+// earlier submission already holds it.
+type SubmissionLog struct {
+	Ordinal     int
+	Name        string
+	SHA256      string
+	SizeBytes   int64
+	LineStart   int64
+	LineCount   int64
+	DuplicateOf string
+}
+
+// LogsFor returns a submission's logs in upload order.
+func (d *DB) LogsFor(ctx context.Context, id string) ([]SubmissionLog, error) {
+	rows, err := d.r.QueryContext(ctx, `SELECT ordinal, name, sha256, size_bytes, COALESCE(line_start, 0), COALESCE(line_count, 0), COALESCE(duplicate_of, '')
+		FROM submission_logs WHERE submission_id = ? ORDER BY ordinal`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SubmissionLog
+	for rows.Next() {
+		var l SubmissionLog
+		if err := rows.Scan(&l.Ordinal, &l.Name, &l.SHA256, &l.SizeBytes, &l.LineStart, &l.LineCount, &l.DuplicateOf); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
 }
 
 // FindBySHA256 returns the existing submission with this content hash.

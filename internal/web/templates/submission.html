@@ -35,6 +35,9 @@
     <div><span class="k">Worst</span>{{if $s.WorstSeverity}}<span class="badge badge-sev-{{$s.WorstSeverity}}">{{$s.WorstSeverity}}</span>{{else}}<span class="badge badge-sev-clean">clean</span>{{end}}</div>
     {{range $s.Flags}}<div><span class="badge badge-count">{{.}}</span></div>{{end}}
   </div>
+  {{if .Logs}}<div class="meta logs">
+    {{range .Logs}}<div><span class="k">Log {{.N}}</span><span class="v mono">{{.Name}}{{if .DuplicateOf}} — already in <a href="/submissions/{{.DuplicateOf}}">an earlier submission</a>, skipped{{else}} · lines {{n .LineStart}}–{{n .LineEnd}}{{end}}</span></div>{{end}}
+  </div>{{end}}
   {{end}}
   {{if $s.UserMessage}}<p class="quote">“{{$s.UserMessage}}”</p>{{end}}
 </section>

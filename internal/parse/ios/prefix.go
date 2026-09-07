@@ -45,6 +45,19 @@ func (s *prefixState) section(title string, startLine int, body string) error {
 	return nil
 }
 
+// file records a FILE section for a member banner (task 2i.7): the raw
+// section and two kv rows say which process wrote the member and what it
+// is called, so the Sections tab lists the files a joined log came from.
+func (s *prefixState) file(name, proc string, line int) error {
+	title := "FILE " + name
+	s.rep.Sections = append(s.rep.Sections, parse.RawSection{Ordinal: s.ordinal, Title: title, Body: "Process: " + proc + "\nFile: " + name})
+	s.ordinal++
+	s.rep.KV = append(s.rep.KV,
+		parse.KV{Section: title, Key: "Process", Value: proc},
+		parse.KV{Section: title, Key: "File", Value: name})
+	return nil
+}
+
 // launch parses one LAUNCH block: kv rows under the block's title, and,
 // for the first block in the file, the submission fields (anatomy §7).
 func (s *prefixState) launch(title string, startLine int, body string) {

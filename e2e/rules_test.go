@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/chromedp/chromedp"
+
+	"github.com/Muath-Hamad/sift/internal/analyze"
 )
 
 // TestRules is the 5.5 acceptance in a browser: an invalid regex shows
@@ -18,8 +20,8 @@ func TestRules(t *testing.T) {
 
 	s.run(t, "opening the rules page", chromedp.Navigate(s.URL+"/rules"))
 	s.waitSelector(t, "the rules table", "#rules-list")
-	if n := s.num(t, `document.querySelectorAll("#rules-list tbody tr").length`); n != 9 {
-		t.Errorf("the table has %d rows, want the 9 built-ins", n)
+	if n := s.num(t, `document.querySelectorAll("#rules-list tbody tr").length`); n != len(analyze.Builtins()) {
+		t.Errorf("the table has %d rows, want the %d built-ins", n, len(analyze.Builtins()))
 	}
 	s.mustContain(t, "the rules page", "Java crash")
 	s.mustContain(t, "the rules page", "No custom rules. Clone a built-in or add a new one.")
@@ -51,7 +53,7 @@ func TestRules(t *testing.T) {
 		t.Error("Save is not disabled while the regex does not compile")
 	}
 	s.mustContain(t, "the invalid editor", "Fix the message regex to save.")
-	if n := s.num(t, `document.querySelectorAll("#rules-list tbody tr").length`); n != 9 {
+	if n := s.num(t, `document.querySelectorAll("#rules-list tbody tr").length`); n != len(analyze.Builtins()) {
 		t.Errorf("a rule that does not compile was written: %d rows", n)
 	}
 	stage(t, s.tab, "bad-regex")

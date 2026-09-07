@@ -114,3 +114,29 @@ func TestIngestLifecycle(t *testing.T) {
 		t.Errorf("second StoreReport did not replace: threads %+v kv %d flags %v", th, len(kv), s.Flags)
 	}
 }
+
+// TestInsertSubmissionRecordsLogs: the logs an upload held (2i.7) are
+// written with it, read back in order, and go with the submission.
+func TestInsertSubmissionRecordsLogs(t *testing.T) {
+	ctx := context.Background()
+	db := openTemp(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	err := db.InsertSubmission(ctx, NewSubmission{ID: "01SUB", UploadedAt: 1, OriginalName: "r.zip", ContainerType: "zip", SHA256: "whole", SizeBytes: 30, Platform: "ios",
+		Logs: []NewLog{{Name: "a.log", SHA256: "aa", SizeBytes: 10, LineStart: 2, LineCount: 3}, {Name: "b.log", SHA256: "bb", SizeBytes: 20, LineStart: 6, LineCount: 4}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs, err := db.LogsFor(ctx, "01SUB")
+	if err != nil || len(logs) != 2 || logs[0].Ordinal != 0 || logs[0].Name != "a.log" || logs[0].SHA256 != "aa" || logs[0].LineStart != 2 || logs[0].LineCount != 3 ||
+		logs[1].Name != "b.log" || logs[1].SizeBytes != 20 || logs[1].LineStart != 6 || logs[1].DuplicateOf != "" {
+		t.Fatalf("logs = %+v (%v)", logs, err)
+	}
+	if err := db.DeleteSubmission(ctx, "01SUB"); err != nil {
+		t.Fatal(err)
+	}
+	if logs, _ := db.LogsFor(ctx, "01SUB"); len(logs) != 0 {
+		t.Errorf("logs survived the submission: %+v", logs)
+	}
+}

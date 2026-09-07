@@ -110,6 +110,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 
 	split := s.deps.Pipeline.Registry.Split(parse.Platform(sub.Platform))
 	events := s.eventsByLine(r, id, int(f.Section))
+	names := s.threadNames(r, id)
 
 	resp := linesResponse{Lines: []lineItem{}}
 	_, resp.Total = ix.Window(files.Filter{Section: f.Section}, 0, 0)
@@ -122,7 +123,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 			apiError(w, http.StatusNotFound, "There is no entry with that index.")
 			return
 		}
-		items, err := s.entryItems(ix, logf, split, events, ei, rec, false)
+		items, err := s.entryItems(ix, logf, split, events, names, ei, rec, false)
 		if err != nil {
 			s.apiFail(w, "Could not read the log.", err)
 			return
@@ -146,7 +147,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	resp.Matched, resp.Offset = matched, offset
 	for _, i := range indices {
 		rec, _ := ix.Entry(i)
-		items, err := s.entryItems(ix, logf, split, events, i, rec, fold)
+		items, err := s.entryItems(ix, logf, split, events, names, i, rec, fold)
 		if err != nil {
 			s.apiFail(w, "Could not read the log.", err)
 			return
@@ -160,8 +161,24 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, resp)
 }
 
+// threadNames is the submission's thread table keyed the way the sidecar
+// keys entries. A platform whose lines carry no thread of their own — iOS
+// names the process per file (task 2i.7) — gets the name from the entry
+// record instead of the line.
+func (s *Server) threadNames(r *http.Request, id string) map[uint32]string {
+	threads, err := s.deps.DB.ThreadsFor(r.Context(), id)
+	if err != nil || len(threads) == 0 {
+		return nil
+	}
+	m := make(map[uint32]string, len(threads))
+	for _, t := range threads {
+		m[uint32(t.TID)] = t.Name
+	}
+	return m
+}
+
 // entryItems renders one entry: its first line only (fold) or every line.
-func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events map[int][]int64, i int, rec files.EntryRec, fold bool) ([]lineItem, error) {
+func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events map[int][]int64, names map[uint32]string, i int, rec files.EntryRec, fold bool) ([]lineItem, error) {
 	recs := ix.EntryLines(i)
 	if fold && len(recs) > 1 {
 		recs = recs[:1]
@@ -195,6 +212,9 @@ func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Sec
 			it.Lvl = "M"
 		}
 		if k == 0 {
+			if it.Thr == "" {
+				it.Thr = names[rec.ThreadID]
+			}
 			if fold {
 				it.Stack = int(rec.LineCount) - 1
 			}

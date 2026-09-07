@@ -43,7 +43,7 @@ const (
 	headerSize     = 32
 	lineRecSize    = 12
 	entryRecSize   = 32
-	mainThreadID   = 0xFFFFFFFF
+	mainThreadID   = parse.MainThreadID
 	maxTableString = 255
 
 	// entry flags
@@ -233,37 +233,11 @@ func getEntry(b []byte) EntryRec {
 	}
 }
 
-// threadID maps an entry's thread string to the record field. Logger
-// threads are numeric ids or "main"; logcat threads are "pid tid" and
-// the tid is kept.
+// threadID is parse.ThreadID: the writer and the filter must agree, and
+// a parser that names its threads (iOS processes) needs the same mapping
+// for its Report.Threads.
 func threadID(section parse.Section, thread string) uint32 {
-	if thread == "main" || thread == "" {
-		return mainThreadID
-	}
-	s := thread
-	if section == parse.SectionLogcat {
-		if i := lastSpace(s); i >= 0 {
-			s = s[i+1:]
-		}
-	}
-	var n uint32
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c < '0' || c > '9' {
-			return mainThreadID
-		}
-		n = n*10 + uint32(c-'0')
-	}
-	return n
-}
-
-func lastSpace(s string) int {
-	for i := len(s) - 1; i >= 0; i-- {
-		if s[i] == ' ' {
-			return i
-		}
-	}
-	return -1
+	return parse.ThreadID(section, thread)
 }
 
 // table interns strings into small ids in first-seen order.

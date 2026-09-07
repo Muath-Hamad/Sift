@@ -158,3 +158,124 @@ func TestSyntheticFixtureParses(t *testing.T) {
 		t.Errorf("content_end %d must be the crash line's instant %d", rep.ContentEnd, last.TSMs)
 	}
 }
+
+// joinedMock is the mock cut into three members behind file banners, the
+// way ingest joins a report's logs (task 2i.7): lines 1–300 as the main
+// app, 301–450 as the share extension, 451–600 as the notification
+// extension.
+func joinedMock(t *testing.T, order ...int) (string, []string) {
+	t.Helper()
+	raw, err := os.ReadFile(mockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.SplitAfter(strings.TrimSuffix(string(raw), "\n"), "\n")
+	parts := []string{strings.Join(lines[:300], ""), strings.Join(lines[300:450], ""), strings.Join(lines[450:], "") + "\n"}
+	names := []string{
+		"com.example.app 2026-09-05--13-26-53-658.log",
+		"com.example.app.shareextension 2026-09-07--10-36-07-198.log",
+		"com.example.app.SignalNSE 2026-09-05--13-26-48-346.log",
+	}
+	if len(order) == 0 {
+		order = []int{0, 1, 2}
+	}
+	var b strings.Builder
+	var used []string
+	for _, i := range order {
+		b.WriteString(parse.FileBanner(names[i]) + "\n")
+		b.WriteString(parts[i])
+		used = append(used, names[i])
+	}
+	return b.String(), used
+}
+
+func TestFileBannersNameProcessesAndSections(t *testing.T) {
+	text, names := joinedMock(t)
+	var entries []*parse.Entry
+	rep, err := NewParser(Options{}).Parse(strings.NewReader(text), parse.EntryFunc(func(e *parse.Entry) error {
+		cp := *e
+		entries = append(entries, &cp)
+		return nil
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.LineCount != 603 || rep.EntryCount != 578 || len(entries) != 578 {
+		t.Errorf("lines %d entries %d/%d", rep.LineCount, rep.EntryCount, len(entries))
+	}
+	var titles []string
+	for _, s := range rep.Sections {
+		titles = append(titles, s.Title)
+	}
+	if strings.Join(titles, "|") != "FILE "+names[0]+"|LAUNCH|FILE "+names[1]+"|FILE "+names[2] {
+		t.Errorf("sections = %v", titles)
+	}
+	if rep.Sections[0].Body != "Process: main\nFile: "+names[0] {
+		t.Errorf("file section body = %q", rep.Sections[0].Body)
+	}
+	if len(rep.Threads) != 3 || rep.Threads[0].Name != "main" || rep.Threads[1].Name != "SAE" || rep.Threads[2].Name != "NSE" ||
+		rep.Threads[2].ID != int(parse.ThreadID(parse.SectionLogger, "NSE")) {
+		t.Errorf("threads = %+v", rep.Threads)
+	}
+	procs := map[string]int{}
+	for _, e := range entries {
+		procs[e.Thread]++
+		n := e.LineStart()
+		switch {
+		case n == 1 || n == 302 || n == 453:
+			t.Errorf("banner line %d became an entry", n)
+		case n < 302 && e.Thread != "main", n > 302 && n < 453 && e.Thread != "SAE", n > 453 && e.Thread != "NSE":
+			t.Errorf("line %d has thread %q", n, e.Thread)
+		}
+		// a file starts without a version until its own launch block
+		if n > 302 && e.Version != "" {
+			t.Errorf("line %d carries version %q from another file", n, e.Version)
+		}
+		if n > 10 && n < 302 && e.Version != "5.21.27" {
+			t.Errorf("line %d: version %q", n, e.Version)
+		}
+	}
+	if procs["main"] == 0 || procs["SAE"] == 0 || procs["NSE"] == 0 {
+		t.Errorf("entries per process = %v", procs)
+	}
+	// kv rows name the process and the file for each FILE section
+	n := 0
+	for _, kv := range rep.KV {
+		if strings.HasPrefix(kv.Section, "FILE ") {
+			n++
+		}
+	}
+	if n != 6 {
+		t.Errorf("FILE kv rows = %d, want 6", n)
+	}
+}
+
+// TestSpanIsEarliestToLatest: joined files need not be in time order, so
+// the content span is the earliest and latest instants, not the first and
+// last lines.
+func TestSpanIsEarliestToLatest(t *testing.T) {
+	text, _ := joinedMock(t, 2, 0)
+	rep, err := NewParser(Options{}).Parse(strings.NewReader(text), parse.EntryFunc(func(*parse.Entry) error { return nil }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2026, 9, 5, 13, 26, 53, 658e6, time.UTC).UnixMilli()
+	end := time.Date(2026, 9, 5, 13, 46, 50, 419e6, time.UTC).UnixMilli()
+	if rep.ContentStart != start || rep.ContentEnd != end {
+		t.Errorf("span %d–%d, want %d–%d", rep.ContentStart, rep.ContentEnd, start, end)
+	}
+}
+
+func TestProcessOf(t *testing.T) {
+	for name, want := range map[string]string{
+		"com.example.app 2026-09-05--13-26-53-658.log":                "main",
+		"folder/com.example.app 2026-09-05--13-26-53-658.log":         "main",
+		"com.example.app.SignalNSE 2026-09-05--13-26-48-346.log":      "NSE",
+		"com.example.app.shareextension 2026-09-07--10-36-07-198.log": "SAE",
+		"whatever.log": "main",
+	} {
+		if got := processOf(name); got != want {
+			t.Errorf("processOf(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

@@ -23,6 +23,12 @@ type Registration struct {
 	// Split breaks a raw body line into display parts for the lines API.
 	// Optional: without it the whole line is shown as the message.
 	Split func(section Section, raw string) LineParts
+
+	// MultiLog says a zip from this platform may carry several logs;
+	// ingest then keeps them all, in archive order, each behind a
+	// FileBanner line. Without it a second log member rejects the upload
+	// (§5.2).
+	MultiLog bool
 }
 
 // Registry is the set of known platforms. main builds one and hands it to
@@ -98,4 +104,14 @@ func (r *Registry) Parser(p Platform) (Parser, bool) {
 		}
 	}
 	return nil, false
+}
+
+// MultiLog reports whether p's zips may carry several logs.
+func (r *Registry) MultiLog(p Platform) bool {
+	for _, reg := range r.regs {
+		if reg.Platform == p {
+			return reg.MultiLog
+		}
+	}
+	return false
 }

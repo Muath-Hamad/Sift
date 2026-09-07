@@ -1,6 +1,7 @@
 package web
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -322,4 +323,98 @@ func TestUploadWithoutSessionRedirects(t *testing.T) {
 func readBody(res *http.Response) string {
 	b, _ := io.ReadAll(res.Body)
 	return string(b)
+}
+
+// joinedIOSZip builds a zip shaped like the real iOS report from the mock:
+// lines 1–300 as the main app, 301–450 as the share extension, 451–600 as
+// the notification extension, plus the description (task 2i.7).
+func joinedIOSZip(t *testing.T) []byte {
+	t.Helper()
+	raw, err := os.ReadFile("../../testdata/ios/debuglog-mock-5.21.27.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := bytes.SplitAfter(raw, []byte("\n"))
+	dir := "iOS_Other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1/"
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, m := range []struct {
+		name string
+		body []byte
+	}{
+		{dir + "message_description_other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1.txt", []byte("Notifications stop arriving until I open the app")},
+		{dir + "com.example.app 2026-09-05--13-26-53-658.log", bytes.Join(lines[:300], nil)},
+		{dir + "com.example.app.shareextension 2026-09-07--10-36-07-198.log", bytes.Join(lines[300:450], nil)},
+		{dir + "com.example.app.SignalNSE 2026-09-05--13-26-48-346.log", bytes.Join(lines[450:600], nil)},
+	} {
+		w, err := zw.Create(m.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write(m.body)
+	}
+	zw.Close()
+	return buf.Bytes()
+}
+
+// TestJoinedIOSLogsCarryProcessThreads: a report of several logs shows
+// each line's process in the viewer's thread column, offers the processes
+// in the Thread filter, and lists its logs on the page (2i.7).
+func TestJoinedIOSLogsCarryProcessThreads(t *testing.T) {
+	s, c := newPipelineServer(t)
+	body, ctype := multipartUpload(t, "", map[string][]byte{"report.zip": joinedIOSZip(t)})
+	res := postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true", "Accept": "application/json"})
+	var out []struct{ ID, Status, Error string }
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil || len(out) != 1 || out[0].Status != "queued" {
+		t.Fatalf("upload: %v %+v", err, out)
+	}
+	id := out[0].ID
+	if sub := waitReady(t, s, id); sub.ParseStatus != "ready" || sub.LineCount != 603 || sub.EntryCount != 578 {
+		t.Fatalf("submission = %+v", sub)
+	}
+
+	type item struct {
+		N   int    `json:"n"`
+		Thr string `json:"thr"`
+		Tag string `json:"tag"`
+	}
+	lines := func(query string) []item {
+		var resp struct {
+			Lines []item `json:"lines"`
+		}
+		r := do(t, s, "GET", "/api/submissions/"+id+"/lines?section=logger&"+query, opts{cookie: c})
+		if r.StatusCode != 200 {
+			t.Fatalf("lines %s: %d %s", query, r.StatusCode, readBody(r))
+		}
+		if err := json.NewDecoder(r.Body).Decode(&resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp.Lines
+	}
+	if got := lines("offset=0&limit=2"); len(got) != 2 || got[0].N != 2 || got[0].Thr != "main" {
+		t.Errorf("first lines = %+v, want line 2 in main", got)
+	}
+	if got := lines("line=310&limit=1"); len(got) == 0 || got[0].Thr != "SAE" {
+		t.Errorf("line 310 = %+v, want the share extension", got)
+	}
+	if got := lines("line=600&limit=1"); len(got) == 0 || got[0].Thr != "NSE" {
+		t.Errorf("line 600 = %+v, want the notification extension", got)
+	}
+
+	page := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c}))
+	for _, want := range []string{
+		`<span class="k">Log 1</span>`, `<span class="k">Log 3</span>`,
+		"com.example.app.SignalNSE 2026-09-05--13-26-48-346.log · lines 454–603",
+		"com.example.app 2026-09-05--13-26-53-658.log · lines 2–301",
+		"Sections <span class=\"count\">4</span>",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	for _, proc := range []string{"main", "SAE", "NSE"} {
+		if !strings.Contains(page, proc+"</option>") {
+			t.Errorf("the Thread filter does not offer %s", proc)
+		}
+	}
 }
