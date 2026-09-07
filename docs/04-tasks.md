@@ -220,7 +220,7 @@ Acceptance: a crash in the iOS mock folds into exactly one entry with the correc
 
 ### 2i.5 iOS time resolution and versions
 Counterpart of 2.7.
-- [ ] UTC offset resolution from whatever the iOS format provides; per-entry version interning.
+- [x] UTC offset resolution from whatever the iOS format provides; per-entry version interning. *(iOS timestamps are UTC: the offset is 0 and exact; the version at time of line comes from the latest launch block — anatomy §4, §7.)*
 
 Acceptance: the iOS mock resolves to its true offset and `content_start` / `content_end` match its first and last timestamps; a fixture in a non-zero, non-DST zone resolves correctly; a fixture missing the zone falls back per the documented rule rather than assuming UTC.
 

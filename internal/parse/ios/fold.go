@@ -42,6 +42,7 @@ var frameRe = regexp.MustCompile(`^\s*"?(\d+)\s+(\S+)\s+0x[0-9a-fA-F]+\s+(.+?)(?
 type folder struct {
 	sink      parse.EntrySink
 	appPrefix string
+	version   string // the running app version, set by the parser from each launch block
 
 	cur        *parse.Entry
 	curMs      int64 // naive ms of the current entry's first line
@@ -81,6 +82,7 @@ func (f *folder) line(ln parse.Line) error {
 		Section: parse.SectionLogger,
 		Level:   l.Level,
 		Tag:     l.Tag(),
+		Version: f.version,
 		TS:      l.TS,
 		TSMs:    ms,
 		Msg:     l.Msg,

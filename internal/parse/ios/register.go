@@ -2,8 +2,6 @@ package ios
 
 import (
 	"bytes"
-	"errors"
-	"io"
 	"regexp"
 
 	"github.com/Muath-Hamad/sift/internal/parse"
@@ -48,11 +46,8 @@ func Sniff(head []byte) bool {
 	return false
 }
 
-// ErrNotImplemented is what Parse answers until tasks 2i.1–2i.5 land. It is
-// a sentence because it can reach the admin as a parse_error.
-var ErrNotImplemented = errors.New("The iOS parser is not implemented yet.")
-
-// Parser implements parse.Parser for Signal iOS logs.
+// Parser implements parse.Parser for the owner's build of Signal iOS; see
+// parser.go.
 type Parser struct {
 	opts Options
 }
@@ -60,15 +55,8 @@ type Parser struct {
 // NewParser returns a parser with opts.
 func NewParser(opts Options) *Parser { return &Parser{opts: opts} }
 
-// Parse is a placeholder: detection works (task 2i.0b), parsing does not
-// yet. The registry needs a constructor to accept the platform at all.
-func (p *Parser) Parse(_ io.Reader, _ parse.EntrySink) (*parse.Report, error) {
-	return nil, ErrNotImplemented
-}
-
-// Register adds the iOS platform to a registry. main does not call it yet;
-// it is wired in once Parse produces entries, so an iOS upload is refused
-// as "not a debug log" rather than accepted and failed.
+// Register adds the iOS platform to a registry. main wires it in with task
+// 2i.6, once the end-to-end path is verified.
 func Register(r *parse.Registry, opts Options) error {
 	return r.Register(parse.Registration{
 		Platform: parse.IOS,
