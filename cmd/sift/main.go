@@ -85,7 +85,7 @@ func run() error {
 	ver, _ := db.Version(ctx)
 	slog.Info("database ready", "path", db.Path, "schema", ver, "migrations_applied", applied)
 
-	// the nine §8.2 rules, written once (task 5.3)
+	// the §8.2 built-in rules; whichever are missing are written (5.3, 5.3i)
 	if n, err := db.SeedRules(ctx, analyze.Builtins()); err != nil {
 		return fmt.Errorf("could not seed the built-in rules: %v", err)
 	} else if n > 0 {

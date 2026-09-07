@@ -108,3 +108,41 @@ func TestQueueCountsWithNoSubmissions(t *testing.T) {
 		t.Fatalf("QueueCounts on an empty database = %d, %d, %v; want 0, 0, nil", queued, parsing, err)
 	}
 }
+
+// TestSeedRulesWritesOnlyMissingBuiltins: a later release can add
+// built-ins (5.3i); seeding then writes the new rows, leaves the old ones
+// as the admin set them, and a repeat writes nothing.
+func TestSeedRulesWritesOnlyMissingBuiltins(t *testing.T) {
+	ctx := context.Background()
+	db := openTemp(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	a := Rule{Name: "A", Kind: "rule", Scope: "logger", MsgRegex: "a", Severity: "low", Enabled: true, MinCount: 1}
+	b := Rule{Name: "B", Kind: "rule", Scope: "logger", MsgRegex: "b", Severity: "low", Enabled: true, MinCount: 1}
+	if n, err := db.SeedRules(ctx, []Rule{a}); err != nil || n != 1 {
+		t.Fatalf("first seed: n=%d err=%v", n, err)
+	}
+	all, _ := db.Rules(ctx)
+	if err := db.SetRuleEnabled(ctx, all[0].ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := db.SeedRules(ctx, []Rule{a, b}); err != nil || n != 1 {
+		t.Fatalf("seed with one new rule: n=%d err=%v", n, err)
+	}
+	all, _ = db.Rules(ctx)
+	if len(all) != 2 || all[0].Name != "A" || all[0].Enabled || !all[0].Builtin || all[1].Name != "B" || !all[1].Enabled || !all[1].Builtin {
+		t.Errorf("rules after the second seed = %+v", all)
+	}
+	if n, err := db.SeedRules(ctx, []Rule{a, b}); err != nil || n != 0 {
+		t.Errorf("third seed: n=%d err=%v", n, err)
+	}
+	// an admin's own rule with a built-in's name does not count as seeded
+	if _, err := db.InsertRule(ctx, Rule{Name: "C", Kind: "rule", Scope: "logger", MsgRegex: "c", Severity: "low", Enabled: true, MinCount: 1}); err != nil {
+		t.Fatal(err)
+	}
+	c := Rule{Name: "C", Kind: "rule", Scope: "logger", MsgRegex: "c", Severity: "low", Enabled: true, MinCount: 1}
+	if n, err := db.SeedRules(ctx, []Rule{c}); err != nil || n != 1 {
+		t.Errorf("seed beside a same-named admin rule: n=%d err=%v", n, err)
+	}
+}

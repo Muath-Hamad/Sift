@@ -302,8 +302,8 @@ Acceptance: mock yields events — one `exception` (medium, W) on the Attachment
 ### 5.3i iOS built-in rules
 **Track: iOS.** Counterpart of 5.3. The engine itself is shared and is not rebuilt.
 
-- [ ] Built-in rules for the iOS failure shapes — crash, unhandled exception, hang/watchdog termination, and the iOS equivalents of the Android error and threshold rules — seeded with `platform='ios'`.
-- [ ] Severity mapping consistent with Android, so `worst_severity` means the same thing on both platforms and the analysis page can rank them together.
+- [x] Built-in rules for the iOS failure shapes — crash, unhandled exception, hang/watchdog termination, and the iOS equivalents of the Android error and threshold rules — seeded with `platform='ios'`. *(§8.2 rows 10–15: uncaught exception, assertion failed, decryption failure, message processing failed, attachment download failed, websocket failure storm. No row for native crashes, hangs or watchdog kills: they leave nothing in the log (anatomy §9). Seeding now writes the built-ins that are missing by name, so existing installs get the rows.)*
+- [x] Severity mapping consistent with Android, so `worst_severity` means the same thing on both platforms and the analysis page can rank them together. *(critical = crash class, high = exception with stack, medium = error lines and the app's own error signals, low = retried failures and storms — the same scale as rows 1–9.)*
 
 Acceptance: the iOS mock yields its documented events with the right kinds and severities and zero Android rules firing; the synthetic iOS crash fixture yields one `crash` critical; loading an Android submission fires no iOS rule. Cross-check: with one Android and one iOS submission loaded, the analysis page's top-signature list contains both and neither is double-counted.
 

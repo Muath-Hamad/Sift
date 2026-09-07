@@ -644,3 +644,44 @@ func TestAnalysisSignatureLevelsParameter(t *testing.T) {
 		t.Error("the analysis page does not honour ?page=2")
 	}
 }
+
+// TestAnalysisSpansPlatforms is 5.3i's cross-check: with one Android and
+// one iOS submission loaded, the analysis page's top-signature lists hold
+// both, each signature belongs to one file, and the totals add up to the
+// two entry counts — nothing is counted twice. The platform filter then
+// splits them cleanly.
+func TestAnalysisSpansPlatforms(t *testing.T) {
+	s, c := newAnalysisServer(t)
+	androidID := uploadMock(t, s, c)
+	iosID := uploadFile(t, s, c, "../../testdata/ios/mock-submission.zip")
+
+	body := readBody(do(t, s, "GET", "/analysis", opts{cookie: c}))
+	for _, want := range []string{"AttachmentDownloadJob", "FullTextSearchFinder"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the analysis page does not list a %s signature", want)
+		}
+	}
+
+	android, _ := s.deps.DB.GetSubmission(context.Background(), androidID)
+	iosSub, _ := s.deps.DB.GetSubmission(context.Background(), iosID)
+	var sumTotal, sigs, occ, multi int64
+	queryRow(t, s, []any{&sumTotal}, `SELECT COALESCE(SUM(total_count),0) FROM signatures`)
+	queryRow(t, s, []any{&sigs}, `SELECT COUNT(*) FROM signatures`)
+	queryRow(t, s, []any{&occ}, `SELECT COUNT(*) FROM signature_occurrences`)
+	queryRow(t, s, []any{&multi}, `SELECT COUNT(*) FROM signatures WHERE file_count != 1`)
+	if sumTotal != android.EntryCount+iosSub.EntryCount {
+		t.Errorf("sum of total_count = %d, want the %d + %d entries", sumTotal, android.EntryCount, iosSub.EntryCount)
+	}
+	if occ != sigs || multi != 0 {
+		t.Errorf("signatures %d, occurrences %d, in more than one file %d", sigs, occ, multi)
+	}
+
+	onlyIOS := readBody(do(t, s, "GET", "/analysis?platform=ios", opts{cookie: c}))
+	onlyAndroid := readBody(do(t, s, "GET", "/analysis?platform=android", opts{cookie: c}))
+	if !strings.Contains(onlyIOS, "FullTextSearchFinder") || strings.Contains(onlyIOS, "AttachmentDownloadJob") {
+		t.Error("platform=ios does not show exactly the iOS signatures")
+	}
+	if !strings.Contains(onlyAndroid, "AttachmentDownloadJob") || strings.Contains(onlyAndroid, "FullTextSearchFinder") {
+		t.Error("platform=android does not show exactly the Android signatures")
+	}
+}

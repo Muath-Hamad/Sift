@@ -3,8 +3,11 @@ package analyze
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,10 +15,15 @@ import (
 	"github.com/Muath-Hamad/sift/internal/ingest"
 	"github.com/Muath-Hamad/sift/internal/parse"
 	"github.com/Muath-Hamad/sift/internal/parse/android"
+	"github.com/Muath-Hamad/sift/internal/parse/ios"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
-const mockPath = "../../testdata/android/debuglog-mock-5.24.7.txt"
+const (
+	mockPath     = "../../testdata/android/debuglog-mock-5.24.7.txt"
+	iosMockPath  = "../../testdata/ios/debuglog-mock-5.21.27.txt"
+	iosCrashPath = "../../testdata/ios/synthetic/uncaught-exception.txt"
+)
 
 // harness is the production wiring on a temp DATA_DIR: store, files,
 // registry, pipeline with the analyzer hooked in, built-in rules seeded.
@@ -39,7 +47,7 @@ func newHarness(t *testing.T) *harness {
 	if _, err := db.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := db.SeedRules(ctx, Builtins()); err != nil || n != 9 {
+	if n, err := db.SeedRules(ctx, Builtins()); err != nil || n != len(Builtins()) {
 		t.Fatalf("seed: n=%d err=%v", n, err)
 	}
 	if n, _ := db.SeedRules(ctx, Builtins()); n != 0 {
@@ -47,6 +55,9 @@ func newHarness(t *testing.T) *harness {
 	}
 	reg := parse.NewRegistry()
 	if err := android.Register(reg, android.Options{AppPrefix: "org.thoughtcrime.securesms"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ios.Register(reg, ios.Options{AppPrefix: "App"}); err != nil {
 		t.Fatal(err)
 	}
 	an := &Analyzer{DB: db, Files: dir, Registry: reg}
@@ -325,12 +336,13 @@ func TestPlatformFilter(t *testing.T) {
 	if rs, _ := h.db.RulesFor(ctx, "android"); len(rs) != 9 {
 		t.Errorf("android rules = %d", len(rs))
 	}
-	ios, _ := h.db.RulesFor(ctx, "ios")
-	if len(ios) != 2 {
-		t.Fatalf("ios sees %d rules, want the 2 platform-neutral ones: %+v", len(ios), ios)
+	iosRules, _ := h.db.RulesFor(ctx, "ios")
+	if len(iosRules) != 8 {
+		t.Fatalf("ios sees %d rules, want the 2 platform-neutral ones and the 6 iOS ones (5.3i): %+v", len(iosRules), iosRules)
 	}
-	for _, r := range ios {
-		if r.Platform != "" || (r.Name != "Exception with stack" && r.Name != "Error line") {
+	for _, r := range iosRules {
+		neutral := r.Name == "Exception with stack" || r.Name == "Error line"
+		if (r.Platform == "" && !neutral) || (r.Platform != "" && r.Platform != "ios") {
 			t.Errorf("ios rule %+v", r)
 		}
 	}
@@ -424,5 +436,158 @@ func TestRescan(t *testing.T) {
 	st, _ := h.pipe.Status(ctx)
 	if st.Busy() {
 		t.Errorf("status busy after the rescan: %+v", st)
+	}
+}
+
+// TestIOSMockEvents is 5.3i's acceptance on the iOS mock (anatomy §9): the
+// 43 ❤️ lines are error events from the shared rule; the four
+// "Assertion failed." lines (L430, L445, L457, L469) also fire the iOS
+// rule; the one "Websocket did fail" (L590) stays under the storm
+// threshold; nothing crashes; no Android rule fires.
+func TestIOSMockEvents(t *testing.T) {
+	h := newHarness(t)
+	sub := h.ingest(t, "ios-mock.txt", readFile(t, iosMockPath))
+	if sub.Platform != "ios" || sub.EntryCount != 578 {
+		t.Fatalf("submission = %+v", sub)
+	}
+	ctx := context.Background()
+	evs, _, err := h.db.EventsFor(ctx, sub.ID, store.AllEvents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := byKind(evs)
+	if len(k["crash"]) != 0 || len(k["anr"]) != 0 || len(k["blocked"]) != 0 || len(k["exception"]) != 0 {
+		t.Errorf("unexpected crash-class or exception events: %+v", evs)
+	}
+	if len(k["error"]) != 43 {
+		t.Errorf("error events = %d, want 43", len(k["error"]))
+	}
+	for _, e := range k["error"] {
+		if e.Severity != "medium" || e.RuleName != "Error line" || e.Section != 0 || e.LineStart != e.LineEnd || e.TSMs == 0 || e.SignatureID == 0 {
+			t.Errorf("error event = %+v", e)
+		}
+	}
+	var lines []int
+	for _, e := range k["rule"] {
+		if e.RuleName != "Assertion failed" || e.Severity != "medium" || e.LineStart != e.LineEnd {
+			t.Errorf("rule event = %+v", e)
+		}
+		lines = append(lines, int(e.LineStart))
+	}
+	sort.Ints(lines)
+	if fmt.Sprint(lines) != "[430 445 457 469]" {
+		t.Errorf("Assertion failed events at lines %v, want [430 445 457 469]", lines)
+	}
+	if sub.WorstSeverity != "medium" || sub.CrashCount != 0 || sub.ExceptionCount != 0 || sub.ErrorCount != 43 {
+		t.Errorf("counters: worst=%q crash=%d exc=%d err=%d", sub.WorstSeverity, sub.CrashCount, sub.ExceptionCount, sub.ErrorCount)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM events e JOIN rules r ON r.id = e.rule_id WHERE e.submission_id = ? AND r.platform = 'android'`, sub.ID); n != 0 {
+		t.Errorf("%d events from Android rules on an iOS log", n)
+	}
+	// every entry has a signature, counted once
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures`); int64(n) != sub.EntryCount {
+		t.Errorf("sum of total_count = %d, want entry_count %d", n, sub.EntryCount)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE section != 0 OR file_count != 1`); n != 0 {
+		t.Errorf("%d signatures outside the one stream or counted in more than one file", n)
+	}
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures WHERE tag = 'SSKProto' AND level = 'E'`); n != 4 {
+		t.Errorf("SSKProto error entries = %d, want the 4 assertion lines", n)
+	}
+}
+
+// TestIOSSyntheticCrash: the uncaught-exception fixture yields one crash
+// critical on the folded handler entry (lines 61–88). The shared
+// "Exception with stack" rule reads the same entry as an exception, which
+// §8.3 allows (every rule whose predicates pass emits), and the three ❤️
+// lines of the real prefix are error events.
+func TestIOSSyntheticCrash(t *testing.T) {
+	h := newHarness(t)
+	sub := h.ingest(t, "uncaught-exception.txt", readFile(t, iosCrashPath))
+	evs, _, err := h.db.EventsFor(context.Background(), sub.ID, store.AllEvents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := byKind(evs)
+	if len(k["crash"]) != 1 {
+		t.Fatalf("crash events = %d: %+v", len(k["crash"]), evs)
+	}
+	c := k["crash"][0]
+	if c.RuleName != "Uncaught exception" || c.Severity != "critical" || c.Section != 0 || c.LineStart != 61 || c.LineEnd != 88 || c.SignatureID == 0 ||
+		!strings.HasPrefix(c.Summary, "exception: -[NSNull length]") {
+		t.Errorf("crash event = %+v", c)
+	}
+	if len(k["exception"]) != 1 || k["exception"][0].LineStart != 61 || k["exception"][0].Severity != "high" {
+		t.Errorf("exception events = %+v", k["exception"])
+	}
+	if len(k["error"]) != 3 || len(k["rule"]) != 0 || len(k["anr"]) != 0 {
+		t.Errorf("other events: error %d rule %d anr %d", len(k["error"]), len(k["rule"]), len(k["anr"]))
+	}
+	if sub.WorstSeverity != "critical" || sub.CrashCount != 1 || sub.ExceptionCount != 1 || sub.ErrorCount != 3 {
+		t.Errorf("counters: worst=%q crash=%d exc=%d err=%d", sub.WorstSeverity, sub.CrashCount, sub.ExceptionCount, sub.ErrorCount)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE is_exception = 1 AND normalized LIKE 'exc: %NSInvalidArgumentException%'`); n != 1 {
+		t.Errorf("exception signature rows = %d, want 1", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM events e JOIN rules r ON r.id = e.rule_id WHERE e.submission_id = ? AND r.platform = 'android'`, sub.ID); n != 0 {
+		t.Errorf("%d events from Android rules on an iOS log", n)
+	}
+}
+
+// TestIOSSocketStorm: ten "Websocket did fail" lines are one storm event
+// at the first of them; nine are none (5.3i's threshold rule). The files
+// are the mock's launch block followed by its real L590 repeated.
+func TestIOSSocketStorm(t *testing.T) {
+	raw := readFile(t, iosMockPath)
+	lines := bytes.Split(bytes.TrimRight(raw, "\n"), []byte("\n"))
+	fail := lines[589]
+	if !bytes.Contains(fail, []byte("Websocket did fail")) {
+		t.Fatalf("mock L590 is not the websocket failure: %q", fail)
+	}
+	build := func(n int) []byte {
+		var b bytes.Buffer
+		b.Write(bytes.Join(lines[:23], []byte("\n")))
+		b.WriteByte('\n')
+		for i := 0; i < n; i++ {
+			b.Write(fail)
+			b.WriteByte('\n')
+		}
+		return b.Bytes()
+	}
+	h := newHarness(t)
+	for _, c := range []struct{ n, want int }{{10, 1}, {9, 0}} {
+		sub := h.ingest(t, fmt.Sprintf("socket-storm-%d.txt", c.n), build(c.n))
+		evs, _, err := h.db.EventsFor(context.Background(), sub.ID, store.AllEvents)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var storm []store.Event
+		for _, e := range evs {
+			if e.RuleName == "WebSocket failure storm" {
+				storm = append(storm, e)
+			}
+		}
+		if len(storm) != c.want {
+			t.Fatalf("%d failures: storm events = %d, want %d: %+v", c.n, len(storm), c.want, evs)
+		}
+		if c.want == 1 && (storm[0].Kind != "rule" || storm[0].Severity != "low" || storm[0].LineStart != 24) {
+			t.Errorf("storm event = %+v", storm[0])
+		}
+		if len(evs) != c.want {
+			t.Errorf("%d failures: %d events in all, want only the storm: %+v", c.n, len(evs), evs)
+		}
+	}
+}
+
+// TestAndroidMockFiresNoIOSRule is the other half of 5.3i's platform
+// acceptance: an Android submission never meets an iOS rule.
+func TestAndroidMockFiresNoIOSRule(t *testing.T) {
+	h := newHarness(t)
+	sub := h.ingest(t, "mock.txt", readFile(t, mockPath))
+	if n := h.count(t, `SELECT COUNT(*) FROM events e JOIN rules r ON r.id = e.rule_id WHERE e.submission_id = ? AND r.platform = 'ios'`, sub.ID); n != 0 {
+		t.Errorf("%d events from iOS rules on an Android log", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 3 {
+		t.Errorf("android mock events = %d, want the 3 of TestMockEvents", n)
 	}
 }
