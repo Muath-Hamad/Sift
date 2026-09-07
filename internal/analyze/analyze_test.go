@@ -633,3 +633,28 @@ func TestSkippedLogIsNotCountedTwice(t *testing.T) {
 		t.Errorf("skipped rows pointing at the first submission = %d, want 1", n)
 	}
 }
+
+// TestIOSScrubShapesCollapse is 5.2i's acceptance on the mock: the 36
+// "unexpected unparseable recipientId" lines are one signature, and no
+// scrubbed value survives into any signature.
+func TestIOSScrubShapesCollapse(t *testing.T) {
+	h := newHarness(t)
+	sub := h.ingest(t, "ios-mock.txt", readFile(t, iosMockPath))
+	if sub.Platform != "ios" {
+		t.Fatalf("submission = %+v", sub)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE tag = 'FullTextSearchFinder' AND level = 'E'`); n != 1 {
+		t.Errorf("FullTextSearchFinder error signatures = %d, want 1", n)
+	}
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures WHERE tag = 'FullTextSearchFinder' AND level = 'E'`); n != 36 {
+		t.Errorf("its total_count = %d, want 36", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE normalized = 'unexpected unparseable recipientId: <uuid>'`); n != 1 {
+		t.Errorf("normalized form rows = %d, want 1", n)
+	}
+	for _, shape := range []string{"%xxxx-xx-xx-xxx%", "%…%", "%READACTED%", "%x.x.x.%"} {
+		if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE normalized LIKE ?`, shape); n != 0 {
+			t.Errorf("%d signatures still carry the shape %q", n, shape)
+		}
+	}
+}

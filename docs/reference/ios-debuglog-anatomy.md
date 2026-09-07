@@ -180,7 +180,7 @@ The fork's scrubber differs from upstream 5.21 (`src: SignalMessaging/utils/OWSS
 | IPv4 address — and any dotted number | `x\.x\.x\.\d+` | 34 | `lastAppVersion: Optional("x.x.x.2")` (`mock L238`): the rule also eats app versions |
 | push token | `\[ READACTED \d+\.\.\.\d+ \]` (sic) | 42 | `pushToken: [ READACTED 23...23 ]` (`mock L133`) |
 
-In this fork "phone numbers" are UUID-shaped identifiers, so they scrub to the UUID shape; no `+E.164` number, raw UUID, raw IPv4, email or hex run of 14+ characters survives anywhere in the samples. Sift must never try to reverse these, and its normalizer's Android-only `***` rule does not match any of them (§11).
+In this fork "phone numbers" are UUID-shaped identifiers, so they scrub to the UUID shape; no `+E.164` number, raw UUID, raw IPv4, email or hex run of 14+ characters survives anywhere in the samples. Sift must never try to reverse these. Since task 5.2i the normalizer turns each shape into a token (`<uuid>`, `<key>`, `<hex>`, `<data>`, `<dotted>`, `<token>`; `03-system-architecture.md` §8.1 step 1), so lines that differ only by a scrubbed value share one signature.
 
 ## 9. Errors, assertions, crashes
 
@@ -211,7 +211,7 @@ Undecidable from the samples or unsettled by the architecture; each needs an own
 4. **`package`** is only recoverable from the zip member name, which the parser never sees (`ingest` hands it a reader). Proposal: leave NULL, or let `ingest` pass member names through a neutral hook.
 5. **`first_version`** is a dotted string; the column is an integer built for Android's build number. Proposal: NULL in the column, string in `kv`.
 6. **Tag and thread.** The format has no tag and no thread. Proposal: `tag` = the location's file base name without extension (`AppDelegate`, `OWSWebSocket`, `sealed_sender`), empty for form 3; `thread` empty. Both shape signatures, so this is a design conversation. *Since 2i.7 the thread of an entry from a joined zip is its process (`main`, `NSE`, `SAE`); a lone file still has none.*
-7. **Scrubbing tokens versus the normalizer.** `\*{3,}` in §8.1 matches nothing here; `xxxx-xx-xx-xxxHHH` and `…hhh` would stay literal in signatures and split one problem into hundreds. The token rules must gain iOS shapes (shared `analyze`).
+7. **Scrubbing tokens versus the normalizer** — *decided 2026-09-08 (task 5.2i)*: the six shapes of §8 are tokens in the shared normalizer, platform-neutral because no Android line carries them by accident; the Android oracle's signatures are unchanged.
 8. **Crash, hang and watchdog shapes** are from source, not samples (§9); the synthetic fixtures for them must be labelled as such, and the hang rule has nothing to match.
 9. **Emoji outside 💛🧡❤️💚💙** and lines in form 2 or 3: how to level and tag them.
 10. **Roll size** in the fork (upstream 5.21 rolls at 3 MB and keeps three files): the largest sample is 692 KB, so unverified.

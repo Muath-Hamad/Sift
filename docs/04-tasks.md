@@ -343,7 +343,7 @@ Acceptance: the iOS mock yields its documented events with the right kinds and s
 
 ### 5.2i iOS scrub shapes in the normalizer
 *Created 2026-09-08 at the owner's request (SIF-68).*
-- [ ] `xxxx-xx-xx-xxxHHH`, `…hhh`, `<hh…>`, `x.x.x.N`, `[ READACTED N...N ]` and `g…8Lc=` become tokens in `analyze.Normalize`, platform-neutral; Android tokens untouched.
+- [x] `xxxx-xx-xx-xxxHHH`, `…hhh`, `<hh…>`, `x.x.x.N`, `[ READACTED N...N ]` and `g…8Lc=` become tokens in `analyze.Normalize`, platform-neutral; Android tokens untouched. *(`<uuid>`, `<hex>`, `<data>`, `<dotted>`, `<token>`, `<key>`; §8.1 step 1.)*
 
 Acceptance: the iOS mock's 36 "unexpected unparseable recipientId" lines are one signature with `total_count` 36; the Android oracle's signatures are unchanged; a table test per shape.
 
