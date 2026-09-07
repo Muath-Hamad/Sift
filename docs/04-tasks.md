@@ -177,9 +177,9 @@ Acceptance: uploading `mock-submission.zip` via `curl` results in a `ready` subm
 ### 2i.0a iOS log format reference
 **Blocked on owner input.** Nothing else in this phase can start.
 
-- [ ] `docs/reference/ios-debuglog-anatomy.md`, written to the same depth as the Android one: section or block structure, line grammar with every field, timestamp format and zone handling, thread identification, crash and exception shapes, continuation/wrapping rules, and the scrubbing shapes iOS uses.
-- [ ] Every claim in it traced to a real log, not inferred from the Android format. The two are not variations of one grammar.
-- [ ] Anything genuinely undecidable from the samples is listed explicitly as an open question rather than guessed.
+- [x] `docs/reference/ios-debuglog-anatomy.md`, written to the same depth as the Android one: section or block structure, line grammar with every field, timestamp format and zone handling, thread identification, crash and exception shapes, continuation/wrapping rules, and the scrubbing shapes iOS uses.
+- [x] Every claim in it traced to a real log, not inferred from the Android format. The two are not variations of one grammar.
+- [x] Anything genuinely undecidable from the samples is listed explicitly as an open question rather than guessed.
 
 Acceptance: an agent can write the line grammar from this document alone, without opening a log file.
 
