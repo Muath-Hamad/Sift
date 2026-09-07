@@ -11,3 +11,5 @@ Every module outside the standard library, with one line saying why it earns its
 
 
 Vendored, not a module: `htmx.min.js` **2.0.10** (51 KB) in `internal/web/static/`, added in 0.4 from the npm dist build. Update by replacing the file and this line.
+
+The iOS track (tasks 2i.0a–2i.8, 5.3i, 5.2i) and the shared changes made for it (2.10, 4.5) added no module: the iOS parser, the joined-zip extractor and the normalizer tokens are standard library only. Checked 2026-09-08.
