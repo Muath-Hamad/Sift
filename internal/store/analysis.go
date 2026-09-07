@@ -111,23 +111,28 @@ func nullBool(b *bool) any {
 	return b2i(*b)
 }
 
-// SeedRules writes the built-in rules once: only when no built-in row
-// exists yet. It returns how many were written.
+// SeedRules writes the built-in rules that are not in the table yet,
+// matched by name among the built-ins, and returns how many it wrote. A
+// first start writes them all; a start after a release that added
+// built-ins (5.3i's iOS rows) writes only the new ones; every other start
+// writes nothing, and a built-in the admin switched off stays off.
 func (d *DB) SeedRules(ctx context.Context, rules []Rule) (int, error) {
-	var n int
-	if err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM rules WHERE builtin = 1`).Scan(&n); err != nil {
-		return 0, err
-	}
-	if n > 0 {
-		return 0, nil
-	}
+	n := 0
 	for _, r := range rules {
+		var have int
+		if err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM rules WHERE builtin = 1 AND name = ?`, r.Name).Scan(&have); err != nil {
+			return n, err
+		}
+		if have > 0 {
+			continue
+		}
 		r.Builtin = true
 		if _, err := d.InsertRule(ctx, r); err != nil {
-			return 0, fmt.Errorf("seed rule %q: %w", r.Name, err)
+			return n, fmt.Errorf("seed rule %q: %w", r.Name, err)
 		}
+		n++
 	}
-	return len(rules), nil
+	return n, nil
 }
 
 // SetRuleEnabled toggles a rule.
@@ -142,7 +147,7 @@ func (d *DB) SetRuleEnabled(ctx context.Context, id int64, enabled bool) error {
 	return nil
 }
 
-// ErrBuiltinRule is what a write to a built-in rule returns. The nine
+// ErrBuiltinRule is what a write to a built-in rule returns. The
 // §8.2 detectors are the product's own; the admin may turn one off or
 // clone it, never rewrite or remove it.
 var ErrBuiltinRule = errors.New("built-in rule")

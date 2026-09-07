@@ -313,6 +313,14 @@ Built-in rules are rows in `rules` with `builtin=1`, seeded at first start. They
 | 7 | Job failed | rule | logger | tag `JobRunner` and message matches `Job failed` | low |
 | 8 | Job permanently failed | rule | logger | tag `JobRunner` and message matches `Job failed with a permanent` | medium |
 | 9 | WebSocket disconnect storm | rule | logger | tag `SignalWebSocket` and message contains `Disconnected` — event only if ≥ 10 occurrences in the file (threshold rule) | low |
+| 10 | Uncaught exception | crash | logger | iOS: tag `AppDelegate` and message starts `exception: ` — the `uncaughtExceptionHandler` report folded with its stack | critical |
+| 11 | Assertion failed | rule | logger | iOS: level `E` and message starts `Assertion failed` (`owsFailDebug` in a release build) | medium |
+| 12 | Decryption failure | rule | logger | iOS: tag `OWSMessageDecrypter` and message starts `Error while decrypting` | medium |
+| 13 | Message processing failed | rule | logger | iOS: tag `MessageProcessor` or `OWSWebSocket` and message starts `Failed to process message` | low |
+| 14 | Attachment download failed | rule | logger | iOS: tag `OWSAttachmentDownloads` and message starts `Attachment download failed` | low |
+| 15 | WebSocket failure storm | rule | logger | iOS: tag `OWSWebSocket` and message starts `Websocket did fail` — event only if ≥ 10 occurrences in the file (threshold rule) | low |
+
+Rows 1–4 and 7–9 carry `platform='android'`; rows 10–15 carry `platform='ios'` (task 5.3i, shapes from `docs/reference/ios-debuglog-anatomy.md` §9–10 and the 5.21.0.54 source); rows 5 and 6 are platform-neutral and reach both. iOS has no row for native crashes, hangs or watchdog kills, which leave nothing in the log, and an iOS crash entry also satisfies row 5, so it is reported once as a crash and once as an exception (§8.3). Seeding writes whichever built-ins are missing by name, so a release that adds rows reaches an existing install at its next start.
 
 Each event stores `line_start`, `line_end` (entry range), `signature_id`, `rule_id`, `severity`, `summary` (first 200 chars of the message), and `ts_ms`.
 

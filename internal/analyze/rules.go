@@ -210,15 +210,22 @@ func (c *Compiled) MatchSection(title, body string) bool {
 	return body != "" && !strings.EqualFold(body, "None")
 }
 
-// Builtins are the nine §8.2 rules, seeded on first start (task 5.3).
-// Rules whose match is Android grammar carry platform android; the two
-// whose predicates are shape only (a stack, a level) apply to every
-// platform. §8.2's "or a logcat entry with the fatal flag" clause of the
-// Java-crash rule lives in the native-crash rule as level F, since one
-// row cannot OR its predicates.
+// Builtins are the §8.2 rules: the nine Android ones of task 5.3 and the
+// six iOS ones of 5.3i, seeded at start (SeedRules writes whichever are
+// missing). Rules whose match is Android grammar carry platform android,
+// iOS shapes carry ios; the two whose predicates are shape only (a stack,
+// a level) apply to every platform. §8.2's "or a logcat entry with the
+// fatal flag" clause of the Java-crash rule lives in the native-crash
+// rule as level F, since one row cannot OR its predicates.
+//
+// The iOS shapes come from docs/reference/ios-debuglog-anatomy.md §9–10
+// and the 5.21.0.54 source. There is no iOS row for native crashes,
+// hangs or watchdog kills: they leave nothing in the log (anatomy §9),
+// and an uncaught exception is logged only by builds with the handler
+// compiled in.
 func Builtins() []store.Rule {
 	yes, no := true, false
-	const android = "android"
+	const android, ios = "android", "ios"
 	rules := []store.Rule{
 		{Name: "Java crash", Kind: "crash", Scope: "both", Platform: android, TagRegex: "AndroidRuntime", MsgRegex: "FATAL EXCEPTION", Severity: "critical"},
 		{Name: "Native crash", Kind: "crash", Scope: "logcat", Platform: android, LevelIn: "F", MsgRegex: `^\*\*\* \*\*\* \*\*\*|signal \d+ \(SIG`, Severity: "critical"},
@@ -229,6 +236,13 @@ func Builtins() []store.Rule {
 		{Name: "Job failed", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "JobRunner", MsgRegex: "Job failed", Severity: "low"},
 		{Name: "Job permanently failed", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "JobRunner", MsgRegex: "Job failed with a permanent", Severity: "medium"},
 		{Name: "WebSocket disconnect storm", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "SignalWebSocket", MsgRegex: "Disconnected", MinCount: 10, Severity: "low"},
+		// iOS (5.3i)
+		{Name: "Uncaught exception", Kind: "crash", Scope: "logger", Platform: ios, TagRegex: "AppDelegate", MsgRegex: `^exception: `, Severity: "critical"},                                  // AppDelegate.m uncaughtExceptionHandler, folded with its stack (anatomy §9)
+		{Name: "Assertion failed", Kind: "rule", Scope: "logger", Platform: ios, LevelIn: "E", MsgRegex: `^Assertion failed`, Severity: "medium"},                                             // owsFailDebug in a release build (anatomy §9)
+		{Name: "Decryption failure", Kind: "rule", Scope: "logger", Platform: ios, TagRegex: "OWSMessageDecrypter", MsgRegex: `^Error while decrypting`, Severity: "medium"},                  // OWSMessageDecrypter.swift:293
+		{Name: "Message processing failed", Kind: "rule", Scope: "logger", Platform: ios, TagRegex: "MessageProcessor|OWSWebSocket", MsgRegex: `^Failed to process message`, Severity: "low"}, // MessageProcessor.swift, OWSWebSocket.swift:543
+		{Name: "Attachment download failed", Kind: "rule", Scope: "logger", Platform: ios, TagRegex: "OWSAttachmentDownloads", MsgRegex: `^Attachment download failed`, Severity: "low"},      // OWSAttachmentDownloads.swift:464
+		{Name: "WebSocket failure storm", Kind: "rule", Scope: "logger", Platform: ios, TagRegex: "OWSWebSocket", MsgRegex: `^Websocket did fail`, MinCount: 10, Severity: "low"},             // OWSWebSocket.swift:1355; the counterpart of the Android storm
 	}
 	for i := range rules {
 		rules[i].Enabled, rules[i].Builtin = true, true
