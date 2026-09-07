@@ -13,7 +13,11 @@ import (
 // The §8.1 steps, in order. Within step 1 the domain shape runs before the
 // generic scrub, which would otherwise swallow "***.com" whole; the
 // integer step runs before the hex step so a 13-digit epoch is <n>, not
-// <hex>.
+// <hex>. The iOS scrubber's shapes (docs/reference/ios-debuglog-anatomy.md
+// §8, task 5.2i) sit in step 1 too: they are literal strings no Android
+// line carries by accident, and left alone they made a signature per
+// scrubbed id. The base64 shape runs before the hex one because "…abc="
+// would otherwise lose its "=" to <hex>.
 var normSteps = []struct {
 	re  *regexp.Regexp
 	tok string
@@ -21,6 +25,12 @@ var normSteps = []struct {
 	{regexp.MustCompile(`\S+\.\.\.@\.\.\.`), "<email>"},
 	{regexp.MustCompile(`\*\*\*\.[a-z]+`), "<domain>"},
 	{regexp.MustCompile(`\*{3,}[^\s]*`), "<scrub>"},
+	{regexp.MustCompile(`xxxx-xx-xx-xxx[0-9A-Fa-f]{3}`), "<uuid>"},  // iOS: UUID, ACI, recipient id, container path component
+	{regexp.MustCompile(`…[A-Za-z0-9+/]{2,6}=+`), "<key>"},          // iOS: base64 key or group id ("g…8Lc=")
+	{regexp.MustCompile(`…[0-9A-Fa-f]{3}`), "<hex>"},                // iOS: hex digest, key, profile key
+	{regexp.MustCompile(`<[0-9A-Fa-f]{2}…>`), "<data>"},             // iOS: binary data
+	{regexp.MustCompile(`\bx\.x\.x\.\d+\b`), "<dotted>"},            // iOS: IPv4 — and any dotted number, app versions included
+	{regexp.MustCompile(`\[ READACTED \d+\.\.\.\d+ \]`), "<token>"}, // iOS: push token (sic)
 	{regexp.MustCompile(`JOB::[0-9a-f-]+`), "<job>"},
 	{regexp.MustCompile(`RecipientId::\d+`), "<recipient>"},
 	{regexp.MustCompile(`\[[0-9a-f-]{36}\]`), "<uuid>"},

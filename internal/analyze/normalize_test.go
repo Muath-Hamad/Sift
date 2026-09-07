@@ -88,3 +88,34 @@ func TestExceptionSignatureOnMock(t *testing.T) {
 		t.Errorf("exception entry starts at line %d, want 380", exc.LineStart())
 	}
 }
+
+// TestNormalizeIOSScrubShapes (task 5.2i): each shape the iOS scrubber
+// leaves (anatomy §8) becomes a token, so the lines that differ only by a
+// scrubbed value share a signature. Each case is a line of the mock or of
+// the owner's samples.
+func TestNormalizeIOSScrubShapes(t *testing.T) {
+	cases := []struct{ in, want string }{
+		// mock L315 and 35 more like it: one signature, not one per recipient
+		{"unexpected unparseable recipientId: xxxx-xx-xx-xxx40f", "unexpected unparseable recipientId: <uuid>"},
+		{"unexpected unparseable recipientId: xxxx-xx-xx-xxxF1D", "unexpected unparseable recipientId: <uuid>"},
+		// mock L5: a container path component
+		{"Creating directory at: /private/var/mobile/Containers/Shared/AppGroup/xxxx-xx-xx-xxx402/transfer", "Creating directory at: /private/var/mobile/Containers/Shared/AppGroup/<uuid>/transfer"},
+		// mock L176: a profile key digest after the id, and a request id in brackets
+		{"identified, ID GET v1/profile/xxxx-xx-xx-xxx7ee/…77c, […742] Making request", "identified, ID GET v1/profile/<uuid>/<hex>, [<hex>] Making request"},
+		// mock L586: a group id
+		{"groupId: g…8Lc=", "groupId: g<key>"},
+		// mock L551: binary data inside the header dump
+		{"authorization: Basic <12…>", "authorization: Basic <data>"},
+		// mock L238: the dotted-number rule, which also eats app versions
+		{`Skipping; lastAppVersion: Optional("x.x.x.2"), currentAppVersion4: x.x.x.2.`, `Skipping; lastAppVersion: Optional("<dotted>"), currentAppVersion4: <dotted>.`},
+		// mock L133: a push token
+		{"Fetched pushToken: [ READACTED 23...23 ], voipToken: nil", "Fetched pushToken: <token>, voipToken: nil"},
+		// the Android shapes are untouched
+		{"Job failed JOB::abc-123 for RecipientId::42 after 1633456272103", "Job failed <job> for <recipient> after <n>"},
+	}
+	for _, c := range cases {
+		if got := Normalize(c.in); got != c.want {
+			t.Errorf("Normalize(%q)\n got %q\nwant %q", c.in, got, c.want)
+		}
+	}
+}

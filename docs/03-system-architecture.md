@@ -279,7 +279,7 @@ Package `analyze`. Runs after parsing, consuming the entry stream a second time 
 
 `Normalize(msg string) string`, applied to the **first line** of an entry (frames excluded), in this order:
 
-1. Scrubbed shapes → tokens: `\*{3,}[^\s]*` → `<scrub>`; `\S+\.\.\.@\.\.\.` → `<email>`; `\*\*\*\.[a-z]+` → `<domain>`.
+1. Scrubbed shapes → tokens: `\*{3,}[^\s]*` → `<scrub>`; `\S+\.\.\.@\.\.\.` → `<email>`; `\*\*\*\.[a-z]+` → `<domain>`; and the iOS scrubber's shapes (`docs/reference/ios-debuglog-anatomy.md` §8, task 5.2i): `xxxx-xx-xx-xxx[0-9A-Fa-f]{3}` → `<uuid>`, `…[A-Za-z0-9+/]{2,6}=+` → `<key>`, `…[0-9A-Fa-f]{3}` → `<hex>`, `<[0-9A-Fa-f]{2}…>` → `<data>`, `\bx\.x\.x\.\d+\b` → `<dotted>`, `\[ READACTED \d+\.\.\.\d+ \]` → `<token>`. They are literal strings no Android line carries by accident, so they are not gated on platform.
 2. Prefixed ids: `JOB::[0-9a-f-]+` → `<job>`; `RecipientId::\d+` → `<recipient>`; `\[[0-9a-f-]{36}\]` → `<uuid>`.
 3. Durations: `\b\d+ ?(ms|s|sec|m|min|h)\b` → `<dur>`.
 4. Any integer or decimal: `\b\d+(\.\d+)?\b` → `<n>`. **This runs before the hex step** — otherwise a 13-digit epoch such as `1633456272103` matches `[0-9a-f]{6,}` and becomes `<hex>`, which is not what the 5.1 acceptance expects.
