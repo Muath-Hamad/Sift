@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/Muath-Hamad/sift/internal/files"
+	"github.com/Muath-Hamad/sift/internal/parse"
+	"github.com/Muath-Hamad/sift/internal/parse/ios"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
@@ -39,7 +41,7 @@ func newHarness(t *testing.T, workers int) *harness {
 		t.Fatal(err)
 	}
 	h := &harness{db: db, dir: dir, done: map[string]string{}}
-	h.p = New(db, dir, registry(t), workers, 64<<20, DefaultLimits)
+	h.p = New(db, dir, bothPlatforms(t), workers, 64<<20, DefaultLimits)
 	h.p.onDone = func(id, status string) {
 		h.mu.Lock()
 		h.done[id] = status
@@ -350,6 +352,184 @@ func TestLargeLogMemory(t *testing.T) {
 		sub.LineCount, sub.EntryCount, took.Round(time.Millisecond), float64(after.HeapInuse)/1048576, float64(after.TotalAlloc-before.TotalAlloc)/1048576)
 	if sub.LineCount < 100_000 {
 		t.Errorf("expected a large line count, got %d", sub.LineCount)
+	}
+	if after.HeapInuse > 40<<20 {
+		t.Errorf("heap in use after parse = %.1f MB, budget 40 MB", float64(after.HeapInuse)/1048576)
+	}
+	if took > 6*time.Second {
+		t.Errorf("parse took %s, budget 3 s (allowing 2× for a cold test machine)", took)
+	}
+}
+
+// TestReceiveParsesTheIOSMockToReady is 2i.6: the iOS mock travels the
+// pipeline the Android mock travels — detect, parse, sidecar, rows —
+// and nothing in ingest, files or store learns which platform it was.
+func TestReceiveParsesTheIOSMockToReady(t *testing.T) {
+	h := newHarness(t, 2)
+	rc := receiveFile(t, h, iosMockZip)
+	if rc.Err != nil || rc.ID == "" || rc.Duplicate {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	if st := h.waitDone(t, rc.ID); st != "ready" {
+		sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+		t.Fatalf("status = %s (%s)", st, sub.ParseError)
+	}
+	ctx := context.Background()
+	sub, err := h.db.GetSubmission(ctx, rc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sub.ParseStatus != "ready" || sub.Platform != "ios" || sub.ContainerType != "zip" || sub.OriginalName != "mock-submission.zip" {
+		t.Errorf("submission = %+v", sub)
+	}
+	// the first launch block's columns (anatomy §7)
+	if sub.Manufacturer != "Apple" || sub.Model != "iPhone18,1" || sub.Product != "V53AP" || sub.OSVersion != "26.6.1" || sub.OSBuild != "23G83" ||
+		sub.AppVersion != "5.21.27" || sub.AppVersionCode != 2 || sub.Locale != "en_SA@calendar=gregorian" {
+		t.Errorf("launch-block columns wrong: %+v", sub)
+	}
+	// what the format has no source for stays NULL instead of borrowing a shape
+	if sub.SysinfoTime != 0 || sub.DaysInstalled != 0 || sub.FirstVersion != 0 || sub.Package != "" || sub.BuildVariant != "" || sub.TraceURL != "" {
+		t.Errorf("columns iOS cannot fill should be empty: %+v", sub)
+	}
+	start := time.Date(2026, 9, 5, 13, 26, 53, 658e6, time.UTC).UnixMilli()
+	end := time.Date(2026, 9, 5, 13, 46, 50, 419e6, time.UTC).UnixMilli()
+	if sub.LineCount != 600 || sub.EntryCount != 578 || sub.UTCOffsetMin != 0 || sub.ContentStart != start || sub.ContentEnd != end {
+		t.Errorf("counts/span wrong: lines %d entries %d offset %d span %d–%d", sub.LineCount, sub.EntryCount, sub.UTCOffsetMin, sub.ContentStart, sub.ContentEnd)
+	}
+	if sub.UserMessage != "Notifications stop arriving until I open the app" || sub.SizeBytes != 90546 || sub.SHA256 == "" {
+		t.Errorf("message/size/sha: %q %d %q", sub.UserMessage, sub.SizeBytes, sub.SHA256)
+	}
+	if len(sub.Flags) != 0 {
+		t.Errorf("flags = %v", sub.Flags)
+	}
+
+	dir, _ := h.dir.SubmissionDir(rc.ID)
+	for _, f := range []string{"log.txt", "log.idx", "original.zip", "message.txt"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+			t.Errorf("%s missing: %v", f, err)
+		}
+	}
+	raw, _ := os.ReadFile(iosMockTxt)
+	got, _ := os.ReadFile(filepath.Join(dir, "log.txt"))
+	if !bytes.Equal(raw, got) {
+		t.Error("log.txt is not byte-for-byte the uploaded log")
+	}
+	secs, _ := h.db.SectionsFor(ctx, rc.ID)
+	kv, _ := h.db.KVFor(ctx, rc.ID)
+	jobs, _ := h.db.JobsFor(ctx, rc.ID)
+	th, _ := h.db.ThreadsFor(ctx, rc.ID)
+	ms, _ := h.db.MetricsFor(ctx, rc.ID)
+	if len(secs) != 1 || len(kv) != 16 || len(jobs) != 0 || len(th) != 0 || len(ms) != 0 {
+		t.Errorf("rows: sections %d kv %d jobs %d threads %d metrics %d", len(secs), len(kv), len(jobs), len(th), len(ms))
+	}
+	entries, _ := os.ReadDir(h.dir.TmpDir())
+	if len(entries) != 0 {
+		t.Errorf("tmp not clean after receive: %d files", len(entries))
+	}
+
+	// The sidecar round-trips every entry's byte range: what the index
+	// reads back from log.txt is what the parser saw, entry by entry.
+	var parsed []*parse.Entry
+	f, err := os.Open(iosMockTxt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := ios.NewParser(ios.Options{}).Parse(f, parse.EntryFunc(func(e *parse.Entry) error {
+		cp := *e
+		parsed = append(parsed, &cp)
+		return nil
+	})); err != nil {
+		t.Fatal(err)
+	}
+	ix, err := files.OpenIndex(filepath.Join(dir, "log.idx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ix.Header.Entries != 578 || ix.Header.Lines != 600 || ix.Header.UTCOffsetMin != 0 || int(ix.Header.Entries) != len(parsed) {
+		t.Fatalf("index header = %+v, want 578 entries, 600 lines, offset 0", ix.Header)
+	}
+	log, err := os.Open(filepath.Join(dir, "log.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer log.Close()
+	for i, e := range parsed {
+		rec, _ := ix.Entry(i)
+		if int(rec.LineStart) != e.LineStart() || int(rec.LineCount) != e.LineCount() {
+			t.Fatalf("entry %d: index %d/%d vs parsed %d/%d", i, rec.LineStart, rec.LineCount, e.LineStart(), e.LineCount())
+		}
+		lines, err := files.ReadLines(log, ix.EntryLines(i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, ln := range e.Lines {
+			if lines[k] != ln.Text {
+				t.Fatalf("entry %d line %d: index gives %q, parser had %q", i, k, lines[k], ln.Text)
+			}
+			if string(raw[ln.Offset:ln.Offset+int64(ln.Length)]) != ln.Text {
+				t.Fatalf("entry %d line %d: raw file disagrees", i, k)
+			}
+		}
+		if ix.Tag(rec.TagID) != e.Tag || ix.Version(rec.VersionID) != e.Version || uint8(rec.Level) != uint8(e.Level) || rec.Section != uint8(e.Section) || rec.TSMs != e.TSMs {
+			t.Errorf("entry %d: index %q/%q/%d/%d/%d vs parsed %q/%q/%d/%d/%d", i, ix.Tag(rec.TagID), ix.Version(rec.VersionID), rec.Level, rec.Section, rec.TSMs, e.Tag, e.Version, e.Level, e.Section, e.TSMs)
+		}
+	}
+}
+
+// TestLargeIOSLogMemory mirrors TestLargeLogMemory for the iOS format:
+// one launch block, then the rest of the mock session repeated to 15 MB.
+func TestLargeIOSLogMemory(t *testing.T) {
+	if testing.Short() {
+		t.Skip("large-file check")
+	}
+	raw, _ := os.ReadFile(iosMockTxt)
+	all := bytes.Split(bytes.TrimRight(raw, "\n"), []byte("\n"))
+	head, body := all[:23], all[23:] // the launch block ends on line 23; line 24 starts an entry
+	var big bytes.Buffer
+	lines, repeats := 0, 0
+	write := func(ls [][]byte) {
+		for _, l := range ls {
+			big.Write(l)
+			big.WriteByte('\n')
+			lines++
+		}
+	}
+	write(head)
+	for big.Len() < 15<<20 {
+		write(body)
+		repeats++
+	}
+	p := filepath.Join(t.TempDir(), "big.txt")
+	if err := os.WriteFile(p, big.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	big.Reset()
+
+	h := newHarness(t, 1)
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	start := time.Now()
+	rc := receiveFile(t, h, p)
+	if rc.Err != nil {
+		t.Fatal(rc.Err)
+	}
+	if st := h.waitDone(t, rc.ID); st != "ready" {
+		sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+		t.Fatalf("status = %s (%s)", st, sub.ParseError)
+	}
+	took := time.Since(start)
+	runtime.ReadMemStats(&after)
+	sub, _ := h.db.GetSubmission(context.Background(), rc.ID)
+	t.Logf("15 MB iOS log: %d lines, %d entries, %s; heap in use after %.1f MB, total allocated during %.1f MB",
+		sub.LineCount, sub.EntryCount, took.Round(time.Millisecond), float64(after.HeapInuse)/1048576, float64(after.TotalAlloc-before.TotalAlloc)/1048576)
+	// the mock is 23 entries before line 24 and 555 entries over the 577 lines after it
+	if sub.Platform != "ios" || sub.LineCount != int64(lines) || sub.EntryCount != int64(23+555*repeats) || sub.AppVersion != "5.21.27" {
+		t.Errorf("platform/lines/entries/version = %s/%d/%d/%s, want ios/%d/%d/5.21.27", sub.Platform, sub.LineCount, sub.EntryCount, sub.AppVersion, lines, 23+555*repeats)
+	}
+	if secs, _ := h.db.SectionsFor(context.Background(), rc.ID); len(secs) != 1 {
+		t.Errorf("sections = %d, want the one launch block", len(secs))
 	}
 	if after.HeapInuse > 40<<20 {
 		t.Errorf("heap in use after parse = %.1f MB, budget 40 MB", float64(after.HeapInuse)/1048576)

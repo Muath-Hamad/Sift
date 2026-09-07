@@ -24,6 +24,7 @@ import (
 	"github.com/Muath-Hamad/sift/internal/ingest"
 	"github.com/Muath-Hamad/sift/internal/parse"
 	"github.com/Muath-Hamad/sift/internal/parse/android"
+	"github.com/Muath-Hamad/sift/internal/parse/ios"
 	"github.com/Muath-Hamad/sift/internal/store"
 	"github.com/Muath-Hamad/sift/internal/web"
 )
@@ -32,7 +33,8 @@ const (
 	// adminPassword is what every test signs in with.
 	adminPassword = "e2e"
 	// mockZip is the Android oracle, wrapped as a real submission zip.
-	mockZip = "../testdata/android/mock-submission.zip"
+	mockZip    = "../testdata/android/mock-submission.zip"
+	iosMockZip = "../testdata/ios/mock-submission.zip"
 	// outDir holds the PNGs; it is git-ignored.
 	outDir = "out"
 
@@ -77,6 +79,9 @@ func startApp(t *testing.T) *app {
 	reg := parse.NewRegistry()
 	if err := android.Register(reg, android.Options{AppPrefix: config.Defaults.AppPackagePrefix}); err != nil {
 		t.Fatalf("register android parser: %v", err)
+	}
+	if err := ios.Register(reg, ios.Options{AppPrefix: config.Defaults.IOSAppPrefix}); err != nil {
+		t.Fatalf("register ios parser: %v", err)
 	}
 
 	pipe := ingest.New(db, dir, reg, 2, 64<<20, ingest.DefaultLimits)
@@ -396,7 +401,14 @@ func (s *session) login(t *testing.T) {
 // cell, whose "Open" link is what a person would click next.
 func (s *session) uploadMock(t *testing.T) string {
 	t.Helper()
-	zip, err := filepath.Abs(mockZip)
+	return s.uploadZip(t, mockZip)
+}
+
+// uploadZip drives the real file input with the fixture at rel and follows
+// the upload row's link to the new submission's page.
+func (s *session) uploadZip(t *testing.T, rel string) string {
+	t.Helper()
+	zip, err := filepath.Abs(rel)
 	if err != nil {
 		t.Fatalf("mock zip: %v", err)
 	}

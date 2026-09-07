@@ -20,6 +20,7 @@ import (
 	"github.com/Muath-Hamad/sift/internal/ingest"
 	"github.com/Muath-Hamad/sift/internal/parse"
 	"github.com/Muath-Hamad/sift/internal/parse/android"
+	"github.com/Muath-Hamad/sift/internal/parse/ios"
 	"github.com/Muath-Hamad/sift/internal/store"
 	"github.com/Muath-Hamad/sift/internal/web"
 )
@@ -91,9 +92,13 @@ func run() error {
 		slog.Info("seeded built-in rules", "count", n)
 	}
 
-	// platforms: Android now, iOS when its parser exists (Phase 2i)
+	// platforms: Android and iOS share one registry; their sniffs are
+	// disjoint, so the order is only the order they are tried in
 	reg := parse.NewRegistry()
 	if err := android.Register(reg, android.Options{AppPrefix: cfg.AppPackagePrefix}); err != nil {
+		return err
+	}
+	if err := ios.Register(reg, ios.Options{AppPrefix: cfg.IOSAppPrefix}); err != nil {
 		return err
 	}
 
