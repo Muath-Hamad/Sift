@@ -1,7 +1,10 @@
 # Sift — multi-stage build to a distroless static image.
 # docs/03-system-architecture.md §16. Target ≤ 20 MB; check with `make size`.
 
-FROM golang:1-alpine AS build
+# The builder is pinned to go.mod's Go minor so two builds of one commit use
+# one toolchain; bump both together. The runtime image is distroless static,
+# which has no shell and no package manager, so the binary is all there is.
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

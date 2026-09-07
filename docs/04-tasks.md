@@ -401,11 +401,11 @@ Acceptance: all within §17 budgets, or a documented decision explaining the mis
 - [x] Every error surface shows a sentence; no raw Go errors reach the UI. *(`TestErrorSurfacesAreSentences` reads the web sources: 88 call sites, each a sentence, none interpolating an error.)*
 
 ### 7.5 Docs and release
-- [ ] `README.md` complete: run with compose, env table, backup (copy `/data`), restore, delete, upgrade.
-- [ ] `docs/DECISIONS.md` and `docs/DEPENDENCIES.md` up to date.
-- [ ] **Both tracks.** `v1.0.0` ships Android *and* iOS. Do not tag until Phase 2i and 5.3i are done and both parsers pass against their own mock.
+- [x] `README.md` complete: run with compose, env table, backup (copy `/data`), restore, delete, upgrade. *(7.5a, SIF-69.)*
+- [x] `docs/DECISIONS.md` and `docs/DEPENDENCIES.md` up to date. *(Every decision of the iOS track and of 2026-09-08 recorded; no module added since e2e.)*
+- [x] **Both tracks.** `v1.0.0` ships Android *and* iOS. Do not tag until Phase 2i and 5.3i are done and both parsers pass against their own mock. *(Phase 2i and 5.3i are merged; `make test` runs both parsers against their mocks on every change. Nine issues sit in Human Needed for the owner's verification; the tag waits for them.)*
 - [x] `README.md` and `docs/reference/` cover both formats; the env table and run instructions are platform-agnostic. *(7.5a, SIF-69.)*
-- [ ] Tag `v1.0.0`; `make image` reproducible.
+- [ ] Tag `v1.0.0`; `make image` reproducible. *(Prepared: the builder image is pinned to go.mod's Go minor, `make build` and `make image` stamp `git describe` into the binary, so the tag becomes the version on the Settings page. The tag itself and the image measurement are the owner's steps — SIF-39.)*
 
 Acceptance: a fresh machine with Docker and the repo can be at a working login page within five minutes following only the README.
 
