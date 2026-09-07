@@ -129,13 +129,13 @@ func TestEveryMockLineIsAnEntryOrContinuation(t *testing.T) {
 	}
 }
 
-func TestParseIsNotImplementedYet(t *testing.T) {
-	_, err := NewParser(Options{}).Parse(strings.NewReader(""), parse.EntryFunc(func(*parse.Entry) error { return nil }))
-	if err != ErrNotImplemented {
-		t.Errorf("Parse = %v, want ErrNotImplemented", err)
-	}
+func TestRegistryParserIsTheRealOne(t *testing.T) {
 	reg := bothPlatforms(t)
-	if p, ok := reg.Parser(parse.IOS); !ok || p == nil {
-		t.Error("the registry has no iOS parser")
+	p, ok := reg.Parser(parse.IOS)
+	if !ok || p == nil {
+		t.Fatal("the registry has no iOS parser")
+	}
+	if _, ok := p.(*Parser); !ok {
+		t.Errorf("registry parser is %T", p)
 	}
 }
