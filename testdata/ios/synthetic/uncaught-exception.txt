@@ -1,0 +1,88 @@
+2026/09/05 13:26:53:658  🧡 [AppDelegate.m:205 -[AppDelegate application:didFinishLaunchingWithOptions:]]: application: didFinishLaunchingWithOptions.
+2026/09/05 13:26:53:662  💛 [CallManagerGlobal.swift:98 initFieldTrials(_:)]: Initialized field trials with ["RingRTC-AnyAddressPortsKillSwitch": "Enabled", "WebRTC-Audio-OpusSetSignalVoiceWithDtx": "Enabled"]
+2026/09/05 13:26:53:667  💛 [call_manager.rs:457 ringrtc]: RingRTC v2.36.0
+2026/09/05 13:26:53:669  💛 [DeviceTransferService+Restore.swift:339 launchCleanup()]: hasBeenRestored: true
+2026/09/05 13:26:53:669  💛 [OWSFileSystem.m:273 +[OWSFileSystem ensureDirectoryExists:fileProtectionType:]]: Creating directory at: /private/var/mobile/Containers/Shared/AppGroup/xxxx-xx-xx-xxx402/transfer
+2026/09/05 13:26:53:669  💛 [Bench.swift:65 Bench(title:logIfLongerThan:logInProduction:block:)]: [Bench] title: Slow device transfer service launch, duration: 11.62ms
+2026/09/05 13:26:53:669  💛 [OWSFileSystem.m:273 +[OWSFileSystem ensureDirectoryExists:fileProtectionType:]]: Creating directory at: /private/var/mobile/Containers/Data/Application/xxxx-xx-xx-xxxD5E/tmp/xxxx-xx-xx-xxx4CC
+2026/09/05 13:26:53:670  💛 [AppVersion.m:108 -[AppVersion startupLogging]]: firstAppVersion: 5.21.11
+2026/09/05 13:26:53:670  💛 [AppVersion.m:109 -[AppVersion startupLogging]]: lastAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:110 -[AppVersion startupLogging]]: currentAppReleaseVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:111 -[AppVersion startupLogging]]: currentAppBuildVersion: 2
+2026/09/05 13:26:53:670  💛 [AppVersion.m:116 -[AppVersion startupLogging]]: currentAppVersion4: 5_21_27_2
+2026/09/05 13:26:53:670  💛 [AppVersion.m:118 -[AppVersion startupLogging]]: lastCompletedLaunchAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:119 -[AppVersion startupLogging]]: lastCompletedLaunchMainAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:120 -[AppVersion startupLogging]]: lastCompletedLaunchSAEAppVersion: 5.21.26
+2026/09/05 13:26:53:670  💛 [AppVersion.m:121 -[AppVersion startupLogging]]: lastCompletedLaunchNSEAppVersion: 5.21.27
+2026/09/05 13:26:53:670  💛 [AppVersion.m:123 -[AppVersion startupLogging]]: iOS Version: 26.6.1 (23G83)
+2026/09/05 13:26:53:670  💛 [AppVersion.m:127 -[AppVersion startupLogging]]: Locale Identifier: en_SA@calendar=gregorian
+2026/09/05 13:26:53:670  💛 [AppVersion.m:131 -[AppVersion startupLogging]]: Country Code: SA
+2026/09/05 13:26:53:670  💛 [AppVersion.m:135 -[AppVersion startupLogging]]: Language Code: en
+2026/09/05 13:26:53:670  💛 [AppVersion.m:138 -[AppVersion startupLogging]]: Device Model: iPhone (iPhone18,1; V53AP)
+2026/09/05 13:26:53:670  💛 [AppVersion.m:142 -[AppVersion startupLogging]]: Build XCode Version: 2600.2660
+2026/09/05 13:26:53:670  💛 [AppVersion.m:143 -[AppVersion startupLogging]]: Build Date/Time: Wed Aug 19 12:48:03 UTC 2026
+2026/09/05 13:26:53:670  💛 [AppDelegate.m:1486 -[AppDelegate setupNSEInteroperation]]: 
+2026/09/05 13:26:53:670  💛 [OWSBackgroundTask.m:194 -[OWSBackgroundTaskManager ensureBackgroundTaskState]]: Starting background task.
+2026/09/05 13:26:53:671  💛 [StorageCoordinator.m:64 -[StorageCoordinator init]]: dataStoreForUI: DataStoreGrdb
+2026/09/05 13:26:53:671  💛 [AppSetup.swift:35 setUpEnvironment(webSocketFactory:callMessageHandler:notificationPresenter:extensionSpecificSingletonBlock:)]: hasGrdbFile: true
+2026/09/05 13:26:53:676  💛 [StickerManager.swift:88 init()]: Sticker manager is disabled.
+2026/09/05 13:26:53:676  💛 [MessagePipelineSupervisor.swift:85 incrementSuspensionCount(for:)]: Incremented suspension refcount to 1 for reason: UUID Backfill
+2026/09/05 13:26:53:676  🧡 [RemoteMegaphoneFetcher.swift:27 init()]: Failed to initialize remote megaphone.
+2026/09/05 13:26:53:682  💛 [AppDelegate.m:1288 -[AppDelegate versionMigrationsDidComplete:]]: versionMigrationsDidComplete
+2026/09/05 13:26:53:689  💛 [GRDBDatabaseStorageAdapter.swift:1099 syncTruncatingCheckpoint()]: Running truncating checkpoint.
+2026/09/05 13:26:53:690  💛 [SDSDatabaseStorage.swift:531 logFileSizes()]: Database: 33419264, WAL: 12392, SHM: 32768
+2026/09/05 13:26:53:690  💛 [GRDBDatabaseStorageAdapter.swift:1134 checkpoint(pool:mode:)]: Checkpoint succeeded: truncate.
+2026/09/05 13:26:53:690  💛 [GRDBDatabaseStorageAdapter.swift:1106 syncTruncatingCheckpoint()]: walSizePages: 0, pagesCheckpointed: 0
+2026/09/05 13:26:53:691  💛 [SDSDatabaseStorage.swift:531 logFileSizes()]: Database: 33419264, WAL: 0, SHM: 32768
+2026/09/05 13:26:53:691  💛 [StorageCoordinator.m:158 -[StorageCoordinator postStorageIsReadyNotification]]: 
+2026/09/05 13:26:53:691  💛 [SDSDatabaseStorage.swift:107 runGrdbSchemaMigrationsOnMainDatabase(completion:)]: 
+2026/09/05 13:26:53:692  💛 [GRDBSchemaMigrator.swift:40 migrateDatabase(databaseStorage:isMainDatabase:runDataMigrations:)]: Using incrementalMigrator.
+2026/09/05 13:26:53:693  💛 [GRDBSchemaMigrator.swift:59 migrateDatabase(databaseStorage:isMainDatabase:runDataMigrations:)]: Migrations complete.
+2026/09/05 13:26:53:693  💛 [SDSDatabaseStorage.swift:120 runGrdbSchemaMigrationsOnMainDatabase(completion:)]: didPerformIncrementalMigrations: false
+2026/09/05 13:26:53:703  💛 [AppDelegate.m:324 -[AppDelegate application:didFinishLaunchingWithOptions:]]: application: didFinishLaunchingWithOptions completed.
+2026/09/05 13:26:53:703  💛 [AppDelegate.m:326 -[AppDelegate application:didFinishLaunchingWithOptions:]]: launchOptions: (null).
+2026/09/05 13:26:53:703  💛 [/Users/fahadaloraini/Desktop/TUW/Build-3/SignalServiceKit/src/Util/OWSAnalytics.m:84 -[OWSAnalytics appLaunchDidBegin]]: -[OWSAnalytics appLaunchDidBegin]:115 app_launch
+2026/09/05 13:26:53:744  💛 [JBDetectionHelper.swift:78 checkJB()]: This device is not jailbroken
+2026/09/05 13:26:53:745  ❤️ [RemoteConfigManager.swift:578 cachedConfig]: CachedConfig not yet set.
+2026/09/05 13:26:53:746  💛 [TracingManager.swift:24 startSpan(operation:category:request:)]: Build and start new Span
+2026/09/05 13:26:53:746  ❤️ [TracingManager.swift:28 startSpan(operation:category:request:)]: Couldn't find the tracer while creating new Span
+2026/09/05 13:26:53:746  💛 [RESTNetworkManager.m:163 -[RESTNetworkManager makeRequestSync:completionQueue:success:failure:]]: Making Non-UD request: ID PUT https://am.example.com:5609/v1/users
+2026/09/05 13:26:53:746  ❤️ [RemoteConfigManager.swift:578 cachedConfig]: CachedConfig not yet set.
+2026/09/05 13:26:53:750  💛 [Watermark.swift:118 getWatermarkId()]: Watermark Id: Found
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:28 setup()]: Setting up tracer configurations
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:135 setupOpenTelemetry(withToken:)]: Setting up open telemetry
+2026/09/05 13:26:53:751  💛 [WatermarkUtils.swift:13 drawWatermark(watermarkId:size:)]: Start drawing watermark
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:170 setupTracerProvider(_:resource:tracesURL:)]: Setting up tracer provider
+2026/09/05 13:26:53:751  💛 [TracingConfiguration.swift:177 setupTracerProvider(_:resource:tracesURL:)]: Span processor configuration: scheduleDelay -> 0.5, maxQueueSize -> 1024, maxExportBatchSize -> 256
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:194 setupLoggerProvider(_:resource:logsURL:)]: Setting up logger provider
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:200 setupLoggerProvider(_:resource:logsURL:)]: Log processor configuration: scheduleDelay -> 0.5, maxQueueSize -> 1024, maxExportBatchSize -> 256
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:166 setupOpenTelemetry(withToken:)]: OpenTelemetry setup complete.
+2026/09/05 13:26:53:752  💛 [TracingConfiguration.swift:43 setup()]: Tracing setup complete.
+2026/09/05 13:27:12:004  ❤️ [AppDelegate.m:85 uncaughtExceptionHandler]: exception: -[NSNull length]: unrecognized selector sent to instance 0x1e4a7b2c0
+2026/09/05 13:27:12:004  ❤️ [AppDelegate.m:86 uncaughtExceptionHandler]: name: NSInvalidArgumentException
+2026/09/05 13:27:12:004  ❤️ [AppDelegate.m:87 uncaughtExceptionHandler]: reason: -[NSNull length]: unrecognized selector sent to instance 0x1e4a7b2c0
+2026/09/05 13:27:12:004  ❤️ [AppDelegate.m:88 uncaughtExceptionHandler]: userInfo: (null)
+2026/09/05 13:27:12:005  ❤️ [AppDelegate.m:89 uncaughtExceptionHandler]: callStackSymbols: (
+    "0   CoreFoundation                      0x00000001a2c3d4e8 __exceptionPreprocess + 164",
+    "1   libobjc.A.dylib                     0x000000019b0f2a3c objc_exception_throw + 60",
+    "2   CoreFoundation                      0x00000001a2d1f0b4 -[NSObject(NSObject) doesNotRecognizeSelector:] + 344",
+    "3   CoreFoundation                      0x00000001a2c41fd0 ___forwarding___ + 1580",
+    "4   CoreFoundation                      0x00000001a2c40cf0 _CF_forwarding_prep_0 + 96",
+    "5   App                                 0x0000000104a1c2f8 -[ConversationViewController updateNavigationTitle] + 220",
+    "6   App                                 0x0000000104a1b8d4 -[ConversationViewController viewDidLoad] + 1092",
+    "7   UIKitCore                           0x00000001a5b2e4a0 -[UIViewController _sendViewDidLoadWithAppearanceProxyObjectTaggingEnabled] + 88",
+    "8   UIKitCore                           0x00000001a5b2e3d4 -[UIViewController loadViewIfRequired] + 936",
+    "9   UIKitCore                           0x00000001a5b2e000 -[UIViewController view] + 28",
+    "10  App                                 0x0000000104b0f1e0 -[SignalApp presentConversationForThread:animated:] + 412",
+    "11  libdispatch.dylib                   0x00000001a2a1e6c8 _dispatch_call_block_and_release + 32",
+    "12  libdispatch.dylib                   0x00000001a2a1fa0c _dispatch_client_callout + 20",
+    "13  libdispatch.dylib                   0x00000001a2a2f8f4 _dispatch_main_queue_drain + 984",
+    "14  CoreFoundation                      0x00000001a2c9a4e0 __CFRUNLOOP_IS_SERVICING_THE_MAIN_DISPATCH_QUEUE__ + 16",
+    "15  CoreFoundation                      0x00000001a2c9a1a8 __CFRunLoopRun + 1996",
+    "16  CoreFoundation                      0x00000001a2c9964c CFRunLoopRunSpecific + 608",
+    "17  GraphicsServices                    0x00000001e6c1e5ec GSEventRunModal + 164",
+    "18  UIKitCore                           0x00000001a5a8e04c -[UIApplication _run] + 888",
+    "19  UIKitCore                           0x00000001a5a8d6c8 UIApplicationMain + 340",
+    "20  App                                 0x00000001049e2b70 main + 96",
+    "21  dyld                                0x00000001c2f4c268 start + 2192"
+)

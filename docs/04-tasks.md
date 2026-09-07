@@ -184,9 +184,9 @@ Acceptance: uploading `mock-submission.zip` via `curl` results in a `ready` subm
 Acceptance: an agent can write the line grammar from this document alone, without opening a log file.
 
 ### 2i.0b iOS mock and fixtures
-- [ ] `testdata/ios/debuglog-mock-<version>.txt` — a complete, correct, scrubbed sample, the iOS counterpart of the Android mock and the oracle every iOS parser test asserts against.
-- [ ] The `.gz` and a `mock-submission.zip` alongside it, matching the Android fixture set.
-- [ ] Synthetic fixtures for the failure shapes: a crash, an unhandled exception, a hang or watchdog termination.
+- [x] `testdata/ios/debuglog-mock-<version>.txt` — a complete, correct, scrubbed sample, the iOS counterpart of the Android mock and the oracle every iOS parser test asserts against.
+- [x] The `.gz` and a `mock-submission.zip` alongside it, matching the Android fixture set.
+- [x] Synthetic fixtures for the failure shapes: a crash, an unhandled exception, a hang or watchdog termination. *(Uncaught exception only: a native crash and a hang or watchdog kill leave nothing in an iOS log — anatomy §9, §11.8.)*
 
 Acceptance: the mock is real output from a real device, scrubbed the way the app scrubs it — not hand-written to match a grammar we hope is right. `parse.Detect` returns `ios` for it.
 

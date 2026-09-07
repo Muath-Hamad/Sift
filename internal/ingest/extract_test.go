@@ -13,6 +13,7 @@ import (
 
 	"github.com/Muath-Hamad/sift/internal/parse"
 	"github.com/Muath-Hamad/sift/internal/parse/android"
+	"github.com/Muath-Hamad/sift/internal/parse/ios"
 )
 
 const (
@@ -284,4 +285,69 @@ func TestRealSubmissionZipHasSaneLimitsByDefault(t *testing.T) {
 		t.Errorf("default limits rejected the mock: %v", err)
 	}
 	res.Log.Close()
+}
+
+// ---- iOS (task 2i.0b): the real submission layout through the shared extractor ----
+
+const (
+	iosMockTxt = "../../testdata/ios/debuglog-mock-5.21.27.txt"
+	iosMockZip = "../../testdata/ios/mock-submission.zip"
+)
+
+// bothPlatforms is the production registry shape once iOS is wired in.
+func bothPlatforms(t *testing.T) *parse.Registry {
+	t.Helper()
+	reg := registry(t)
+	if err := ios.Register(reg, ios.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+// TestExtractIOSMockZip: the zip the app produces — a top-level folder
+// with a "message_description_…txt" member and the log under its
+// CocoaLumberjack name with spaces — is a submission without any change to
+// ingest: content picks the log, the .txt rule picks the message.
+func TestExtractIOSMockZip(t *testing.T) {
+	want, err := os.ReadFile(iosMockTxt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Extract(iosMockZip, bothPlatforms(t), DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Container != Zip || res.Platform != parse.IOS {
+		t.Errorf("container %q platform %q; want zip / ios", res.Container, res.Platform)
+	}
+	if res.Message != "Notifications stop arriving until I open the app" {
+		t.Errorf("message = %q; want the description member's text", res.Message)
+	}
+	if got := readAll(t, res); !bytes.Equal(got, want) {
+		t.Errorf("log differs from the mock: %d bytes vs %d", len(got), len(want))
+	}
+	// with only Android registered the same zip is refused, as a sentence
+	if _, err := Extract(iosMockZip, registry(t), DefaultLimits); !errors.Is(err, ErrNoLogInZip) {
+		t.Errorf("without the iOS platform: err = %v; want ErrNoLogInZip", err)
+	}
+}
+
+// TestIOSZipWithSeveralLogsIsRejectedUntilDecided pins today's behaviour on
+// the layout the app really produces — five log members — which §5.2's
+// one-log rule refuses. docs/reference/ios-debuglog-anatomy.md §11.1 holds
+// the decision that will change this test.
+func TestIOSZipWithSeveralLogsIsRejectedUntilDecided(t *testing.T) {
+	log, err := os.ReadFile(iosMockTxt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := "iOS_Other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1/"
+	p := writeZip(t,
+		[2]string{dir + "message_description_other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1.txt", "hello"},
+		[2]string{dir + "com.example.app 2026-09-05--13-26-53-658.log", string(log)},
+		[2]string{dir + "com.example.app.SignalNSE 2026-09-05--13-26-48-346.log", string(log)},
+	)
+	if _, err := Extract(p, bothPlatforms(t), DefaultLimits); !errors.Is(err, ErrMultipleLogs) {
+		t.Errorf("err = %v; want ErrMultipleLogs", err)
+	}
 }
