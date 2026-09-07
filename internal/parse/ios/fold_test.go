@@ -99,13 +99,13 @@ func TestFoldUncaughtException(t *testing.T) {
 	}
 	// no app prefix: the top frame falls back to the first frame
 	entries = foldAll(t, raw, "")
-	if e := entries[60]; e.TopAppFrame != "__exceptionPreprocess" {
-		t.Errorf("fallback top frame = %q", e.TopAppFrame)
+	if e := entries[60]; e.TopAppFrame != "-[ConversationViewController updateNavigationTitle]" {
+		t.Errorf("fallback top frame = %q, want the first frame outside Apple's images (SIF-73)", e.TopAppFrame)
 	}
 	// a prefix that matches nothing also falls back
 	entries = foldAll(t, raw, "Nope")
-	if e := entries[60]; e.TopAppFrame != "__exceptionPreprocess" {
-		t.Errorf("unmatched prefix top frame = %q", e.TopAppFrame)
+	if e := entries[60]; e.TopAppFrame != "-[ConversationViewController updateNavigationTitle]" {
+		t.Errorf("unmatched prefix top frame = %q, want the first frame outside Apple's images (SIF-73)", e.TopAppFrame)
 	}
 }
 
@@ -163,6 +163,59 @@ func TestNaiveMs(t *testing.T) {
 	for _, bad := range []string{"", "2026/09/05 13:26:53.658", "2026-09-05 13:26:53:658", "2026/09/05 13:26:53:65", "2026/13/05 13:26:53:658"} {
 		if _, ok := naiveMs(bad); ok {
 			t.Errorf("%q parsed", bad)
+		}
+	}
+}
+
+// TestTopFrameSkipsAppleImages (SIF-73): without a prefix the app frame
+// is the first one outside Apple's images — the app's executable under
+// any name, or one of its frameworks; a stack that is all Apple falls
+// back to its first frame.
+func TestTopFrameSkipsAppleImages(t *testing.T) {
+	head := "2026/09/05 13:27:12:004  ❤️ [AppDelegate.m:85 uncaughtExceptionHandler]: exception: boom\n" +
+		"2026/09/05 13:27:12:005  ❤️ [AppDelegate.m:89 uncaughtExceptionHandler]: callStackSymbols: (\n"
+	cases := []struct {
+		name   string
+		frames string
+		want   string
+	}{
+		{"executable under the fork's own name", `    "0   CoreFoundation   0x1 __exceptionPreprocess + 164",
+    "1   libobjc.A.dylib  0x2 objc_exception_throw + 60",
+    "2   SomeAppName      0x3 -[ChatViewController reload] + 44",
+    "3   UIKitCore        0x4 -[UIViewController view] + 28"
+)`, "-[ChatViewController reload]"},
+		{"the app's framework before its executable", `    "0   CoreFoundation     0x1 __exceptionPreprocess + 164",
+    "1   libswiftCore.dylib 0x2 swift_errorInMain + 0",
+    "2   SignalServiceKit   0x3 MessageSender.send(_:) + 12",
+    "3   SomeAppName        0x4 main + 96"
+)`, "MessageSender.send(_:)"},
+		{"all Apple", `    "0   CoreFoundation   0x1 __exceptionPreprocess + 164",
+    "1   libobjc.A.dylib  0x2 objc_exception_throw + 60",
+    "2   UIKitCore        0x3 -[UIViewController view] + 28",
+    "3   dyld             0x4 start + 2192"
+)`, "__exceptionPreprocess"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var got []*parse.Entry
+			if _, err := NewParser(Options{}).Parse(strings.NewReader(head+c.frames+"\n"), parse.EntryFunc(func(e *parse.Entry) error {
+				cp := *e
+				got = append(got, &cp)
+				return nil
+			})); err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || !got[0].HasStack {
+				t.Fatalf("entries = %d", len(got))
+			}
+			if got[0].TopAppFrame != c.want {
+				t.Errorf("top_app_frame = %q, want %q", got[0].TopAppFrame, c.want)
+			}
+		})
+	}
+	for image, want := range map[string]bool{"App": false, "Signal": false, "SignalServiceKit": false, "CoreFoundation": true, "libsystem_kernel.dylib": true, "libswiftCore.dylib": true, "dyld": true, "UIKitCore": true} {
+		if systemImage(image) != want {
+			t.Errorf("systemImage(%q) = %v", image, !want)
 		}
 	}
 }

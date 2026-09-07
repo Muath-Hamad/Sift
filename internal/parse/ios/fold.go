@@ -46,8 +46,9 @@ type folder struct {
 	version   string // the running app version, set by the parser from each launch block
 
 	cur        *parse.Entry
-	curMs      int64 // naive ms of the current entry's first line
-	curCrash   bool  // the current entry is the handler's report
+	curMs      int64  // naive ms of the current entry's first line
+	curCrash   bool   // the current entry is the handler's report
+	firstOwn   string // the first frame outside Apple's images (SIF-73)
 	firstFrame string
 	count      int
 }
@@ -112,22 +113,57 @@ func (f *folder) absorbFrame(text string) {
 	if f.firstFrame == "" {
 		f.firstFrame = symbol
 	}
+	if f.firstOwn == "" && !systemImage(image) {
+		f.firstOwn = symbol
+	}
 	if f.cur.TopAppFrame == "" && f.appPrefix != "" && image == f.appPrefix {
 		f.cur.TopAppFrame = symbol
 	}
 }
 
 // flush emits the current entry. With no app prefix, or no frame under
-// it, the top app frame falls back to the first frame (SIF-49).
+// it, the top app frame is the first frame whose image is not Apple's —
+// the app's own executable or one of its frameworks — and, failing that,
+// the first frame (SIF-49, SIF-73).
 func (f *folder) flush() error {
 	if f.cur == nil {
 		return nil
 	}
 	e := f.cur
 	if e.HasStack && e.TopAppFrame == "" {
-		e.TopAppFrame = f.firstFrame
+		e.TopAppFrame = f.firstOwn
+		if e.TopAppFrame == "" {
+			e.TopAppFrame = f.firstFrame
+		}
 	}
-	f.cur, f.curCrash, f.firstFrame = nil, false, ""
+	f.cur, f.curCrash, f.firstFrame, f.firstOwn = nil, false, "", ""
 	f.count++
 	return f.sink.Entry(e)
+}
+
+// systemImage says whether a frame's image is Apple's rather than the
+// app's: the dynamic libraries (libobjc, libdispatch, libsystem_*,
+// libswift*, libc++), dyld, and the system frameworks a UIKit app's
+// stacks pass through. Anything else — the app executable, whatever it
+// is called, and the app's own frameworks — counts as the app.
+func systemImage(image string) bool {
+	if strings.HasPrefix(image, "lib") || image == "dyld" {
+		return true
+	}
+	return appleFrameworks[image]
+}
+
+var appleFrameworks = map[string]bool{
+	"CoreFoundation": true, "Foundation": true, "UIKitCore": true, "UIKit": true, "GraphicsServices": true,
+	"CFNetwork": true, "Security": true, "QuartzCore": true, "CoreGraphics": true, "CoreData": true,
+	"CoreServices": true, "WebKit": true, "AVFoundation": true, "AVFAudio": true, "SwiftUI": true,
+	"Combine": true, "Network": true, "CoreTelephony": true, "UserNotifications": true, "PushKit": true,
+	"CallKit": true, "Intents": true, "CoreLocation": true, "StoreKit": true, "CoreMedia": true,
+	"AudioToolbox": true, "CoreAudio": true, "ImageIO": true, "CoreImage": true, "Metal": true,
+	"CoreText": true, "CoreVideo": true, "VideoToolbox": true, "AuthenticationServices": true,
+	"BackgroundTasks": true, "CryptoKit": true, "LocalAuthentication": true, "MessageUI": true,
+	"Contacts": true, "ContactsUI": true, "CoreBluetooth": true, "Accelerate": true, "CloudKit": true,
+	"CoreSpotlight": true, "UniformTypeIdentifiers": true, "Photos": true, "PhotosUI": true,
+	"CoreMotion": true, "MapKit": true, "SafariServices": true, "WebCore": true, "JavaScriptCore": true,
+	"CoreML": true, "Vision": true, "NaturalLanguage": true, "OSLog": true, "os": true,
 }
