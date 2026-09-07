@@ -198,9 +198,9 @@ Acceptance: the iOS mock yields its documented blocks in order; a body line that
 
 ### 2i.2 iOS prefix parsers
 Counterpart of 2.4.
-- [ ] Parsers for each iOS metadata block — device, OS, app version, build, and whatever else the format carries — into `kv`, `threads`, and `metrics`.
-- [ ] Unknown block → raw only, no warning. Per-line failure → `parse_warnings`, never abort.
-- [ ] The denormalized `submissions` columns (device, os, app version) populate identically to Android, so the submissions list and analysis pages need no iOS branch.
+- [x] Parsers for each iOS metadata block — device, OS, app version, build, and whatever else the format carries — into `kv`, `threads`, and `metrics`. *(iOS carries neither threads nor metrics — anatomy §2, §7; the launch block fills `kv`.)*
+- [x] Unknown block → raw only, no warning. Per-line failure → `parse_warnings`, never abort.
+- [x] The denormalized `submissions` columns (device, os, app version) populate identically to Android, so the submissions list and analysis pages need no iOS branch.
 
 Acceptance: table tests per block against the iOS mock with exact expected structs, exact counts committed. A malformed line yields one warning and the rest of the block still parses.
 
