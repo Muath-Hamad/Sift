@@ -404,7 +404,7 @@ Acceptance: all within §17 budgets, or a documented decision explaining the mis
 - [ ] `README.md` complete: run with compose, env table, backup (copy `/data`), restore, delete, upgrade.
 - [ ] `docs/DECISIONS.md` and `docs/DEPENDENCIES.md` up to date.
 - [ ] **Both tracks.** `v1.0.0` ships Android *and* iOS. Do not tag until Phase 2i and 5.3i are done and both parsers pass against their own mock.
-- [ ] `README.md` and `docs/reference/` cover both formats; the env table and run instructions are platform-agnostic.
+- [x] `README.md` and `docs/reference/` cover both formats; the env table and run instructions are platform-agnostic. *(7.5a, SIF-69.)*
 - [ ] Tag `v1.0.0`; `make image` reproducible.
 
 Acceptance: a fresh machine with Docker and the repo can be at a working login page within five minutes following only the README.
@@ -413,7 +413,7 @@ Acceptance: a fresh machine with Docker and the repo can be at a working login p
 
 ### 7.5a Docs for both platforms
 *Created 2026-09-08 at the owner's request (SIF-69); split out of 7.5.*
-- [ ] README: a submission on each platform, the header card, the two mocks, the built-in rules per platform, backup/restore/delete/upgrade, the note that built-ins are seeded by name at start. `docs/reference/README.md` lists both references. The env table is platform-agnostic. `docs/DEPENDENCIES.md` current.
+- [x] README: a submission on each platform, the header card, the two mocks, the built-in rules per platform, backup/restore/delete/upgrade, the note that built-ins are seeded by name at start. `docs/reference/README.md` lists both references. The env table is platform-agnostic. `docs/DEPENDENCIES.md` current.
 
 Acceptance: a reader of the README alone can upload either platform's mock and knows what to expect; nothing in the docs names the owner's app, company, bundle id or a person.
 
