@@ -62,4 +62,4 @@ There are two kinds of visitor. The **admin** signs in with `SIFT_ADMIN_PASSWORD
 
 ## Working on it
 
-`docs/02-agent-instructions.md` is the build contract; `docs/04-tasks.md` is the ordered plan; the queue is in Linear. `make build test lint` must pass before anything is done; `make e2e` drives the real UI in a headless browser.
+`docs/02-agent-instructions.md` is the build contract; `docs/04-tasks.md` is the ordered plan; the queue is in Linear, and every piece of work is an issue there before it starts. `make build test lint` must pass before anything is done — `make test` also fails when a package's test coverage drops under its floor — and `make e2e` drives the real UI in a headless browser. Pull `main` before you branch; ship tests with every change.

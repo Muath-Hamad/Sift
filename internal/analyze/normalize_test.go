@@ -119,3 +119,26 @@ func TestNormalizeIOSScrubShapes(t *testing.T) {
 		}
 	}
 }
+
+// TestSignatureFallsBackToTheFirstFrame (task 7.6): an exception entry
+// whose parser found no app frame is located at the first "at X(" frame,
+// and one with no frame at all at nothing.
+func TestSignatureFallsBackToTheFirstFrame(t *testing.T) {
+	e := &parse.Entry{
+		Msg:            "Job failed",
+		ExceptionChain: []string{"java.io.IOException"},
+		Lines: []parse.Line{
+			{Text: "[1] [main] 13:10:04.517 W AttachmentDownloadJob: Job failed"},
+			{Text: "java.io.IOException: boom"},
+			{Text: "\tat org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment(AttachmentDownloadJob.java:301)"},
+			{Text: "\tat java.lang.Thread.run(Thread.java:923)"},
+		},
+	}
+	if got, isExc := Signature(e); !isExc || got != "exc: java.io.IOException @ org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment" {
+		t.Errorf("Signature = %q, %v", got, isExc)
+	}
+	e.Lines = e.Lines[:2]
+	if got, _ := Signature(e); got != "exc: java.io.IOException" {
+		t.Errorf("Signature without frames = %q", got)
+	}
+}

@@ -658,3 +658,29 @@ func TestIOSScrubShapesCollapse(t *testing.T) {
 		}
 	}
 }
+
+// TestRuleCanReadContinuations (task 7.6): a rule with
+// match_continuations sees the folded text, so a pattern that only occurs
+// in a stack frame still fires; without the flag the first line alone is
+// matched.
+func TestRuleCanReadContinuations(t *testing.T) {
+	entry := &parse.Entry{Section: parse.SectionLogger, Level: parse.LevelW, Tag: "Job", Msg: "Job failed",
+		Lines: []parse.Line{{Text: "Job failed"}, {Text: "\tat org.example.Deep.call(Deep.java:1)"}}}
+	deep := store.Rule{ID: 1, Name: "deep", Kind: "rule", Scope: "logger", MsgRegex: `Deep\.call`, Severity: "low", Enabled: true, MinCount: 1, MatchContinuations: true}
+	shallow := deep
+	shallow.ID, shallow.MatchContinuations = 2, false
+	eng, errs := NewEngine([]store.Rule{deep, shallow})
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	hits := eng.Match(entry)
+	if len(hits) != 1 || hits[0].ID != 1 {
+		t.Errorf("matches = %+v, want only the rule that reads continuations", hits)
+	}
+	if got := folded(entry); got != "Job failed\n\tat org.example.Deep.call(Deep.java:1)" {
+		t.Errorf("folded = %q", got)
+	}
+	if got := folded(&parse.Entry{Msg: "one line", Lines: entry.Lines[:1]}); got != "one line" {
+		t.Errorf("folded one line = %q", got)
+	}
+}

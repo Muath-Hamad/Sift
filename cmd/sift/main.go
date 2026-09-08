@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -37,8 +38,17 @@ func main() {
 		return
 	}
 
-	if err := run(); err != nil {
+	cfg, err := config.FromEnv()
+	if err != nil {
 		// One sentence, then exit. Config errors already name the variable.
+		fmt.Fprintln(os.Stderr, "sift:", err)
+		os.Exit(1)
+	}
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, cfg, nil); err != nil {
 		fmt.Fprintln(os.Stderr, "sift:", err)
 		os.Exit(1)
 	}
@@ -46,13 +56,10 @@ func main() {
 
 // run is the startup sequence from docs/03-system-architecture.md §3:
 // config → dirs → store → migrate → workers → server, then a graceful
-// stop on SIGTERM/SIGINT that drains the server and the workers.
-func run() error {
-	cfg, err := config.FromEnv()
-	if err != nil {
-		return err
-	}
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
+// stop when ctx ends that drains the server and the workers. ready, when
+// given, is told the address the server is listening on — a test binds
+// port 0 and needs to know what it got.
+func run(ctx context.Context, cfg config.Config, ready func(addr string)) error {
 	slog.Info("starting", "version", version, "config", cfg.String())
 
 	dataDir, err := files.New(cfg.DataDir)
@@ -74,9 +81,6 @@ func run() error {
 		return err
 	}
 	defer db.Close()
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	applied, err := db.Migrate(ctx)
 	if err != nil {
@@ -113,22 +117,26 @@ func run() error {
 		return fmt.Errorf("http setup failed: %v", err)
 	}
 	httpServer := &http.Server{
-		Addr:              cfg.Addr(),
 		Handler:           srv,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+	ln, err := net.Listen("tcp", cfg.Addr())
+	if err != nil {
+		return fmt.Errorf("cannot listen on %s: %v", cfg.Addr(), err)
+	}
+	slog.Info("listening", "addr", ln.Addr().String(), "workers", cfg.ParseWorkers)
+	if ready != nil {
+		ready(ln.Addr().String())
+	}
 
 	errCh := make(chan error, 1)
-	go func() {
-		slog.Info("listening", "addr", cfg.Addr(), "workers", cfg.ParseWorkers)
-		errCh <- httpServer.ListenAndServe()
-	}()
+	go func() { errCh <- httpServer.Serve(ln) }()
 
 	select {
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("cannot listen on %s: %v", cfg.Addr(), err)
+			return fmt.Errorf("the server stopped: %v", err)
 		}
 	case <-ctx.Done():
 		slog.Info("shutting down", "reason", "signal")

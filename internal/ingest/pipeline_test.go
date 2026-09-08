@@ -766,3 +766,64 @@ func TestCopiesInsideOneReportAreWrittenOnce(t *testing.T) {
 		t.Errorf("logs = %+v", logs)
 	}
 }
+
+// TestVerifyIndexesRebuildsWhatIsBroken (task 7.6, §17): the startup
+// sweep leaves a healthy sidecar alone, rebuilds a missing or corrupt
+// one from log.txt, and reports what it checked and rebuilt.
+func TestVerifyIndexesRebuildsWhatIsBroken(t *testing.T) {
+	h := newHarness(t, 1)
+	ctx := context.Background()
+	android := ready(t, h, receiveFile(t, h, mockZip))
+	ios := ready(t, h, receiveFile(t, h, iosMockZip))
+	if checked, rebuilt, err := h.p.VerifyIndexes(ctx); err != nil || checked != 2 || rebuilt != 0 {
+		t.Errorf("healthy sweep: checked %d rebuilt %d err %v", checked, rebuilt, err)
+	}
+	dirA, _ := h.dir.SubmissionDir(android.ID)
+	dirI, _ := h.dir.SubmissionDir(ios.ID)
+	if err := os.Remove(filepath.Join(dirA, "log.idx")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirI, "log.idx"), []byte("not an index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if checked, rebuilt, err := h.p.VerifyIndexes(ctx); err != nil || checked != 2 || rebuilt != 2 {
+		t.Errorf("broken sweep: checked %d rebuilt %d err %v", checked, rebuilt, err)
+	}
+	for _, c := range []struct {
+		dir     string
+		entries uint32
+	}{{dirA, 47}, {dirI, 578}} {
+		ix, err := files.OpenIndex(filepath.Join(c.dir, "log.idx"))
+		if err != nil || ix.Header.Entries != c.entries {
+			t.Errorf("rebuilt index in %s: %v %+v", c.dir, err, ix)
+		}
+	}
+	if checked, rebuilt, err := h.p.VerifyIndexes(ctx); err != nil || checked != 2 || rebuilt != 0 {
+		t.Errorf("sweep after the rebuild: checked %d rebuilt %d err %v", checked, rebuilt, err)
+	}
+	// a log that vanished cannot be rebuilt: the sweep says so and carries on
+	if err := os.Remove(filepath.Join(dirA, "log.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dirA, "log.idx")); err != nil {
+		t.Fatal(err)
+	}
+	if checked, rebuilt, err := h.p.VerifyIndexes(ctx); err == nil || checked != 2 || rebuilt != 0 {
+		t.Errorf("sweep with a missing log: checked %d rebuilt %d err %v", checked, rebuilt, err)
+	}
+}
+
+// TestResultCloseIsSafeTwice: closing an extracted upload releases the
+// archive once and is a no-op after, for text uploads too.
+func TestResultCloseIsSafeTwice(t *testing.T) {
+	for _, path := range []string{mockZip, mockTxt, iosMockZip} {
+		res, err := Extract(path, bothPlatforms(t), DefaultLimits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := res.Close(); err != nil {
+			t.Errorf("%s: first close: %v", path, err)
+		}
+		_ = res.Close()
+	}
+}

@@ -1,10 +1,10 @@
 package web
 
 import (
-	"github.com/Muath-Hamad/sift/internal/auth"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Muath-Hamad/sift/internal/auth"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,7 +21,7 @@ const maxDismissNote = 200
 // submission page, and the same list returned on its own after a toggle,
 // a dismiss or a restore.
 type eventsView struct {
-	Admin bool // the request is the admin's: Dismiss and Restore buttons
+	Admin  bool   // the request is the admin's: Dismiss and Restore buttons
 	ID     string // submission id
 	Events []store.Event
 	Counts store.EventCounts

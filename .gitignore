@@ -7,3 +7,5 @@
 /testdata/gen/out/
 /e2e/out/
 /.claude/
+cover.out
+cover.out.*

@@ -259,7 +259,7 @@ func dict(kv ...any) (map[string]any, error) {
 
 func (s *Server) page(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.renderPage(w, name, pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
+		s.renderPage(w, name, pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 			Title:   pageTitles[name],
 			Nav:     name,
 			Version: s.deps.Version,

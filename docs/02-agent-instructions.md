@@ -67,11 +67,17 @@ Keep packages small and dependency direction one-way: `web → {ingest, analyze}
 
 ## Working rules
 
+**Every piece of work is an issue first.** Nothing starts without a Linear issue that has a Scope and Acceptance. When the owner asks for something the board does not have, create the issue — Source: the owner's words and the date — then start it. No issue, no branch. *(Owner's rule, 2026-09-08.)*
+
+**Pull before you start.** `git checkout main && git pull`, every time, before branching from the issue's `gitBranchName`. A branch from a stale main merges other people's work twice or silently undoes it. *(Owner's rule, 2026-09-08.)*
+
 **Follow the task list.** `04-tasks.md` is ordered. Work one task at a time, in order, unless the owner reorders. Each task has acceptance criteria; a task is done when those criteria pass, not when the code compiles.
 
 **Read the board.** The Linear columns are the state machine. *Backlog*: blocked by a predecessor, do not touch. *Todo*: unblocked; take it only when it is assigned to you or the owner said so. *In Progress*: an agent is on it. **Human Needed**: blocked on a person, for a decision, for an input only a human has (real logs, the zip layout), or for verification of finished work. *Done*. The moment your work needs a human, move the issue to *Human Needed* and write a comment saying exactly what you need and what you finished meanwhile; never wait silently in *In Progress*, and never start an issue that sits in *Human Needed*. Humans clear that column by answering in a comment and moving the issue back to *Todo* or *In Progress*, or to *Done* for a verification. The `needs-decision` and `human-verify` labels say which kind of attention an issue needs; the column says it needs it now.
 
-**Tests are part of the task.** The parser and analyzer are the heart of the product and are pure functions over text — they must have table-driven tests against `testdata/`. HTTP handlers get tests for auth, upload, and the JSON viewer endpoint. Do not ship a task in the parser/analyzer packages without tests.
+**Tests are part of the task — for everything.** The parser and analyzer are the heart of the product and are pure functions over text — they must have table-driven tests against `testdata/`. HTTP handlers get tests for auth, upload, and the JSON viewer endpoint. Every change ships with its tests in the same commit: a new function, handler, template control, rule, migration or configuration variable gets a test that fails without it. `make test` measures coverage across the module and runs `scripts/coverage-gate.sh`; a package under its floor fails the build, and the floors are raised as tests land, never lowered. `make cover-gaps` lists the functions no test reaches. *(Owner's rule, 2026-09-08.)*
+
+**Merge only on a green run.** Chain `make build && make test && make lint` (and `make e2e` when the UI changed) with `&&` in the same command as the merge, so a red suite stops it.
 
 **Use the mock as the oracle.** `testdata/android/debuglog-mock-5.24.7.txt` is a complete, correct sample, and `testdata/ios/` holds its iOS counterpart once it exists. Every section parser must round-trip its own platform's mock. If a parser's output for a mock changes, a test must change with it and the change must be intentional. Neither mock is hand-written to match a grammar — both are real, scrubbed device output.
 
@@ -109,7 +115,8 @@ Keep packages small and dependency direction one-way: `web → {ingest, analyze}
 
 ```
 make build      # CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/sift ./cmd/sift
-make test       # go test ./...
+make test       # go test -coverpkg=./internal/...,./cmd/... -coverprofile=cover.out ./... && scripts/coverage-gate.sh cover.out
+make cover-gaps # the functions no test reaches
 make lint       # go vet ./... && staticcheck ./... (if available)
 make run        # go run ./cmd/sift with .env loaded
 make image      # docker build -t sift:dev .

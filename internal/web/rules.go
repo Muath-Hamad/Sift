@@ -120,7 +120,7 @@ func (s *Server) rulesPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderPage(w, "rules", rulesPageData{
-		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 			Title:   pageTitles["rules"],
 			Nav:     "rules",
 			Version: s.deps.Version,
@@ -199,7 +199,7 @@ func (s *Server) renderPane(w http.ResponseWriter, r *http.Request, editor *rule
 			return
 		}
 		s.renderPage(w, "rules", rulesPageData{
-			pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
+			pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 				Title: pageTitles["rules"], Nav: "rules",
 				Version: s.deps.Version, CSRF: s.csrfFor(r),
 			},

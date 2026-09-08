@@ -1,6 +1,7 @@
 package android
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -176,5 +177,50 @@ func TestEmptyAndNoNewlineAtEOF(t *testing.T) {
 	c, n = runSplit(t, "===== LOGGER =====\n[5.24.7] [main ] 2021-10-05 13:10:04.011 EDT I A: no newline at end")
 	if n != 2 || len(c.logger) != 1 || c.logger[0].Length != len("[5.24.7] [main ] 2021-10-05 13:10:04.011 EDT I A: no newline at end") {
 		t.Errorf("no trailing newline: lines=%d logger=%d", n, len(c.logger))
+	}
+}
+
+// TestJobsRowsThatDoNotParseAreWarnings (task 7.6): a job, constraint or
+// dependency row that is not "k: v | k: v" with its id, or a "None"
+// group, adds a warning and nothing else; a dependency may name its
+// target as dependsOnJobSpecId or dependsOn.
+func TestJobsRowsThatDoNotParseAreWarnings(t *testing.T) {
+	body := `-- Jobs
+id: JOB::a | factoryKey: PushProcessMessageJob | queueKey: q | createTime: 5 | nextRunAttemptTime: 0 | runAttempt: 1 | maxAttempts: -1 | lifespan: 7 | isRunning: true | memoryOnly: false
+this is not a row
+factoryKey: NoIdJob | queueKey: q
+
+-- Constraints
+jobSpecId: JOB::a | factoryKey: NetworkConstraint | memoryOnly: true
+factoryKey: NetworkConstraint | memoryOnly: true
+None
+
+-- Dependencies
+jobSpecId: JOB::a | dependsOnJobSpecId: JOB::b
+jobSpecId: JOB::a | dependsOn: JOB::c
+jobSpecId: JOB::a
+None`
+	st := &prefixState{rep: &parse.Report{}}
+	st.jobs(1, body)
+	rep := st.rep
+	if len(rep.Jobs) != 1 || rep.Jobs[0].ID != "JOB::a" || !rep.Jobs[0].IsRunning || rep.Jobs[0].Lifespan != 7 || rep.Jobs[0].MaxAttempts != -1 {
+		t.Errorf("jobs = %+v", rep.Jobs)
+	}
+	if len(rep.Constraints) != 1 || rep.Constraints[0].JobID != "JOB::a" || !rep.Constraints[0].MemoryOnly {
+		t.Errorf("constraints = %+v", rep.Constraints)
+	}
+	if len(rep.Dependencies) != 2 || rep.Dependencies[0].DependsOn != "JOB::b" || rep.Dependencies[1].DependsOn != "JOB::c" {
+		t.Errorf("dependencies = %+v", rep.Dependencies)
+	}
+	var texts []string
+	for _, w := range rep.Warnings {
+		texts = append(texts, w.Reason)
+	}
+	want := []string{"job row did not parse", "job row did not parse", "constraint row did not parse", "dependency row did not parse"}
+	if fmt.Sprint(texts) != fmt.Sprint(want) {
+		t.Errorf("warnings = %v, want %v", texts, want)
+	}
+	if firstNonEmpty("", "", "x", "y") != "x" || firstNonEmpty() != "" || firstNonEmpty("", "") != "" {
+		t.Error("firstNonEmpty is wrong")
 	}
 }

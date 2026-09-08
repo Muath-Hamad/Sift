@@ -40,7 +40,7 @@ type kvRow struct {
 // is opened rarely and a stale figure would be worse than a stat call.
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	p := settingsPage{
-		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 			Title:   pageTitles["settings"],
 			Nav:     "settings",
 			Version: s.deps.Version,
