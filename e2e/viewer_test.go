@@ -28,7 +28,7 @@ func TestViewerReadsWithoutSigningIn(t *testing.T) {
 	if got := s.path(t); got != "/" {
 		t.Errorf("after signing out in open mode the page is %q, want /", got)
 	}
-	s.mustContain(t, "the list", "Pixel 4a")
+	s.mustContain(t, "the list", "SM-G988B")
 	for _, absent := range []string{`[data-upload-toggle]`, `#upload`, `.row-actions button[aria-label="Delete"]`, `a[href="/rules"]`, `a[href="/settings"]`, `form[action="/logout"]`} {
 		if n := s.num(t, `document.querySelectorAll('`+absent+`').length`); n != 0 {
 			t.Errorf("a viewer's list page has %d of %s", n, absent)
@@ -43,7 +43,7 @@ func TestViewerReadsWithoutSigningIn(t *testing.T) {
 	s.waitSelector(t, "the viewer", "#viewer")
 	s.waitFor(t, "the viewer's rows", `document.querySelectorAll("#viewer .rows .row").length > 0`)
 	heading := strings.TrimSpace(s.str(t, `document.querySelector(".title-row h1").textContent`))
-	if !strings.Contains(heading, "Pixel 4a") {
+	if !strings.Contains(heading, "SM-G988B") {
 		t.Errorf("heading = %q", heading)
 	}
 	for _, absent := range []string{`button[hx-post$="/rescan"]`, `button[hx-get$="/delete-confirm"]`, `#events-tab button[hx-post*="/dismiss"]`} {

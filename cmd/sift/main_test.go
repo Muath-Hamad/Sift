@@ -77,7 +77,7 @@ func TestRunBootsTheWholeService(t *testing.T) {
 
 	// both parsers are registered: each mock becomes a ready submission
 	for _, fixture := range []struct{ path, device string }{
-		{"../../testdata/android/mock-submission.zip", "Pixel 4a"},
+		{"../../testdata/android/mock-submission.zip", "SM-G988B"},
 		{"../../testdata/ios/mock-submission.zip", "iPhone18,1"},
 	} {
 		raw, err := os.ReadFile(fixture.path)
@@ -118,7 +118,7 @@ func TestRunBootsTheWholeService(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
-	if code, body := get("/"); code != 200 || !strings.Contains(body, "Pixel 4a") || !strings.Contains(body, "iPhone18,1") {
+	if code, body := get("/"); code != 200 || !strings.Contains(body, "SM-G988B") || !strings.Contains(body, "iPhone18,1") {
 		t.Errorf("the list does not show both reports (%d)", code)
 	}
 

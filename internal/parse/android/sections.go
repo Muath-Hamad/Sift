@@ -25,6 +25,18 @@ const maxLine = 1 << 20
 // bannerRe is the §6.2 banner; shared with Sniff.
 var bannerRe = regexp.MustCompile(`^={5,} (.+?) ={5,}$`)
 
+// knownSections is every banner title the 5.24.7 export writes, the two
+// streams included (docs/reference/signal-debuglog-anatomy.md §3). The
+// splitter accepts any banner, so a fork's new section still lands in
+// Report.Sections; Sniff accepts only these, because the export's
+// Feedback.txt opens with a "======== FEEDBACK =========" banner of the
+// same shape and is the user's message, not a log.
+var knownSections = map[string]bool{
+	"SYSINFO": true, "JOBS": true, "CONSTRAINTS": true, "CAPABILITIES": true, "LOCAL METRICS": true,
+	"FEATURE FLAGS": true, "PIN STATE": true, "POWER": true, "NOTIFICATIONS": true, "KEY PREFERENCES": true,
+	"PERMISSIONS": true, "TRACE": true, "THREADS": true, "BLOCKED THREADS": true, "LOGCAT": true, "LOGGER": true,
+}
+
 // bannerTitle reports whether s is a banner line and returns its title.
 // A whitespace-only title ("=====  =====") matches the regex but names
 // no section, so it is not a banner; the fuzzer found that one.
@@ -78,7 +90,7 @@ func split(r io.Reader, ev splitEvents) (lines int, err error) {
 		inBody     parse.Section
 		bodyMode   bool
 		loggerSeen bool
-		blankRun   int  // blank lines immediately before this one
+		blankRun   int // blank lines immediately before this one
 		allBlank   = true
 		pending    []parse.Line // blank lines held back in body mode
 	)

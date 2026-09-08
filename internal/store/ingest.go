@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Muath-Hamad/sift/internal/parse"
@@ -293,4 +294,11 @@ func nullIfZero(n int64) any {
 		return nil
 	}
 	return n
+}
+
+// IsDuplicateSHA256 reports whether an InsertSubmission error is the
+// unique index on submissions.sha256 refusing a second row for the same
+// log — the case two concurrent uploads of one file produce.
+func IsDuplicateSHA256(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: submissions.sha256")
 }

@@ -87,11 +87,15 @@ says so if it happens.
    | `bodyText` / `mustContain` | assert on what the page says |
    | `shot` / `stage` | photograph the page always / only under `SIFT_E2E_SHOTS=1` |
 
-4. Assert against the oracle's real numbers. The Android mock is 392 lines
-   and 47 entries: LOGGER has 31 entries (26 I, 3 W, 2 D) starting at line
-   358, LOGCAT has 16 including two buffer markers, and
-   `JOB::b8e2c4d6-…` appears on lines 379, 380 and 385. If those change, a
-   parser changed and the test changes deliberately with it.
+4. Assert against the oracle's real numbers. The Android mock is 1,068
+   lines and 540 entries: LOGGER has 340 entries (24 of them W) starting at
+   line 669, LOGCAT has 200 including two buffer markers, the failing job
+   `JOB::c0d2429f-…` appears on lines 827, 884, 924 and 935, and the
+   built-in rules find six events (the "Job failed" one on line 935). The
+   real export records no jobs, so the related-lines drawer is walked on
+   `testdata/android/synthetic/prefix-rows.txt`, where `JOB::b8e2c4d6-…`
+   has a JOBS row and lines 520–523. If those change, a parser changed and
+   the test changes deliberately with it.
 
 ## Why clicks retry
 

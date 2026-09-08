@@ -48,37 +48,38 @@ func TestLinesAPIOnMock(t *testing.T) {
 	s, c := newPipelineServer(t)
 	id := uploadMock(t, s, c)
 
-	// default: LOGGER, all levels, folded
+	// default: LOGGER, all levels, folded; a page holds 200 of the 340
 	out, code := getLines(t, s, c, id, "section=logger")
-	if code != 200 || out.Total != 31 || out.Matched != 31 || out.Offset != 0 || len(out.Lines) != 31 {
+	if code != 200 || out.Total != 340 || out.Matched != 340 || out.Offset != 0 || len(out.Lines) != 200 {
 		t.Fatalf("logger window: %d total=%d matched=%d n=%d", code, out.Total, out.Matched, len(out.Lines))
 	}
 	first := out.Lines[0]
-	if first.N != 358 || first.E != 16 || first.Lvl != "I" || first.Tag != "ApplicationContext" || first.Thr != "main" || first.Ver != "5.24.7" ||
-		first.TS != "2021-10-05 13:10:04.011 EDT" || first.TSMs != 1633453804011 || first.Msg != "onCreate()" || first.Stack != 0 ||
-		!strings.HasPrefix(first.Raw, "[5.24.7] [main ] 2021-10-05 13:10:04.011 EDT I ApplicationContext: onCreate()") {
+	if first.N != 669 || first.E != 200 || first.Lvl != "I" || first.Tag != "ApplicationContext" || first.Thr != "main" || first.Ver != "5.24.7.37" ||
+		first.TS != "2024-10-23 13:02:28.702 GMT+03:00" || first.TSMs != 1729677748702 || first.Msg != "onCreate()" || first.Stack != 0 ||
+		!strings.HasPrefix(first.Raw, "[5.24.7.37] [main ] 2024-10-23 13:02:28.702 GMT+03:00 I ApplicationContext: onCreate()") {
 		t.Errorf("first item = %+v", first)
 	}
-	if len(out.Tags) == 0 || out.Tags[0] == "" || len(out.Versions) != 1 || out.Versions[0] != "5.24.7" {
+	// the app updated during the log, so the stream carries two versions
+	if len(out.Tags) == 0 || out.Tags[0] == "" || len(out.Versions) != 2 || out.Versions[0] != "5.24.7.37" || out.Versions[1] != "5.24.7.40" {
 		t.Errorf("tags/versions = %v / %v", out.Tags, out.Versions)
 	}
 
-	// levels=W: the 3 folded W entries, the exception first with 4 folded frames
+	// levels=W: the 24 folded W entries; the trace at 924 is the 17th, with 9 folded frames
 	out, _ = getLines(t, s, c, id, "section=logger&levels=W")
-	if out.Matched != 3 || len(out.Lines) != 3 || out.Total != 31 {
+	if out.Matched != 24 || len(out.Lines) != 24 || out.Total != 340 {
 		t.Fatalf("W window: matched=%d n=%d total=%d", out.Matched, len(out.Lines), out.Total)
 	}
-	exc := out.Lines[0]
-	if exc.N != 380 || exc.Stack != 4 || exc.Thr != "25" || exc.Tag != "AttachmentDownloadJob" || !strings.Contains(exc.Msg, "Experienced exception") {
+	exc := out.Lines[16]
+	if exc.N != 924 || exc.Stack != 9 || exc.Thr != "9362" || exc.Tag != "p" || !strings.Contains(exc.Msg, "Encountered a failing exception") {
 		t.Errorf("exception item = %+v", exc)
 	}
-	if out.Lines[1].N != 385 || out.Lines[2].N != 388 {
-		t.Errorf("W items = %d, %d", out.Lines[1].N, out.Lines[2].N)
+	if out.Lines[0].N != 724 || out.Lines[1].N != 743 || out.Lines[17].N != 934 || out.Lines[18].N != 935 {
+		t.Errorf("W items = %d, %d, %d, %d", out.Lines[0].N, out.Lines[1].N, out.Lines[17].N, out.Lines[18].N)
 	}
 
 	// offset counts matched entries, not raw lines
 	out, _ = getLines(t, s, c, id, "section=logger&levels=W&offset=1&limit=1")
-	if out.Matched != 3 || out.Offset != 1 || len(out.Lines) != 1 || out.Lines[0].N != 385 {
+	if out.Matched != 24 || out.Offset != 1 || len(out.Lines) != 1 || out.Lines[0].N != 743 {
 		t.Errorf("offset semantics: %+v", out)
 	}
 	if out.Tags != nil {
@@ -87,12 +88,12 @@ func TestLinesAPIOnMock(t *testing.T) {
 
 	// fold=0 on the stack entry: each frame is its own item
 	out, _ = getLines(t, s, c, id, "section=logger&entry="+itoaT(exc.E)+"&fold=0")
-	if len(out.Lines) != 5 || out.Lines[0].N != 380 || out.Lines[0].Frame || out.Lines[0].Stack != 0 {
+	if len(out.Lines) != 10 || out.Lines[0].N != 924 || out.Lines[0].Frame || out.Lines[0].Stack != 0 {
 		t.Fatalf("unfolded entry: %d items, first %+v", len(out.Lines), out.Lines[0])
 	}
-	for k := 1; k < 5; k++ {
+	for k := 1; k < 10; k++ {
 		it := out.Lines[k]
-		if !it.Frame || it.N != 380+k || it.E != exc.E || it.Tag != "AttachmentDownloadJob" {
+		if !it.Frame || it.N != 924+k || it.E != exc.E || it.Tag != "p" {
 			t.Errorf("frame %d = %+v", k, it)
 		}
 	}
@@ -101,13 +102,13 @@ func TestLinesAPIOnMock(t *testing.T) {
 	}
 
 	// line=N under a filter: the offset is that entry's filtered position
-	out, _ = getLines(t, s, c, id, "section=logger&levels=W&line=385&limit=2")
-	if out.Offset != 1 || len(out.Lines) != 2 || out.Lines[0].N != 385 {
-		t.Errorf("line=385 under W: offset=%d first=%d", out.Offset, out.Lines[0].N)
+	out, _ = getLines(t, s, c, id, "section=logger&levels=W&line=935&limit=2")
+	if out.Offset != 18 || len(out.Lines) != 2 || out.Lines[0].N != 935 {
+		t.Errorf("line=935 under W: offset=%d first=%d", out.Offset, out.Lines[0].N)
 	}
-	out, _ = getLines(t, s, c, id, "section=logger&line=382") // inside the folded entry
-	if out.Offset != 22 || out.Lines[0].N != 380 {
-		t.Errorf("line=382: offset=%d first=%d", out.Offset, out.Lines[0].N)
+	out, _ = getLines(t, s, c, id, "section=logger&line=926") // inside the folded entry
+	if out.Offset != 225 || out.Lines[0].N != 924 {
+		t.Errorf("line=926: offset=%d first=%d", out.Offset, out.Lines[0].N)
 	}
 	if _, code := getLines(t, s, c, id, "section=logger&line=5"); code != 404 {
 		t.Errorf("line in the prefix = %d, want 404", code)
@@ -115,27 +116,37 @@ func TestLinesAPIOnMock(t *testing.T) {
 
 	// logcat: markers as lvl M, pid/tid thread column
 	out, _ = getLines(t, s, c, id, "section=logcat")
-	if out.Total != 16 || len(out.Lines) != 16 || out.Lines[0].Lvl != "M" || out.Lines[0].Msg != "--------- beginning of system" {
+	if out.Total != 200 || len(out.Lines) != 200 || out.Lines[0].Lvl != "M" || out.Lines[0].Msg != "--------- beginning of main" {
 		t.Fatalf("logcat: total=%d first=%+v", out.Total, out.Lines[0])
 	}
-	if it := out.Lines[1]; it.Thr != " 1204  1290" || it.Tag != "ActivityTaskManager" || it.TS != "10-05 13:18:02.114" || it.Lvl != "I" {
+	if it := out.Lines[1]; it.Thr != " 6572  6572" || it.Tag != "com.example.app" || it.TS != "10-23 13:02:28.499" || it.Lvl != "I" {
 		t.Errorf("logcat item = %+v", it)
+	}
+	// the 56 lines whose tag the app's scrubber ate keep their own time and level
+	scrubbed := 0
+	for _, it := range out.Lines {
+		if it.Tag == "V...@..." {
+			scrubbed++
+		}
+	}
+	if scrubbed != 56 {
+		t.Errorf("logcat items under the scrubbed ViewRootImpl tag = %d, want 56", scrubbed)
 	}
 
 	// tag, thread, version filters
-	if out, _ = getLines(t, s, c, id, "section=logger&tags=JobRunner"); out.Matched != 3 || out.Lines[0].N != 370 || out.Lines[2].N != 385 {
+	if out, _ = getLines(t, s, c, id, "section=logger&tags=JobRunner"); out.Matched != 57 || out.Lines[0].N != 740 || out.Lines[2].N != 743 {
 		t.Errorf("tags=JobRunner: matched=%d lines=%d", out.Matched, len(out.Lines))
 	}
-	if out, _ = getLines(t, s, c, id, "section=logger&thread=25"); out.Matched != 3 {
-		t.Errorf("thread=25 matched %d", out.Matched)
+	if out, _ = getLines(t, s, c, id, "section=logger&thread=9362"); out.Matched != 30 {
+		t.Errorf("thread=9362 matched %d", out.Matched)
 	}
-	if out, _ = getLines(t, s, c, id, "section=logger&version=5.24.7"); out.Matched != 31 {
+	if out, _ = getLines(t, s, c, id, "section=logger&version=5.24.7.37"); out.Matched != 288 {
 		t.Errorf("version matched %d", out.Matched)
 	}
 	if out, _ = getLines(t, s, c, id, "section=logger&version=0.0.0"); out.Matched != 0 || len(out.Lines) != 0 {
 		t.Errorf("unknown version matched %d", out.Matched)
 	}
-	if out, _ = getLines(t, s, c, id, "section=logger&levels=W&tags=SignalWebSocket"); out.Matched != 1 || out.Lines[0].N != 388 {
+	if out, _ = getLines(t, s, c, id, "section=logger&levels=W&tags=EmojiFiles"); out.Matched != 2 || out.Lines[0].N != 724 || out.Lines[1].N != 1063 {
 		t.Errorf("combined filters: %+v", out)
 	}
 
@@ -164,14 +175,14 @@ func TestLinesAPIRebuildsAMissingIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, code := getLines(t, s, c, id, "section=logger&levels=W")
-	if code != 200 || out.Matched != 3 {
+	if code != 200 || out.Matched != 24 {
 		t.Fatalf("after deleting the index: %d matched=%d", code, out.Matched)
 	}
 	if _, err := os.Stat(idx); err != nil {
 		t.Error("index not rebuilt on disk")
 	}
 	os.WriteFile(idx, []byte("garbage"), 0o600)
-	if out, code := getLines(t, s, c, id, "section=logcat"); code != 200 || out.Total != 16 {
+	if out, code := getLines(t, s, c, id, "section=logcat"); code != 200 || out.Total != 200 {
 		t.Errorf("after corrupting the index: %d total=%d", code, out.Total)
 	}
 }
@@ -195,7 +206,7 @@ func TestLinesAPILargeFileLatency(t *testing.T) {
 		t.Skip("large-file check")
 	}
 	s, c := newPipelineServer(t)
-	raw, _ := os.ReadFile("../../testdata/android/debuglog-mock-5.24.7.txt")
+	raw, _ := os.ReadFile("../../testdata/android/debuglog-mock-5.24.7.40.txt")
 	i := bytes.Index(raw, []byte("========= LOGGER =========="))
 	var big bytes.Buffer
 	big.Write(raw[:i])

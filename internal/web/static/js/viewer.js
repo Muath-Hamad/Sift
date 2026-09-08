@@ -387,7 +387,9 @@ export class Viewer {
   }
 
   render() {
-    if (!this.pages.size) return;
+    // with no page yet but a known total (a jump that ran ahead of the
+    // first page) the spacers are still sized and the pages requested
+    if (!this.pages.size && !this.matched) return;
     const viewH = this.root.clientHeight;
     const scrollTop = this.root.scrollTop;
     let first = Math.max(0, Math.floor(scrollTop / ROW) - OVERSCAN);
@@ -405,6 +407,13 @@ export class Viewer {
       Promise.all(missing.map((pi) => this.loadPage(pi))).then(() => this.schedule()).catch((err) => this.showError(err));
     }
 
+    // Rebuilding the rows drops the focused id token with them; a Tab that
+    // reached it would then start over from the top of the grid (a real
+    // keyboard trap on a long log). Remember it by line and value and put
+    // focus back on its replacement, or on the grid if it scrolled away.
+    const active = document.activeElement;
+    const keep = active && active.dataset && active.dataset.idToken !== undefined && this.body.contains(active)
+      ? { n: active.closest(".row")?.dataset.n, token: active.dataset.idToken } : null;
     this.body.textContent = "";
     let rendered = 0;
     for (let i = first; i < last; i++) {
@@ -414,6 +423,10 @@ export class Viewer {
       rendered++;
       const frames = this.expanded.get(i);
       if (frames) for (const f of frames) { this.body.appendChild(this.row(f, i, true)); rendered++; }
+    }
+    if (keep) {
+      const again = keep.n ? this.body.querySelector(`.row[data-n="${keep.n}"] [data-id-token="${CSS.escape(keep.token)}"]`) : null;
+      (again || this.root).focus({ preventScroll: true });
     }
     const totalRows = this.matched + [...this.expanded.values()].reduce((a, l) => a + l.length, 0);
     this.top.style.height = (first + this.extraBefore(first)) * ROW + "px";
@@ -670,10 +683,17 @@ export class Viewer {
       const data = await this.fetchJSON("lines", this.params({ line: n, limit: PAGE, fold: 1 }));
       const off = data.offset ?? 0;
       const pi = Math.floor(off / PAGE);
-      // the response is a window starting at `off`; store it as a page only if aligned
-      if (off % PAGE === 0) { this.pages.set(pi, data.lines || []); this.matched = data.matched ?? this.matched; }
+      // the response is a window starting at `off`; store it as a page only
+      // if aligned, but take the total either way: before the first page has
+      // landed the scroll area is sized by `matched`, and a jump that runs
+      // ahead of it (?line=N on a fresh page) would otherwise scroll nowhere
+      if (off % PAGE === 0) this.pages.set(pi, data.lines || []);
+      this.matched = data.matched ?? this.matched;
       this.cursor = off;
       this.selected.clear(); this.selected.add(off); this.anchor = off;
+      // render first: the spacers it sizes are what makes the scroll area
+      // tall enough for the jump, and on a fresh page nothing has drawn yet
+      this.render();
       this.scrollToEntry(off, true);
       this.render();
       if (focus) this.root.focus({ preventScroll: true });

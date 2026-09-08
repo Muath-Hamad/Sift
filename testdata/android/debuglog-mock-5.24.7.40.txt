@@ -1,0 +1,1068 @@
+========= SYSINFO =========
+Time          : 1729677928403
+Manufacturer  : samsung
+Model         : SM-G988B
+Product       : z3sxxx
+Screen        : 1080x2326, xxxhdpi (480), 120.00 hz
+Font Scale    : 0.9
+Android       : 13 (G988BXXSLHXG1, TP1A.220624.014.G988BXXSLHXG1)
+ABIs          : arm64-v8a, armeabi-v7a, armeabi
+Memory        : 60M (14.84% free, 512M max)
+Memclass      : 256
+MemInfo       : availMem: 5541 mb, totalMem: 10901 mb, threshold: 216 mb, lowMemory: false
+OS Host       : buildhost
+RecipientId   : RecipientId::1
+UUID          : ********-****-****-****-**********f0
+Censored      : false
+Play Services : true
+FCM           : true
+BkgRestricted : false
+Locale        : en_US
+Linked Devices: false
+First Version : 9302
+Days Installed: 265
+Build Variant : unsetProdRelease
+Emoji Version : None
+App           : App Chats 5.24.7.40 (9309, 930900) (52cc5a8ef) 
+Package       : com.example.app (AbCdEfGhIjK)
+
+
+
+========== JOBS ===========
+-- Jobs
+None
+
+-- Constraints
+None
+
+-- Dependencies
+None
+
+
+
+======= CONSTRAINTS =======
+CellServiceConstraint         : true
+NetworkConstraint             : true
+NetworkOrCellServiceConstraint: true
+ChargingConstraint            : false
+WebsocketDrainedConstraint    : true
+NotInCallConstraint           : true
+AutoDownloadEmojiConstraint   : true
+SqlCipherMigrationConstraint  : true
+
+
+
+====== CAPABILITIES =======
+-- Local
+GV2                : true
+GV1 Migration      : true
+Sender Key         : true
+Announcement Groups: true
+Change Number      : false
+
+-- Global
+GV2                : SUPPORTED
+GV1 Migration      : SUPPORTED
+Sender Key         : SUPPORTED
+Announcement Groups: SUPPORTED
+Change Number      : NOT_SUPPORTED
+
+
+
+====== LOCAL METRICS ======
+cold-start-other
+  count: 2
+  p50: 143
+  p90: 143
+  p99: 143
+    application-create
+      p50: 115
+      p90: 115
+      p99: 115
+    render
+      p50: 14
+      p90: 14
+      p99: 14
+    start-activity
+      p50: 14
+      p90: 14
+      p99: 14
+
+
+conversation-open
+  count: 6
+  p50: 164
+  p90: 194
+  p99: 194
+    data-loaded
+      p50: 135
+      p90: 157
+      p99: 157
+    render
+      p50: 21
+      p90: 32
+      p99: 32
+
+
+group-message-send
+  count: 1
+  p50: 206
+  p90: 206
+  p99: 206
+    db-insert
+      p50: 21
+      p90: 21
+      p99: 21
+    job-enqueue
+      p50: 12
+      p90: 12
+      p99: 12
+    job-post-network
+      p50: 2
+      p90: 2
+      p99: 2
+    network
+      p50: 155
+      p90: 155
+      p99: 155
+    ui-update
+      p50: 16
+      p90: 16
+      p99: 16
+
+
+
+====== FEATURE FLAGS ======
+-- Memory
+
+-- Current Disk
+
+-- Pending Disk
+
+-- Forced
+None
+
+
+
+======== PIN STATE ========
+State: pin_opt_out
+Last Successful Reminder Entry: 0
+Next Reminder Interval: 21600000
+ReglockV1: false
+ReglockV2: false
+Signal PIN: false
+Opted Out: true
+Last Creation Failed: false
+Needs Account Restore: false
+PIN Required at Registration: true
+Registration Complete: true
+
+
+
+========== POWER ==========
+Current bucket: Active
+Highest bucket: Active
+Lowest bucket : Active
+
+Wed Oct 23 13:02:29 GMT+03:00 2024: Bucket Change: Active
+
+
+
+====== NOTIFICATIONS ======
+Message notifications: true
+Call notifications   : true
+New contact alerts   : false
+In-chat sounds       : true
+Repeat alerts        : 0
+Notification display : none
+
+-- locked_status_v2
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- messages_1
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : true
+shouldShowLights    : true
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- app_updates
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- other_v3
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : true
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- backups_v2
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- calls_v3
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- voice_notes
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- failures
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- join_events
+importance          : DEFAULT (3)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+
+
+===== KEY PREFERENCES =====
+Screen Lock          : true
+Screen Lock Timeout  : 60
+Password Disabled    : true
+WiFi SMS             : false
+Default SMS          : false
+Prefer Contact Photos: false
+Call Bandwidth Mode  : HIGH_ALWAYS
+Client Deprecated    : false
+Push Registered      : true
+Unauthorized Received: false
+self.isRegistered()  : true
+Thread Trimming      : Disabled
+
+
+
+======= PERMISSIONS =======
+android.permission.ACCESS_COARSE_LOCATION: NO
+android.permission.ACCESS_FINE_LOCATION: NO
+android.permission.ACCESS_NETWORK_STATE: YES
+android.permission.ACCESS_NOTIFICATION_POLICY: YES
+android.permission.ACCESS_WIFI_STATE: YES
+android.permission.AUTHENTICATE_ACCOUNTS: YES
+android.permission.BLUETOOTH: YES
+android.permission.BLUETOOTH_ADVERTISE: YES
+android.permission.BLUETOOTH_CONNECT: YES
+android.permission.BLUETOOTH_SCAN: YES
+android.permission.BROADCAST_STICKY: YES
+android.permission.BROADCAST_WAP_PUSH: NO
+android.permission.CALL_PHONE: NO
+android.permission.CAMERA: YES
+android.permission.CHANGE_NETWORK_STATE: YES
+android.permission.CHANGE_WIFI_STATE: YES
+android.permission.DISABLE_KEYGUARD: YES
+android.permission.DOWNLOAD_WITHOUT_NOTIFICATION: YES
+android.permission.FOREGROUND_SERVICE: YES
+android.permission.GET_ACCOUNTS: NO
+android.permission.INTERNET: YES
+android.permission.MODIFY_AUDIO_SETTINGS: YES
+android.permission.POST_NOTIFICATIONS: YES
+android.permission.RAISED_THREAD_PRIORITY: NO
+android.permission.READ_APP_BADGE: NO
+android.permission.READ_CALENDAR: NO
+android.permission.READ_CALL_STATE: NO
+android.permission.READ_EXTERNAL_STORAGE: YES
+android.permission.READ_MEDIA_AUDIO: YES
+android.permission.READ_MEDIA_IMAGES: YES
+android.permission.READ_MEDIA_VIDEO: YES
+android.permission.READ_PHONE_NUMBERS: YES
+android.permission.READ_PHONE_STATE: YES
+android.permission.READ_PROFILE: YES
+android.permission.READ_SMS: NO
+android.permission.READ_SYNC_SETTINGS: YES
+android.permission.RECEIVE_BOOT_COMPLETED: YES
+android.permission.RECEIVE_MMS: NO
+android.permission.RECEIVE_SMS: NO
+android.permission.RECORD_AUDIO: YES
+android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: YES
+android.permission.REQUEST_INSTALL_PACKAGES: NO
+android.permission.SET_WALLPAPER: YES
+android.permission.USE_BIOMETRIC: YES
+android.permission.USE_CREDENTIALS: YES
+android.permission.USE_FINGERPRINT: YES
+android.permission.USE_FULL_SCREEN_INTENT: YES
+android.permission.VIBRATE: YES
+android.permission.WAKE_LOCK: YES
+android.permission.WRITE_CALENDAR: NO
+android.permission.WRITE_EXTERNAL_STORAGE: YES
+android.permission.WRITE_PROFILE: YES
+android.permission.WRITE_SYNC_SETTINGS: YES
+com.anddoes.launcher.permission.UPDATE_COUNT: NO
+com.google.android.c2dm.permission.RECEIVE: YES
+com.htc.launcher.permission.READ_SETTINGS: NO
+com.htc.launcher.permission.UPDATE_SHORTCUT: NO
+com.huawei.android.launcher.permission.CHANGE_BADGE: NO
+com.huawei.android.launcher.permission.READ_SETTINGS: NO
+com.huawei.android.launcher.permission.WRITE_SETTINGS: NO
+com.majeur.launcher.permission.UPDATE_BADGE: NO
+com.oppo.launcher.permission.READ_SETTINGS: NO
+com.oppo.launcher.permission.WRITE_SETTINGS: NO
+com.sec.android.provider.badge.permission.READ: YES
+com.sec.android.provider.badge.permission.WRITE: NO
+com.sonyericsson.home.permission.BROADCAST_BADGE: NO
+com.sonymobile.home.permission.PROVIDER_INSERT_BADGE: NO
+me.everything.badger.permission.BADGE_COUNT_READ: NO
+me.everything.badger.permission.BADGE_COUNT_WRITE: NO
+com.example.app.ACCESS_SECRETS: YES
+
+
+
+========= THREADS =========
+[2] main
+[9330] Signal Catcher
+[9331] HeapTaskDaemon
+[9332] ReferenceQueueDaemon
+[9333] FinalizerDaemon
+[9334] FinalizerWatchdogDaemon
+[9335] Jit thread pool worker thread 0
+[9336] binder:8058_1
+[9337] binder:8058_2
+[9339] binder:8058_3
+[9340] Profile Saver
+[9342] queued-work-looper-data
+[9345] pool-3-thread-1
+[9346] Firebase-Messaging-Init
+[9347] Firebase-Messaging-Topics-Io
+[9351] signal-logger
+[9353] signal-bounded-0
+[9355] signal-bounded-1
+[9356] InAppScheduler
+[9357] signal-JobManager
+[9358] MessageRetrievalService
+[9359] signal-bounded-2
+[9361] signal-bounded-3
+[9362] RevealableMessageManager
+[9363] PendingRetryReceiptManager
+[9364] RenderThread
+[9368] queued-work-looper
+[9369] pool-10-thread-1
+[9370] signal-JobRunner-1
+[9371] signal-JobRunner-2
+[9372] pool-11-thread-1
+[9373] signal-JobRunner-3
+[9374] RxSchedulerPurge-1
+[9375] signal-JobRunner-4
+[9376] signal-JobRunner-5
+[9377] signal-JobRunner-6
+[9378] hwuiTask0
+[9379] hwuiTask1
+[9386] MessengerIpcClient
+[9387] OkHttp ConnectionPool
+[9388] Okio Watchdog
+[9391] Firebase-Messaging-Task
+[9392] OkHttp ConnectionPool
+[9393] RxSingleScheduler-1
+[9395] signal-notifier
+[9396] OkHttp ConnectionPool
+[9397] queued-work-looper-data
+[9398] pool-16-thread-1
+[9399] glide-active-resources
+[9400] Thread-4
+[9402] binder:8058_4
+[9405] pool-18-thread-2
+[9406] glide-disk-cache-thread-0
+[9407] ExoPlayer:FrameReleaseChoreographer
+[9409] WifiManagerThread
+[9410] binder:8058_5
+[9414] pool-22-thread-1
+[9416] pool-17-thread-1
+[9417] process reaper
+[9418] glide-source-thread-0
+[9420] pool-17-thread-2
+[9421] binder:8058_6
+[9422] pool-23-thread-1
+[9424] glide-source-thread-1
+[9426] pool-24-thread-1
+[9429] pool-25-thread-1
+[9431] OkHttp ConnectionPool
+[9432] binder:8058_7
+[9433] binder:8058_8
+[9434] binder:8058_9
+[9439] pool-27-thread-1
+[9455] pool-28-thread-1
+[9460] signal-bounded-io-18
+[9465] OkHttp ConnectionPool
+[9467] Thread-6
+[9468] binder:8058_A
+[9469] binder:8058_B
+[9470] InsetsAnimations
+[9471] signal-messages-0
+[9474] glide-source-thread-2
+[9475] glide-source-thread-3
+[9477] binder:8058_C
+[9478] binder:8058_D
+[9479] binder:8058_E
+[9480] binder:8058_F
+[9499] pool-29-thread-1
+[9510] pool-31-thread-1
+[9514] binder:8058_10
+[9516] OkHttp https://***.sa:5600/...
+[9520] Thread-8
+[9521] OkHttp WebSocket https://***.sa:5600/...
+[9524] AsyncTask #7
+[9525] signal-FixedSizePagingController
+[9526] signal-unbounded-2
+
+
+
+===== BLOCKED THREADS =====
+None
+
+
+
+========= LOGCAT ==========
+--------- beginning of main
+10-23 13:02:28.499  6572  6572 I com.example.app: Using CollectorTypeCC GC.
+10-23 13:02:28.502  6572  6572 E com.example.app: Not starting debugger since process cannot load the jdwp agent.
+10-23 13:02:28.508  6572  6572 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+10-23 13:02:28.511  6572  6572 D ActivityThread: setConscryptValidator
+10-23 13:02:28.511  6572  6572 D ActivityThread: setConscryptValidator - put
+10-23 13:02:28.532  6572  6572 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10423; state: DISABLED
+10-23 13:02:28.539  6572  6572 D nativeloader: Configuring clns-4 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=30, uses_libraries=ALL, library_path=/data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64:/data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/com.example.app
+10-23 13:02:28.539  6572  6572 D nativeloader: Extending system_exposed_libraries: libhumantracking.arcsoft.so:libPortraitDistortionCorrection.arcsoft.so:libPortraitDistortionCorrectionCali.arcsoft.so:libface_landmark.arcsoft.so:libFacialStickerEngine.arcsoft.so:libveengine.arcsoft.so:lib_pet_detection.arcsoft.so:liballinfocus.arcsoft.so:libhigh_res.arcsoft.so:libimage_enhancement.arcsoft.so:libsuperresolution.arcsoft.so:libobjectcapture.arcsoft.so:libobjectcapture_jni.arcsoft.so:libobjectcapture_jni.arcsoft.so:libFacialAttributeDetection.arcsoft.so:libBeauty_v4.camera.samsung.so:libexifa.camera.samsung.so:libjpega.camera.samsung.so:libOpenCv.camera.samsung.so:libVideoClassifier.camera.samsung.so:libtensorflowLite.dynamic_viewing.camera.samsung.so:libImageScreener.camera.samsung.so:libMyFilter.camera.samsung.so:libtflite2.myfilters.camera.samsung.so:libHIDTSnapJNI.camera.samsung.so:libSmartScan.camera.samsung.so:libRectify.camera.samsung.so:libDocRectifyWrapper.camera.samsung.so:libUltraWideDistortionCorrection.camera.samsung.so:libWideDistortionCorrecti
+10-23 13:02:28.557  6572  6572 D nativeloader: Configuring clns-5 for other apk /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/base.apk. target_sdk_version=30, uses_libraries=, library_path=/data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64:/data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/com.example.app
+10-23 13:02:28.557  6572  6572 D nativeloader: Extending system_exposed_libraries: libhumantracking.arcsoft.so:libPortraitDistortionCorrection.arcsoft.so:libPortraitDistortionCorrectionCali.arcsoft.so:libface_landmark.arcsoft.so:libFacialStickerEngine.arcsoft.so:libveengine.arcsoft.so:lib_pet_detection.arcsoft.so:liballinfocus.arcsoft.so:libhigh_res.arcsoft.so:libimage_enhancement.arcsoft.so:libsuperresolution.arcsoft.so:libobjectcapture.arcsoft.so:libobjectcapture_jni.arcsoft.so:libobjectcapture_jni.arcsoft.so:libFacialAttributeDetection.arcsoft.so:libBeauty_v4.camera.samsung.so:libexifa.camera.samsung.so:libjpega.camera.samsung.so:libOpenCv.camera.samsung.so:libVideoClassifier.camera.samsung.so:libtensorflowLite.dynamic_viewing.camera.samsung.so:libImageScreener.camera.samsung.so:libMyFilter.camera.samsung.so:libtflite2.myfilters.camera.samsung.so:libHIDTSnapJNI.camera.samsung.so:libSmartScan.camera.samsung.so:libRectify.camera.samsung.so:libDocRectifyWrapper.camera.samsung.so:libUltraWideDistortionCorrection.camera.samsung.so:libWideDistortionCorrecti
+10-23 13:02:28.565  6572  6572 D nativeloader: Load libframework-connectivity-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity.jar: ok
+10-23 13:02:28.572  6572  6572 V GraphicsEnvironment: ANGLE Developer option for 'com.example.app' set to: 'default'
+10-23 13:02:28.572  6572  6572 V GraphicsEnvironment: ANGLE GameManagerService for com.example.app: false
+10-23 13:02:28.572  6572  6572 V GraphicsEnvironment: App is not on the allowlist for updatable production driver.
+10-23 13:02:28.576  6572  6572 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+10-23 13:02:28.577  6572  6572 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+10-23 13:02:28.581  6572  6572 I MultiDex: VM with version 2.1.0 has multidex support
+10-23 13:02:28.581  6572  6572 I MultiDex: Installing application
+10-23 13:02:28.581  6572  6572 I MultiDex: VM has multidex support, MultiDex support library is disabled.
+10-23 13:02:28.585  6572  6572 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10423; state: DISABLED
+10-23 13:02:28.585  6572  6572 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+10-23 13:02:28.588  6572  6572 I FirebaseInitProvider: FirebaseApp initialization successful
+10-23 13:02:28.649  6572  6572 D nativeloader: Load /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64/libaesgcm.so using ns clns-5 from class loader (caller=base.apk!classes3.dex): ok
+10-23 13:02:28.682  6572  6572 D nativeloader: Load /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64/libconscrypt_jni.so using ns clns-5 from class loader (caller=base.apk!classes3.dex): ok
+10-23 13:02:28.682  6572  6572 V NativeCrypto: Registering org/conscrypt/NativeCrypto's 284 native methods...
+10-23 13:02:28.687  6572  6572 D nativeloader: Load /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64/libsqlcipher.so using ns clns-5 from class loader (caller=base.apk!classes3.dex): ok
+10-23 13:02:28.708  6572  6572 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.709  6572  6614 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.723  6572  6572 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.729  6572  6614 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.729  6572  6572 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.733  6572  6614 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.753  6572  6617 D CompatibilityChangeReporter: Compat change id reported: 147600208; UID 10423; state: ENABLED
+10-23 13:02:28.758  6572  6616 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.759  6572  6572 D CallManager: Loading ringrtc library
+10-23 13:02:28.761  6572  6572 D nativeloader: Load /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64/libringrtc.so using ns clns-5 from class loader (caller=base.apk!classes3.dex): ok
+10-23 13:02:28.762  6572  6619 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.763  6572  6572 I org.webrtc.Logging: NativeLibrary: Loading native library: jingle_peerconnection_so
+10-23 13:02:28.776  6572  6572 W com.example.app: Accessing hidden field Ljava/util/Collections$SynchronizedCollection;->mutex:Ljava/lang/Object; (max-target-o, reflection, denied)
+10-23 13:02:28.776  6572  6572 W com.example.app: Accessing hidden method Ljava/util/Collections$SynchronizedSet;-><init>(Ljava/util/Set;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+10-23 13:02:28.776  6572  6572 W com.example.app: Accessing hidden method Ljava/util/Collections$SynchronizedCollection;-><init>(Ljava/util/Collection;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+10-23 13:02:28.788  6572  6625 D OpenGLRenderer: RenderThread::requireGlContext()
+10-23 13:02:28.797  6572  6616 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.799  6572  6619 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.800  6572  6621 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10423; state: DISABLED
+10-23 13:02:28.812  6572  6616 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.813  6572  6572 I DecorView: [INFO] isPopOver=false config=true
+10-23 13:02:28.813  6572  6572 I DecorView: updateCaptionType: isFloating=false isApplication=true hasWindowDecorCaption=false t...@...
+10-23 13:02:28.813  6572  6572 D DecorView: setCaptionType = 0, this = D...@...
+10-23 13:02:28.815  6572  6572 I DecorView: getCurrentDensityDpi: from real metrics. densityDpi=480 msg=resources_loaded
+10-23 13:02:28.815  6572  6572 I DecorView: setWindowBackground: isPopOver=false color=ff121212 d...@...
+10-23 13:02:28.817  6572  6610 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.817  6572  6619 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.827  6572  6627 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.828  6572  6625 D OpenGLRenderer: RenderThread::setGrContext()
+10-23 13:02:28.838  6572  6572 I DecorView: [INFO] isPopOver=false config=true
+10-23 13:02:28.838  6572  6572 I DecorView: updateCaptionType: isFloating=false isApplication=true hasWindowDecorCaption=false t...@...
+10-23 13:02:28.838  6572  6572 D DecorView: setCaptionType = 0, this = D...@...
+10-23 13:02:28.839  6572  6572 I DecorView: getCurrentDensityDpi: from real metrics. densityDpi=480 msg=resources_loaded
+10-23 13:02:28.839  6572  6572 I DecorView: setWindowBackground: isPopOver=false color=ff121212 d...@...
+10-23 13:02:28.840  6572  6630 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.842  6572  6572 D CompatibilityChangeReporter: Compat change id reported: 210923482; UID 10423; state: DISABLED
+10-23 13:02:28.842  6572  6572 D CompatibilityChangeReporter: Compat change id reported: 37756858; UID 10423; state: ENABLED
+10-23 13:02:28.852  6572  6615 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.856  6572  6610 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.858  6572  6572 I MSHandlerLifeCycle: check: return. pkg=com.example.app parent=null callers=com.android.internal.policy.DecorView.setVisibility:4412 android.app.ActivityThread.handleResumeActivity:5476 android.app.servertransaction.ResumeActivityItem.execute:54 android.app.servertransaction.ActivityTransactionItem.execute:45 android.app.servertransaction.TransactionExecutor.executeLifecycleState:176 
+10-23 13:02:28.858  6572  6572 I MSHandlerLifeCycle: removeMultiSplitHandler: no exist. d...@...
+10-23 13:02:28.863  6572  6625 D NativeCustomFrequencyManager: [NativeCFMS] BpCustomFrequencyManager::BpCustomFrequencyManager()
+10-23 13:02:28.865  6572  6572 I DecorView: notifyKeepScreenOnChanged: keepScreenOn=false
+10-23 13:02:28.867  6572  6572 D InsetsController: onStateChanged: InsetsState: {mDisplayFrame=Rect(0, 0 - 1080, 2400), mDisplayCutout=DisplayCutout{insets=Rect(0, 74 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(691, 0 - 749, 74), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1440 physicalDisplayHeight=3200 density={2.625} cutoutSpec={M 0,0 H -11.14285714285714 V 28.28571428571429 H 11.14285714285714 V 0 H 0 Z @dp} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=72, center=Point(72, 72)}, RoundedCorner{position=TopRight, radius=72, center=Point(1008, 72)}, RoundedCorner{position=BottomRight, radius=72, center=Point(1008, 2328)}, RoundedCorner{position=BottomLeft, radius=72, center=Point(72, 2328)}]}  mRoundedCornerFrame=Rect(0, 0 - 1080, 2400), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(948, 0 - 1080, 74) rotation=0}, mSources= { InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,2400][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_GESTURES, mFrame=[0,0][0,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_GESTURES, mFrame=[1080,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_MANDATORY_GESTURES, mFrame=[0,0][1080,110], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_MANDATORY_GESTURES, mFrame=[0,2325][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_DISPLAY_CUTOUT, mFrame=[0,0][-100000,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_DISPLAY_CUTOUT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_DISPLAY_CUTOUT, mFrame=[100000,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_DISPLAY_CUTOUT, mFrame=[0,100000][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_TAPPABLE_ELEMENT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_TAPPABLE_ELEMENT, mFrame=[0,0][0,0], mVisible=true, mInsetsRoundedCornerFrame=false} } host=com.example.app/org.thoughtcrime.securesms.PassphrasePromptActivity from=android.view.ViewRootImpl.setView:1732
+10-23 13:02:28.868  6572  6572 I V...@... setView = c...@... TM=true
+10-23 13:02:28.870  6572  6572 I MSHandlerLifeCycle: removeMultiSplitHandler: no exist. d...@...
+10-23 13:02:28.882  6572  6572 I V...@... performTraversals params={(0,0)(fillxfill) sim={adjust=pan forwardNavigation} ty=BASE_APPLICATION wanim=0x1030309
+10-23 13:02:28.882  6572  6572 I V...@...   fl=89812100
+10-23 13:02:28.882  6572  6572 I V...@...   pfl=12020040
+10-23 13:02:28.882  6572  6572 I V...@...   vsysui=300
+10-23 13:02:28.882  6572  6572 I V...@...   bhv=DEFAULT
+10-23 13:02:28.882  6572  6572 I V...@...   fitSides= naviIconColor=0}
+10-23 13:02:28.882  6572  6572 I V...@... performTraversals mFirst=true windowShouldResize=true viewVisibilityChanged=false mForceNextWindowRelayout=false params={(0,0)(fillxfill) sim={adjust=pan forwardNavigation} ty=BASE_APPLICATION wanim=0x1030309
+10-23 13:02:28.882  6572  6572 I V...@...   fl=89812100
+10-23 13:02:28.882  6572  6572 I V...@...   pfl=12020040
+10-23 13:02:28.882  6572  6572 I V...@...   vsysui=300
+10-23 13:02:28.882  6572  6572 I V...@...   bhv=DEFAULT
+10-23 13:02:28.882  6572  6572 I V...@...   fitSides= naviIconColor=0}
+10-23 13:02:28.888  6572  6572 I V...@... updateBlastSurfaceIfNeeded mBlastBufferQueue=null isSameSurfaceControl=false
+10-23 13:02:28.888  6572  6572 I BLASTBufferQueue: new BLASTBufferQueue, mName= V...@... mNativeObject= 0x6ee24f6cb0 sc.mNativeObject= 0x6e72556220 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:2909 android.view.ViewRootImpl.relayoutWindow:9847 android.view.ViewRootImpl.performTraversals:3884 android.view.ViewRootImpl.doTraversal:3116 android.view.ViewRootImpl$TraversalRunnable.run:10885 android.view.Choreographer$CallbackRecord.run:1301 android.view.Choreographer$CallbackRecord.run:1309 android.view.Choreographer.doCallbacks:923 android.view.Choreographer.doFrame:852 android.view.Choreographer$FrameDisplayEventReceiver.run:1283 
+10-23 13:02:28.888  6572  6572 I BLASTBufferQueue: update, w= 1080 h= 2400 mName = V...@... mNativeObject= 0x6ee24f6cb0 sc.mNativeObject= 0x6e72556220 format= -1 caller= android.graphics.BLASTBufferQueue.<init>:84 android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:2909 android.view.ViewRootImpl.relayoutWindow:9847 android.view.ViewRootImpl.performTraversals:3884 android.view.ViewRootImpl.doTraversal:3116 android.view.ViewRootImpl$TraversalRunnable.run:10885 
+10-23 13:02:28.889  6572  6572 I V...@... Relayout returned: old=(0,0,1080,2400) new=(0,0,1080,2400) req=(1080,2400)0 dur=6 res=0x3 s={true 0x6f72517000} ch=true seqId=0
+10-23 13:02:28.890  6572  6644 D nativeloader: Load /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64/libzkgroup.so using ns clns-5 from class loader (caller=base.apk!classes3.dex): ok
+10-23 13:02:28.892  6572  6572 I V...@... mThreadedRenderer.initialize() mSurface={isValid=true 0x6f72517000} hwInitialized=true
+10-23 13:02:28.892  6572  6572 I V...@... reportNextDraw android.view.ViewRootImpl.performTraversals:4438 android.view.ViewRootImpl.doTraversal:3116 android.view.ViewRootImpl$TraversalRunnable.run:10885 android.view.Choreographer$CallbackRecord.run:1301 android.view.Choreographer$CallbackRecord.run:1309 
+10-23 13:02:28.893  6572  6572 I V...@... Setup new sync id=0
+10-23 13:02:28.893  6572  6572 I V...@... Setting syncFrameCallback
+10-23 13:02:28.893  6572  6572 I V...@... registerCallbacksForSync syncBuffer=false
+10-23 13:02:28.894  6572  6625 D OpenGLRenderer: eglCreateWindowSurface
+10-23 13:02:28.905  6572  6657 I V...@... Received frameDrawingCallback syncResult=0 frameNum=1.
+10-23 13:02:28.905  6572  6657 I V...@... Setting up sync and frameCommitCallback
+10-23 13:02:28.907  6572  6655 I Gralloc4: mapper 4.x is not supported
+10-23 13:02:28.908  6572  6655 W Gralloc3: mapper 3.x is not supported
+10-23 13:02:28.911  6572  6655 I gralloc : Arm Module v1.0
+10-23 13:02:28.916  6572  6655 W Gralloc4: allocator 4.x is not supported
+10-23 13:02:28.916  6572  6655 W Gralloc3: allocator 3.x is not supported
+10-23 13:02:28.920  6572  6654 D TrafficStats: tagSocket(135) with statsTag=0x8003, statsUid=-1
+10-23 13:02:28.948  6572  6625 I BLASTBufferQueue: [V...@... onFrameAvailable the first frame is available
+10-23 13:02:28.949  6572  6625 I V...@... Received frameCommittedCallback lastAttemptedDrawFrameNum=1 didProduceBuffer=true
+10-23 13:02:28.949  6572  6625 D OpenGLRenderer: CFMS:: SetUp Pid : 6572    Tid : 6625
+10-23 13:02:28.952  6572  6625 W Parcel  : Expecting binder but got null!
+10-23 13:02:28.952  6572  6572 I V...@... onSyncComplete
+10-23 13:02:28.955  6572  6664 D TrafficStats: tagSocket(154) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:28.958  6572  6572 I V...@... setupSync seqId=0 mSyncId=0 fn=1 caller=android.view.ViewRootImpl$$ExternalSyntheticLambda11.accept:6 android.window.SurfaceSyncer.lambda$setupSync$1$android-window-SurfaceSyncer:128 android.window.SurfaceSyncer$$ExternalSyntheticLambda1.accept:8 android.window.SurfaceSyncer$SyncSet.checkIfSyncIsComplete:382 android.window.SurfaceSyncer$SyncSet.markSyncReady:359 android.window.SurfaceSyncer.markSyncReady:151 android.view.ViewRootImpl.performTraversals:4503 
+10-23 13:02:28.958  6572  6572 I V...@... reportDrawFinished seqId=0 mSyncId=-1 fn=1 mSurfaceChangedTransaction=0x6ea2519e30
+10-23 13:02:28.960  6572  6644 D TrafficStats: tagSocket(137) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:28.962  6572  6642 I SQLiteConnection: Database keying operation returned:0
+10-23 13:02:28.972  6572  6572 I V...@... MSG_WINDOW_FOCUS_CHANGED 1 0
+10-23 13:02:28.972  6572  6572 I V...@... mThreadedRenderer.initializeIfNeeded()#2 mSurface={isValid=true 0x6f72517000}
+10-23 13:02:28.973  6572  6572 D InputMethodManager: startInputInner - Id : 0
+10-23 13:02:28.973  6572  6572 I InputMethodManager: startInputInner - mService.startInputOrWindowGainedFocus
+10-23 13:02:29.030  6572  6572 I V...@... MSG_WINDOW_FOCUS_CHANGED 0 0
+10-23 13:02:29.207  6572  6616 D TrafficStats: tagSocket(130) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:29.466  6572  6644 D TrafficStats: tagSocket(166) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:29.632  6572  6664 W com.example.app: Long monitor contention with owner signal-JobRunner-2 (6644) at okhttp3.Response b5.t.intercept(okhttp3.Interceptor$Chain)(OAuthRefreshingTokensInterceptor.java:20) waiters=0 in okhttp3.Response b5.t.intercept(okhttp3.Interceptor$Chain) for 461ms
+10-23 13:02:29.633  6572  6664 D TrafficStats: tagSocket(169) with statsTag=0xffffffff, statsUid=-1
+--------- beginning of system
+10-23 13:02:29.657  6572  6644 W PackageParser: Unknown element under <manifest>: queries at /storage/emulated/0/Android/data/com.example.app/files/Updates/Tuwaiq-latest.apk Binary XML file line #78
+10-23 13:02:29.748  6572  6644 W PackageParser: Unknown element under <manifest>: queries at /storage/emulated/0/Android/data/com.example.app/files/Updates/Tuwaiq-latest.apk Binary XML file line #78
+10-23 13:02:29.829  6572  6644 W PackageParser: Unknown element under <manifest>: queries at /storage/emulated/0/Android/data/com.example.app/files/Updates/Tuwaiq-latest.apk Binary XML file line #78
+10-23 13:02:29.841  6572  6624 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10423; state: DISABLED
+10-23 13:02:29.868  6572  6680 D nativeloader: Load /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64/libsignal_jni.so using ns clns-5 from class loader (caller=base.apk!classes3.dex): ok
+10-23 13:02:29.916  6572  6645 D TrafficStats: tagSocket(175) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:29.923  6572  6644 D TrafficStats: tagSocket(176) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:29.946  6572  6642 D TrafficStats: tagSocket(177) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:30.231  6572  6642 D TrafficStats: tagSocket(185) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:30.235  6572  6645 D TrafficStats: tagSocket(187) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:30.838  6572  6581 I BiometricPrompt: onAuthenticationFailed
+10-23 13:02:31.017  6572  6644 D TrafficStats: tagSocket(202) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:32.118  6572  6644 D TrafficStats: tagSocket(155) with statsTag=0xffffffff, statsUid=-1
+10-23 13:02:32.458  6572  6677 I BiometricPrompt: onAuthenticationSucceeded: 2
+10-23 13:02:32.478  6572  6572 D InsetsController: onStateChanged: InsetsState: {mDisplayFrame=Rect(0, 0 - 1080, 2400), mDisplayCutout=DisplayCutout{insets=Rect(0, 74 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(691, 0 - 749, 74), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1440 physicalDisplayHeight=3200 density={2.625} cutoutSpec={M 0,0 H -11.14285714285714 V 28.28571428571429 H 11.14285714285714 V 0 H 0 Z @dp} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=72, center=Point(72, 72)}, RoundedCorner{position=TopRight, radius=72, center=Point(1008, 72)}, RoundedCorner{position=BottomRight, radius=72, center=Point(1008, 2328)}, RoundedCorner{position=BottomLeft, radius=72, center=Point(72, 2328)}]}  mRoundedCornerFrame=Rect(0, 0 - 1080, 2400), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(948, 0 - 1080, 74) rotation=0}, mSources= { InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,2400][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_GESTURES, mFrame=[0,0][0,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_GESTURES, mFrame=[1080,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_MANDATORY_GESTURES, mFrame=[0,0][1080,110], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_MANDATORY_GESTURES, mFrame=[0,2325][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_DISPLAY_CUTOUT, mFrame=[0,0][-100000,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_DISPLAY_CUTOUT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_DISPLAY_CUTOUT, mFrame=[100000,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_DISPLAY_CUTOUT, mFrame=[0,100000][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_TAPPABLE_ELEMENT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_TAPPABLE_ELEMENT, mFrame=[0,0][0,0], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_IME, mFrame=[0,0][0,0], mVisibleFrame=[0,1563][1080,2400], mVisible=false, mInsetsRoundedCornerFrame=false} } host=com.example.app/org.thoughtcrime.securesms.PassphrasePromptActivity from=android.view.ViewRootImpl$ViewRootHandler.handleMessageImpl:6740
+10-23 13:02:32.487  6572  6572 I V...@... MSG_WINDOW_FOCUS_CHANGED 1 0
+10-23 13:02:32.487  6572  6572 I V...@... mThreadedRenderer.initializeIfNeeded()#2 mSurface={isValid=true 0x6f72517000}
+10-23 13:02:32.487  6572  6572 D InputMethodManager: startInputInner - Id : 0
+10-23 13:02:32.487  6572  6572 I InputMethodManager: startInputInner - mService.startInputOrWindowGainedFocus
+10-23 13:02:32.491  6572  6572 D InputMethodManager: startInputInner - Id : 0
+10-23 13:02:33.036  6572  6572 E BiometricPromptCompat: Unable to cancel authentication. BiometricFragment not found.
+10-23 13:02:33.045  6572  6572 I DecorView: [INFO] isPopOver=false config=true
+10-23 13:02:33.045  6572  6572 I DecorView: updateCaptionType: isFloating=false isApplication=true hasWindowDecorCaption=false t...@...
+10-23 13:02:33.045  6572  6572 D DecorView: setCaptionType = 0, this = D...@...
+10-23 13:02:33.045  6572  6572 I DecorView: getCurrentDensityDpi: from real metrics. densityDpi=480 msg=resources_loaded
+10-23 13:02:33.045  6572  6572 I DecorView: setWindowBackground: isPopOver=false color=ff121212 d...@...
+10-23 13:02:33.182  6572  6572 D nativeloader: Load libtool-checker.so using ns clns-5 from class loader (caller=base.apk!classes3.dex): dlopen failed: library "libtool-checker.so" not found
+10-23 13:02:33.207  6572  6572 D MediaBrowserCompat: Connecting to a MediaBrowserService.
+10-23 13:02:33.207  6572  6572 I MSHandlerLifeCycle: check: return. pkg=com.example.app parent=null callers=com.android.internal.policy.DecorView.setVisibility:4412 android.app.ActivityThread.handleResumeActivity:5476 android.app.servertransaction.ResumeActivityItem.execute:54 android.app.servertransaction.ActivityTransactionItem.execute:45 android.app.servertransaction.TransactionExecutor.executeLifecycleState:176 
+10-23 13:02:33.207  6572  6572 I MSHandlerLifeCycle: removeMultiSplitHandler: no exist. d...@...
+10-23 13:02:33.208  6572  6625 D NativeCustomFrequencyManager: [NativeCFMS] BpCustomFrequencyManager::BpCustomFrequencyManager()
+10-23 13:02:33.212  6572  6572 D InsetsController: onStateChanged: InsetsState: {mDisplayFrame=Rect(0, 0 - 1080, 2400), mDisplayCutout=DisplayCutout{insets=Rect(0, 74 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(691, 0 - 749, 74), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1440 physicalDisplayHeight=3200 density={2.625} cutoutSpec={M 0,0 H -11.14285714285714 V 28.28571428571429 H 11.14285714285714 V 0 H 0 Z @dp} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=72, center=Point(72, 72)}, RoundedCorner{position=TopRight, radius=72, center=Point(1008, 72)}, RoundedCorner{position=BottomRight, radius=72, center=Point(1008, 2328)}, RoundedCorner{position=BottomLeft, radius=72, center=Point(72, 2328)}]}  mRoundedCornerFrame=Rect(0, 0 - 1080, 2400), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(948, 0 - 1080, 74) rotation=0}, mSources= { InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,2400][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_GESTURES, mFrame=[0,0][0,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_GESTURES, mFrame=[1080,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_MANDATORY_GESTURES, mFrame=[0,0][1080,110], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_MANDATORY_GESTURES, mFrame=[0,2325][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_DISPLAY_CUTOUT, mFrame=[0,0][-100000,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_DISPLAY_CUTOUT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_DISPLAY_CUTOUT, mFrame=[100000,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_DISPLAY_CUTOUT, mFrame=[0,100000][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_TAPPABLE_ELEMENT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_TAPPABLE_ELEMENT, mFrame=[0,0][0,0], mVisible=true, mInsetsRoundedCornerFrame=false} } host=com.example.app/org.thoughtcrime.securesms.RoutingActivity from=android.view.ViewRootImpl.setView:1732
+10-23 13:02:33.216  6572  6572 I V...@... setView = c...@... TM=true
+10-23 13:02:33.217  6572  6572 I MSHandlerLifeCycle: removeMultiSplitHandler: no exist. d...@...
+10-23 13:02:33.223  6572  6624 W PackageParser: Unknown element under <manifest>: queries at /storage/emulated/0/Android/data/com.example.app/files/Updates/Tuwaiq-latest.apk Binary XML file line #78
+10-23 13:02:33.224  6572  6572 I V...@... performTraversals params={(0,0)(fillxfill) sim={adjust=resize forwardNavigation} ty=BASE_APPLICATION wanim=0x1030309
+10-23 13:02:33.224  6572  6572 I V...@...   fl=81812100
+10-23 13:02:33.224  6572  6572 I V...@...   pfl=12020040
+10-23 13:02:33.224  6572  6572 I V...@...   bhv=DEFAULT
+10-23 13:02:33.224  6572  6572 I V...@...   fitSides= naviIconColor=0}
+10-23 13:02:33.225  6572  6572 I V...@... performTraversals mFirst=true windowShouldResize=true viewVisibilityChanged=false mForceNextWindowRelayout=false params={(0,0)(fillxfill) sim={adjust=resize forwardNavigation} ty=BASE_APPLICATION wanim=0x1030309
+10-23 13:02:33.225  6572  6572 I V...@...   fl=81812100
+10-23 13:02:33.225  6572  6572 I V...@...   pfl=12020040
+10-23 13:02:33.225  6572  6572 I V...@...   bhv=DEFAULT
+10-23 13:02:33.225  6572  6572 I V...@...   fitSides= naviIconColor=0}
+10-23 13:02:33.233  6572  6572 D InsetsController: onStateChanged: InsetsState: {mDisplayFrame=Rect(0, 0 - 1080, 2400), mDisplayCutout=DisplayCutout{insets=Rect(0, 74 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(691, 0 - 749, 74), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1440 physicalDisplayHeight=3200 density={2.625} cutoutSpec={M 0,0 H -11.14285714285714 V 28.28571428571429 H 11.14285714285714 V 0 H 0 Z @dp} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=72, center=Point(72, 72)}, RoundedCorner{position=TopRight, radius=72, center=Point(1008, 72)}, RoundedCorner{position=BottomRight, radius=72, center=Point(1008, 2328)}, RoundedCorner{position=BottomLeft, radius=72, center=Point(72, 2328)}]}  mRoundedCornerFrame=Rect(0, 0 - 1080, 2400), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(948, 0 - 1080, 74) rotation=0}, mSources= { InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,2400][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_GESTURES, mFrame=[0,0][0,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_GESTURES, mFrame=[1080,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_MANDATORY_GESTURES, mFrame=[0,0][1080,110], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_MANDATORY_GESTURES, mFrame=[0,2325][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_LEFT_DISPLAY_CUTOUT, mFrame=[0,0][-100000,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_DISPLAY_CUTOUT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_RIGHT_DISPLAY_CUTOUT, mFrame=[100000,0][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_DISPLAY_CUTOUT, mFrame=[0,100000][1080,2400], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_TOP_TAPPABLE_ELEMENT, mFrame=[0,0][1080,74], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_BOTTOM_TAPPABLE_ELEMENT, mFrame=[0,0][0,0], mVisible=true, mInsetsRoundedCornerFrame=false}, InsetsSource: {mType=ITYPE_IME, mFrame=[0,0][0,0], mVisibleFrame=[0,1563][1080,2400], mVisible=false, mInsetsRoundedCornerFrame=false} } host=com.example.app/org.thoughtcrime.securesms.RoutingActivity from=android.view.ViewRootImpl.relayoutWindow:9802
+10-23 13:02:33.234  6572  6572 I V...@... updateBlastSurfaceIfNeeded mBlastBufferQueue=null isSameSurfaceControl=false
+10-23 13:02:33.235  6572  6572 I BLASTBufferQueue: new BLASTBufferQueue, mName= V...@... mNativeObject= 0x6ee2540090 sc.mNativeObject= 0x6e7265b2b0 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:2909 android.view.ViewRootImpl.relayoutWindow:9847 android.view.ViewRootImpl.performTraversals:3884 android.view.ViewRootImpl.doTraversal:3116 android.view.ViewRootImpl$TraversalRunnable.run:10885 android.view.Choreographer$CallbackRecord.run:1301 android.view.Choreographer$CallbackRecord.run:1309 android.view.Choreographer.doCallbacks:923 android.view.Choreographer.doFrame:852 android.view.Choreographer$FrameDisplayEventReceiver.run:1283 
+10-23 13:02:33.235  6572  6572 I BLASTBufferQueue: update, w= 1080 h= 2400 mName = V...@... mNativeObject= 0x6ee2540090 sc.mNativeObject= 0x6e7265b2b0 format= -1 caller= android.graphics.BLASTBufferQueue.<init>:84 android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:2909 android.view.ViewRootImpl.relayoutWindow:9847 android.view.ViewRootImpl.performTraversals:3884 android.view.ViewRootImpl.doTraversal:3116 android.view.ViewRootImpl$TraversalRunnable.run:10885 
+10-23 13:02:33.236  6572  6572 I V...@... Relayout returned: old=(0,0,1080,2400) new=(0,0,1080,2400) req=(1080,2400)0 dur=9 res=0x3 s={true 0x6f725a3820} ch=true seqId=0
+10-23 13:02:33.236  6572  6572 I V...@... mThreadedRenderer.initialize() mSurface={isValid=true 0x6f725a3820} hwInitialized=true
+10-23 13:02:33.236  6572  6625 D OpenGLRenderer: eglCreateWindowSurface
+10-23 13:02:33.237  6572  6576 W com.example.app: Cleared Reference was only reachable from finalizer (only reported once)
+10-23 13:02:33.246  6572  6572 I V...@... reportNextDraw android.view.ViewRootImpl.performTraversals:4438 android.view.ViewRootImpl.doTraversal:3116 android.view.ViewRootImpl$TraversalRunnable.run:10885 android.view.Choreographer$CallbackRecord.run:1301 android.view.Choreographer$CallbackRecord.run:1309 
+10-23 13:02:33.246  6572  6572 I V...@... Setup new sync id=0
+10-23 13:02:33.246  6572  6572 I V...@... Setting syncFrameCallback
+10-23 13:02:33.246  6572  6572 I V...@... registerCallbacksForSync syncBuffer=false
+10-23 13:02:33.254  6572  6656 I V...@... Received frameDrawingCallback syncResult=0 frameNum=1.
+10-23 13:02:33.254  6572  6656 I V...@... Setting up sync and frameCommitCallback
+10-23 13:02:33.258  6572  6625 I BLASTBufferQueue: [V...@... onFrameAvailable the first frame is available
+10-23 13:02:33.258  6572  6625 I V...@... Received frameCommittedCallback lastAttemptedDrawFrameNum=1 didProduceBuffer=true
+10-23 13:02:33.259  6572  6625 D OpenGLRenderer: CFMS:: SetUp Pid : 6572    Tid : 6625
+10-23 13:02:33.259  6572  6625 W Parcel  : Expecting binder but got null!
+10-23 13:02:33.259  6572  6572 I V...@... onSyncComplete
+10-23 13:02:33.259  6572  6572 I V...@... setupSync seqId=0 mSyncId=0 fn=1 caller=android.view.ViewRootImpl$$ExternalSyntheticLambda11.accept:6 android.window.SurfaceSyncer.lambda$setupSync$1$android-window-SurfaceSyncer:128 android.window.SurfaceSyncer$$ExternalSyntheticLambda1.accept:8 android.window.SurfaceSyncer$SyncSet.checkIfSyncIsComplete:382 android.window.SurfaceSyncer$SyncSet.markSyncReady:359 android.window.SurfaceSyncer.markSyncReady:151 android.view.ViewRootImpl.performTraversals:4503 
+10-23 13:02:33.259  6572  6572 I V...@... reportDrawFinished seqId=0 mSyncId=-1 fn=1 mSurfaceChangedTransaction=0x6ea257ce30
+10-23 13:02:33.262  6572  6624 D nativeloader: Load /data/app/~~BsBmgYLAUuRSlcYH1HaMJg==/com.example.app-HLivQvMSt6dCWrlIbhVIfQ==/lib/arm64/libnative-utils.so using ns clns-5 from class loader (caller=base.apk!classes4.dex): ok
+10-23 13:02:33.280  6572  6576 I com.example.app: Background concurrent copying GC freed 39MB AllocSpace bytes, 618(19MB) LOS objects, 49% free, 14MB/29MB, paused 86us,61us total 169.889ms
+10-23 13:02:33.325  6572  6572 I V...@... MSG_WINDOW_FOCUS_CHANGED 0 0
+10-23 13:02:33.342  6572  6572 D CompatibilityChangeReporter: Compat change id reported: 170233598; UID 10423; state: DISABLED
+10-23 13:02:33.539  6572  6572 I V...@... MSG_WINDOW_FOCUS_CHANGED 1 0
+10-23 13:02:33.541  6572  6572 I V...@... mThreadedRenderer.initializeIfNeeded()#2 mSurface={isValid=true 0x6f725a3820}
+10-23 13:02:33.541  6572  6572 D InputMethodManager: startInputInner - Id : 0
+10-23 13:02:33.541  6572  6572 I InputMethodManager: startInputInner - mService.startInputOrWindowGainedFocus
+10-23 13:02:33.576  6572  6572 I ExoPlayerImpl: Init ff3ac20 [ExoPlayerLib/2.15.0] [z3s, SM-G988B, samsung, 33]
+10-23 13:02:33.609  6572  6572 I Choreographer: Skipped 33 frames!  The application may be doing too much work on its main thread.
+
+
+
+========= LOGGER ==========
+[5.24.7.37] [main ] 2024-10-23 13:02:28.702 GMT+03:00 I ApplicationContext: onCreate()
+[5.24.7.37] [main ] 2024-10-23 13:02:28.723 GMT+03:00 I p: onOpen()
+[5.24.7.37] [9344 ] 2024-10-23 13:02:28.742 GMT+03:00 D b0: ensureCustomChannelConsistency()
+[5.24.7.37] [main ] 2024-10-23 13:02:28.759 GMT+03:00 D ApplicationMigrations: Not an update. Skipping.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.762 GMT+03:00 I CallManager: CallManager.initialize(): (release build, field trials = WebRTC-Audio-OpusSetSignalVoiceWithDtx/Enabled/)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.763 GMT+03:00 I CallManager: CallManager.initialize() returned
+[5.24.7.37] [main ] 2024-10-23 13:02:28.764 GMT+03:00 I IncomingMessageObserver: Initializing! (145439105)
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.764 GMT+03:00 I IncomingMessageObserver: Waiting for websocket state change....
+[5.24.7.37] [main ] 2024-10-23 13:02:28.770 GMT+03:00 D u1: Setting to follow system expecting: 32
+[5.24.7.37] [main ] 2024-10-23 13:02:28.770 GMT+03:00 D g0: Clearing view cache.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.771 GMT+03:00 I c2: init() {}
+[5.24.7.37] [main ] 2024-10-23 13:02:28.771 GMT+03:00 D h: [init] security-provider: 37  sqlcipher-init: 2  logging: 15  crash-handling: 0  rx-init: 0  event-bus: 0  app-dependencies: 0  notification-channels: 36  first-launch: 0  app-migrations: 21  ring-rtc: 4  mark-registration: 0  lifecycle-observer: 0  message-retriever: 7  dynamic-theme: 0  vector-compat: 0  proxy-init: 0  blob-provider: 0  feature-flags: 1  schedule-non-blocking: 0  total: 123
+[5.24.7.37] [main ] 2024-10-23 13:02:28.772 GMT+03:00 D ApplicationContext: onCreate() took 125 ms
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.772 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: false, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.782 GMT+03:00 D o: No attachment drafts exist. Skipping.
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.782 GMT+03:00 I o: Initialized.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.789 GMT+03:00 I h: Received first critical render event.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.789 GMT+03:00 D u1: Previous night mode has changed previous: 0 now: 32
+[5.24.7.37] [main ] 2024-10-23 13:02:28.789 GMT+03:00 D g0: Clearing view cache.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.789 GMT+03:00 D KeyCachingService: Locked! PasswordDisabled: true, ScreenLock: true
+[5.24.7.37] [9345 ] 2024-10-23 13:02:28.796 GMT+03:00 I JobManager: Waiting for initialization...
+[5.24.7.37] [main ] 2024-10-23 13:02:28.797 GMT+03:00 D PassphraseRequiredActiv: routeApplicationState(), state: 2
+[5.24.7.37] [9347 ] 2024-10-23 13:02:28.798 GMT+03:00 I x0: onOpen()
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.799 GMT+03:00 I e: RotateSignedPreKeyListener#onReceive(null)
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.801 GMT+03:00 I JobManager: Waiting for initialization...
+[5.24.7.37] [main ] 2024-10-23 13:02:28.803 GMT+03:00 D y0: [MainActivity] onCreate()
+[5.24.7.37] [main ] 2024-10-23 13:02:28.805 GMT+03:00 I h: First render has finished. Cold Start: 158 ms, Render Time: 16 ms
+[5.24.7.37] [main ] 2024-10-23 13:02:28.816 GMT+03:00 I e: UpdateApkRefreshListener#onReceive(null)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.816 GMT+03:00 I UpdateApkRefreshListene: onAlarm...
+[5.24.7.37] [main ] 2024-10-23 13:02:28.816 GMT+03:00 I UpdateApkRefreshListene: Queueing APK update job...
+[5.24.7.37] [main ] 2024-10-23 13:02:28.817 GMT+03:00 I e: class org.thoughtcrime.securesms.service.UpdateApkRefreshListener scheduling for: 1729684948816 action: null
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.824 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: false, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.37] [main ] 2024-10-23 13:02:28.827 GMT+03:00 I JobSchedulerScheduler: Waking due to job: -1733499378
+[5.24.7.37] [main ] 2024-10-23 13:02:28.836 GMT+03:00 I PassphrasePromptActivit: onCreate()
+[5.24.7.37] [main ] 2024-10-23 13:02:28.836 GMT+03:00 D y0: [PassphrasePromptActivit] onCreate()
+[5.24.7.37] [9342 ] 2024-10-23 13:02:28.852 GMT+03:00 D q: [trim] keepers-size: 32  binary-search: 105  delete: 10  total: 147
+[5.24.7.37] [9345 ] 2024-10-23 13:02:28.853 GMT+03:00 I JobManager: Initialization complete.
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.853 GMT+03:00 I JobManager: Initialization complete.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.855 GMT+03:00 D y0: [PassphrasePromptActivit] onStart()
+[5.24.7.37] [main ] 2024-10-23 13:02:28.855 GMT+03:00 I ApplicationContext: App is now visible.
+[5.24.7.37] [9343 ] 2024-10-23 13:02:28.856 GMT+03:00 I ApplicationContext: Deleted 0 abandoned attachments.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.856 GMT+03:00 D i2: Beginning frame rate tracking. Screen refresh rate: 120.00 hz, or 8.33 ms per frame.
+[5.24.7.37] [9343 ] 2024-10-23 13:02:28.856 GMT+03:00 I d5: Scheduling a prekey refresh. Time since last schedule: 849230874 ms
+[5.24.7.37] [main ] 2024-10-23 13:02:28.857 GMT+03:00 D ApplicationContext: onStart() took 2 ms
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.858 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: true, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.858 GMT+03:00 I IncomingMessageObserver: Making websocket connection....
+[5.24.7.37] [9347 ] 2024-10-23 13:02:28.860 GMT+03:00 I k: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7] onSubmit() (Time Since Submission: 44 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9355 ] 2024-10-23 13:02:28.860 GMT+03:00 D PendingRetryReceiptMana: No pending receipts to schedule.
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.861 GMT+03:00 I WebSocketConnection: [normal:152124097] connect()
+[5.24.7.37] [9345 ] 2024-10-23 13:02:28.861 GMT+03:00 I k: [JOB::a43f7e91-6137-496c-b7cb-5a29fa951828][i1] onSubmit() (Time Since Submission: 66 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9345 ] 2024-10-23 13:02:28.861 GMT+03:00 I k: [JOB::2f0e386d-6aac-497e-afd1-ee4f27f029ec][b5] onSubmit() (Time Since Submission: 66 ms, Lifespan: Immortal, Run Attempt: 1/1)
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.862 GMT+03:00 I k: [JOB::67509125-ab44-45b1-a566-0925eff45118][b6] onSubmit() (Time Since Submission: 61 ms, Lifespan: 172800000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.862 GMT+03:00 I e: class org.thoughtcrime.securesms.service.RotateSignedPreKeyListener scheduling for: 1729850548862 action: null
+[5.24.7.37] [9352 ] 2024-10-23 13:02:28.863 GMT+03:00 I ViewOnceMessageManager: No messages to schedule.
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.863 GMT+03:00 I e: DirectoryRefreshListener#onReceive(null)
+[5.24.7.37] [9345 ] 2024-10-23 13:02:28.863 GMT+03:00 W EmojiFiles: Could not read current emoji version from disk.
+[5.24.7.37] [9345 ] 2024-10-23 13:02:28.863 GMT+03:00 D EmojiFiles: Version does not exist.
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.864 GMT+03:00 I k: [JOB::f06b637f-a834-4f79-804d-0124a1e82533][u] onSubmit() (Time Since Submission: 1 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.864 GMT+03:00 I e: class org.thoughtcrime.securesms.service.DirectoryRefreshListener scheduling for: 1729850548864 action: null
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.865 GMT+03:00 I e: RotateSenderCertificateListener#onReceive(null)
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.866 GMT+03:00 I k: [JOB::3f1872e2-2bd0-4fe8-afc5-6803c62a4e28][z5] onSubmit() (Time Since Submission: 1 ms, Lifespan: 86400000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.866 GMT+03:00 I e: class org.thoughtcrime.securesms.service.RotateSenderCertificateListener scheduling for: 1729764148866 action: null
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.868 GMT+03:00 I MessageProcessReceiver: Alarm scheduled to repeat at interval 21600000
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.868 GMT+03:00 I e: UpdateApkRefreshListener#onReceive(null)
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.868 GMT+03:00 I e: class org.thoughtcrime.securesms.service.UpdateApkRefreshListener scheduling for: 1729684948816 action: null
+[5.24.7.37] [main ] 2024-10-23 13:02:28.870 GMT+03:00 I e: RotateSignedPreKeyListener#onReceive(null)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.870 GMT+03:00 I e: class org.thoughtcrime.securesms.service.RotateSignedPreKeyListener scheduling for: 1729850548862 action: null
+[5.24.7.37] [9343 ] 2024-10-23 13:02:28.870 GMT+03:00 I k: [JOB::e9dc15db-2347-4d1d-8ddc-2d30f0c443ec][d5] onSubmit() (Time Since Submission: 13 ms, Lifespan: 2592000000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.871 GMT+03:00 I JobManager: onConstraintMet(o)
+[5.24.7.37] [9340 ] 2024-10-23 13:02:28.873 GMT+03:00 D r3: [cold-start-other] total: 158 | application-create: 125, start-activity: 17, render: 16
+[5.24.7.37] [main ] 2024-10-23 13:02:28.875 GMT+03:00 I PassphrasePromptActivit: Listening for biometric authentication...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:28.876 GMT+03:00 I JobRunner: [JOB::d8a83d51-c724-4f2d-969f-1027312b0f80][g7][2] Running job. (Time Since Submission: 793997087 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:28.877 GMT+03:00 I g7: Checking for APK update...
+[5.24.7.37] [9362 ] 2024-10-23 13:02:28.879 GMT+03:00 I JobRunner: [JOB::1d71a815-6beb-4170-97ba-58cabd8000a3][i1][3] Running job. (Time Since Submission: 793996981 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:28.879 GMT+03:00 W JobRunner: [JOB::1d71a815-6beb-4170-97ba-58cabd8000a3][i1][3] Failing after surpassing its lifespan. (Time Since Submission: 793996981 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:28.880 GMT+03:00 W i1: GCM reregistration failed after retry attempt exhaustion!
+[5.24.7.37] [9362 ] 2024-10-23 13:02:28.880 GMT+03:00 W b5: Failed to update account attributes!
+[5.24.7.37] [9362 ] 2024-10-23 13:02:28.882 GMT+03:00 I JobRunner: [JOB::2171e184-51de-4a33-87f8-f613d739a1dc][c5][3] Running job. (Time Since Submission: 793996737 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:28.884 GMT+03:00 I JobRunner: [JOB::edcdc8c3-0dd5-4904-94cf-761045ab0bbb][y5][1] Running job. (Time Since Submission: 793996738 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.885 GMT+03:00 I JobRunner: [JOB::39d202d7-76eb-4b63-9537-75709bc176fa][i1][4] Running job. (Time Since Submission: 786752179 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.885 GMT+03:00 W JobRunner: [JOB::39d202d7-76eb-4b63-9537-75709bc176fa][i1][4] Failing after surpassing its lifespan. (Time Since Submission: 786752179 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.885 GMT+03:00 W i1: GCM reregistration failed after retry attempt exhaustion!
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.885 GMT+03:00 W b5: Failed to update account attributes!
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.886 GMT+03:00 I JobRunner: [JOB::57ef8245-a0c2-40a6-bdc4-7c9539607d81][i1][4] Running job. (Time Since Submission: 779328692 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.886 GMT+03:00 W JobRunner: [JOB::57ef8245-a0c2-40a6-bdc4-7c9539607d81][i1][4] Failing after surpassing its lifespan. (Time Since Submission: 779328692 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.886 GMT+03:00 W i1: GCM reregistration failed after retry attempt exhaustion!
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.886 GMT+03:00 W b5: Failed to update account attributes!
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.887 GMT+03:00 I JobRunner: [JOB::a43f7e91-6137-496c-b7cb-5a29fa951828][i1][4] Running job. (Time Since Submission: 27 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:28.888 GMT+03:00 I i1: Reregistering FCM...
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.912 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: true, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.37] [9348 ] 2024-10-23 13:02:28.912 GMT+03:00 D IncomingMessageObserver: Reading message...
+[5.24.7.37] [9351 ] 2024-10-23 13:02:28.950 GMT+03:00 I r1: Auto-migration disabled. Not proactively searching for groups.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.959 GMT+03:00 I e: DirectoryRefreshListener#onReceive(null)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.959 GMT+03:00 I e: class org.thoughtcrime.securesms.service.DirectoryRefreshListener scheduling for: 1729850548864 action: null
+[5.24.7.37] [main ] 2024-10-23 13:02:28.976 GMT+03:00 I e: RotateSenderCertificateListener#onReceive(null)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.976 GMT+03:00 I e: class org.thoughtcrime.securesms.service.RotateSenderCertificateListener scheduling for: 1729764148866 action: null
+[5.24.7.37] [main ] 2024-10-23 13:02:28.984 GMT+03:00 D y0: [MainActivity] onDestroy()
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.991 GMT+03:00 I y5: Optimistically refreshing 26 eligible recipient(s).
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.991 GMT+03:00 W h0: [JOB::a1906629-154b-4a9b-a751-e181d6de6b1c][c5] Already at the max instance count. Factory limit: 1, Queue limit: -1. Skipping. (Time Since Submission: 0 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9345 ] 2024-10-23 13:02:28.991 GMT+03:00 D b: Warming up 20 thread recipients.
+[5.24.7.37] [9349 ] 2024-10-23 13:02:28.991 GMT+03:00 I k: [JOB::d730b59e-e1f3-40af-bf8a-50ee5a7e54ee][y5] onSubmit() (Time Since Submission: 0 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.995 GMT+03:00 I e: LocalBackupListener#onReceive(null)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.996 GMT+03:00 I e: class org.thoughtcrime.securesms.service.LocalBackupListener scheduling for: 1729764148996 action: null
+[5.24.7.37] [9345 ] 2024-10-23 13:02:29.003 GMT+03:00 D b: Warmed up 5 contact recipient.
+[5.24.7.37] [9345 ] 2024-10-23 13:02:29.003 GMT+03:00 D b: [recipient-warm-up] thread: 49  contact: 4  total: 53
+[5.24.7.37] [main ] 2024-10-23 13:02:29.008 GMT+03:00 I MessageProcessReceiver: onReceive(com.example.app.action.PROCESS_MESSAGES)
+[5.24.7.37] [main ] 2024-10-23 13:02:29.008 GMT+03:00 I MessageProcessReceiver: App is foregrounded
+[5.24.7.37] [9343 ] 2024-10-23 13:02:29.035 GMT+03:00 I y5: Optimistically refreshing 26 eligible recipient(s).
+[5.24.7.37] [9343 ] 2024-10-23 13:02:29.035 GMT+03:00 W h0: [JOB::1579096c-6bce-4399-b8b6-8f707072084f][c5] Already at the max instance count. Factory limit: 1, Queue limit: -1. Skipping. (Time Since Submission: 0 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9343 ] 2024-10-23 13:02:29.035 GMT+03:00 I k: [JOB::9e891a1e-10e3-4728-8d43-18009c7633f8][y5] onSubmit() (Time Since Submission: 0 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [9347 ] 2024-10-23 13:02:29.412 GMT+03:00 I k: [JOB::7e772ec8-963f-4d49-b6b7-5cdf2296bca2][f3] onSubmit() (Time Since Submission: 1 ms, Lifespan: 2592000000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.634 GMT+03:00 I g7: Got descriptor: [930900, 3.6.1, Example is offering an update and improvements for AppChats app; Update (3.6.1) details:
+
+- Solved the problem of not receiving some group messages.
+- Improvements on user interfaces.
+- General improvements and bug fixes.
+
+Example, QW4gdXBkYXRlIGlzIGF2YWlsYWJsZSBmb3IgdGhlIGFwcC4=]
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.634 GMT+03:00 I g7: Newer version of Tuwaiq chat was found...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.663 GMT+03:00 I g7: VersionCode : 930900, VersionName : 5.24.7.40
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.664 GMT+03:00 I JobRunner: [JOB::d8a83d51-c724-4f2d-969f-1027312b0f80][g7][2] Job finished with result SUCCESS in 787 ms. (Time Since Submission: 793997875 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.665 GMT+03:00 I JobRunner: [JOB::83a9a9cd-5e95-4ebc-a6ba-91095d845ce3][g7][2] Running job. (Time Since Submission: 786752980 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.666 GMT+03:00 I g7: Checking for APK update...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.737 GMT+03:00 I g7: Got descriptor: [930900, 3.6.1, Example is offering an update and improvements for AppChats app; Update (3.6.1) details:
+
+- Solved the problem of not receiving some group messages.
+- Improvements on user interfaces.
+- General improvements and bug fixes.
+
+Example, QW4gdXBkYXRlIGlzIGF2YWlsYWJsZSBmb3IgdGhlIGFwcC4=]
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.737 GMT+03:00 I g7: Newer version of Tuwaiq chat was found...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.754 GMT+03:00 I g7: VersionCode : 930900, VersionName : 5.24.7.40
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.755 GMT+03:00 I JobRunner: [JOB::83a9a9cd-5e95-4ebc-a6ba-91095d845ce3][g7][2] Job finished with result SUCCESS in 90 ms. (Time Since Submission: 786753070 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.757 GMT+03:00 I JobRunner: [JOB::b22bec7e-635f-49e2-9fd9-5399cf7deb58][g7][2] Running job. (Time Since Submission: 779329667 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.758 GMT+03:00 I g7: Checking for APK update...
+[5.24.7.37] [9375 ] 2024-10-23 13:02:29.817 GMT+03:00 I WebSocketConnection: [normal:152124097] onOpen() connected
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.821 GMT+03:00 I g7: Got descriptor: [930900, 3.6.1, Example is offering an update and improvements for AppChats app; Update (3.6.1) details:
+
+- Solved the problem of not receiving some group messages.
+- Improvements on user interfaces.
+- General improvements and bug fixes.
+
+Example, QW4gdXBkYXRlIGlzIGF2YWlsYWJsZSBmb3IgdGhlIGFwcC4=]
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.821 GMT+03:00 I g7: Newer version of Tuwaiq chat was found...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.835 GMT+03:00 I g7: VersionCode : 930900, VersionName : 5.24.7.40
+[5.24.7.37] [9348 ] 2024-10-23 13:02:29.840 GMT+03:00 I IncomingMessageObserver: Network was newly-drained. Enqueuing a job to listen for decryption draining.
+[5.24.7.37] [9348 ] 2024-10-23 13:02:29.840 GMT+03:00 I k: [JOB::e32c6d19-51f5-4658-9d83-1b2f788b321e][g3] onSubmit() (Time Since Submission: 0 ms, Lifespan: Immortal, Run Attempt: 1/1)
+[5.24.7.37] [9351 ] 2024-10-23 13:02:29.841 GMT+03:00 I JobSchedulerScheduler: JobScheduler enqueue of  (0)
+[5.24.7.37] [main ] 2024-10-23 13:02:29.846 GMT+03:00 I JobSchedulerScheduler: Waking due to job: 0
+[5.24.7.37] [9348 ] 2024-10-23 13:02:29.851 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: true, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.37] [9348 ] 2024-10-23 13:02:29.851 GMT+03:00 D IncomingMessageObserver: Reading message...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.851 GMT+03:00 I JobRunner: [JOB::b22bec7e-635f-49e2-9fd9-5399cf7deb58][g7][2] Job finished with result SUCCESS in 94 ms. (Time Since Submission: 779329761 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.855 GMT+03:00 I JobRunner: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7][2] Running job. (Time Since Submission: 1002 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.858 GMT+03:00 I g7: Checking for APK update...
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.863 GMT+03:00 D c5: Saving non-empty name.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.863 GMT+03:00 D c5: Saving empty about.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.863 GMT+03:00 D c5: Saving empty emoji.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.863 GMT+03:00 D c5: Saving non-empty avatar.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.864 GMT+03:00 I k: [JOB::c0d2429f-c892-4b8b-ab31-0320a4a3fde6][o5] onSubmit() (Time Since Submission: 1 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.865 GMT+03:00 I JobRunner: [JOB::2171e184-51de-4a33-87f8-f613d739a1dc][c5][3] Job finished with result SUCCESS in 983 ms. (Time Since Submission: 793997720 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.866 GMT+03:00 I JobRunner: [JOB::67509125-ab44-45b1-a566-0925eff45118][b6][3] Running job. (Time Since Submission: 1005 ms, Lifespan: 172800000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.867 GMT+03:00 I b6: Rotating signed prekey...
+[5.24.7.37] [9379 ] 2024-10-23 13:02:29.868 GMT+03:00 I libsignal-client: rust/bridge/jni/src/logging.rs:173: Initializing libsignal-client version:0.9.5-twq-1.0
+[5.24.7.37] [9379 ] 2024-10-23 13:02:29.912 GMT+03:00 I k: [JOB::71d2b087-9e74-4dcc-b91d-180ca92e9118][o5] onSubmit() (Time Since Submission: 0 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7] Encountered a retryable exception. (Time Since Submission: 1063 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: org.whispersystems.signalservice.api.push.exceptions.RateLimitException: [413] Rate limit exceeded: 413
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.validateServiceResponse(PushServiceSocket.java:22)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceRequest(PushServiceSocket.java:10)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceBodyRequest(PushServiceSocket.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceRequest(PushServiceSocket.java:5)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceRequest(PushServiceSocket.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.retrieveUpdateDescriptor(PushServiceSocket.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.whispersystems.signalservice.api.SignalServiceMessageReceiver.retrieveUpdateDescriptor(SignalServiceMessageReceiver.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at x3.g7.u(UpdateApkJob.java:3)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at x3.p.m(BaseJob.java:3)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.thoughtcrime.securesms.jobmanager.JobRunner.run(JobRunner.java:22)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 	at org.thoughtcrime.securesms.jobmanager.JobRunner.run(JobRunner.java:2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I p: 
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.916 GMT+03:00 I JobRunner: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7][2] Job finished with result RETRY in 61 ms. (Time Since Submission: 1063 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.917 GMT+03:00 I h0: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7] Scheduling a retry in 2182 ms. (Time Since Submission: 1064 ms, Lifespan: Immortal, Run Attempt: 1/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.917 GMT+03:00 I j: Scheduling a retry in 2182 ms.
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.918 GMT+03:00 I JobRunner: [JOB::f06b637f-a834-4f79-804d-0124a1e82533][u][2] Running job. (Time Since Submission: 1055 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.920 GMT+03:00 I u: DirectoryRefreshJob.onRun()
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.920 GMT+03:00 W o: No contact permissions. Skipping.
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.920 GMT+03:00 I JobRunner: [JOB::f06b637f-a834-4f79-804d-0124a1e82533][u][2] Job finished with result SUCCESS in 2 ms. (Time Since Submission: 1057 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.921 GMT+03:00 I JobRunner: [JOB::3f1872e2-2bd0-4fe8-afc5-6803c62a4e28][z5][2] Running job. (Time Since Submission: 1056 ms, Lifespan: 86400000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:29.922 GMT+03:00 I z5: Rotating these certificates [UUID_AND_E164]
+[5.24.7.37] [9359 ] 2024-10-23 13:02:29.941 GMT+03:00 D y5: Started with 25 recipient(s). Found 25 profile(s), and had keys for 25 of them. Will retry 0.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:29.941 GMT+03:00 D y5: [RetrieveProfile] resolve-ensure: 98  requests: 5  network-process: 950  process: 1  total: 1054
+[5.24.7.37] [9359 ] 2024-10-23 13:02:29.942 GMT+03:00 I JobRunner: [JOB::edcdc8c3-0dd5-4904-94cf-761045ab0bbb][y5][1] Job finished with result SUCCESS in 1058 ms. (Time Since Submission: 793997796 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:29.944 GMT+03:00 I JobRunner: [JOB::e9dc15db-2347-4d1d-8ddc-2d30f0c443ec][d5][1] Running job. (Time Since Submission: 1078 ms, Lifespan: 2592000000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.100 GMT+03:00 I k: [JOB::ca73792a-fb5a-4056-bc0f-4ae4e27d59b7][q] onSubmit() (Time Since Submission: 1 ms, Lifespan: Immortal, Run Attempt: 1/5)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.102 GMT+03:00 I JobRunner: [JOB::67509125-ab44-45b1-a566-0925eff45118][b6][3] Job finished with result SUCCESS in 236 ms. (Time Since Submission: 1241 ms, Lifespan: 172800000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.103 GMT+03:00 I JobRunner: [JOB::d730b59e-e1f3-40af-bf8a-50ee5a7e54ee][y5][3] Running job. (Time Since Submission: 1112 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.143 GMT+03:00 I z5: Successfully got UUID_AND_E164 certificate
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.145 GMT+03:00 I JobRunner: [JOB::3f1872e2-2bd0-4fe8-afc5-6803c62a4e28][z5][2] Job finished with result SUCCESS in 224 ms. (Time Since Submission: 1280 ms, Lifespan: 86400000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.146 GMT+03:00 I JobRunner: [JOB::9e891a1e-10e3-4728-8d43-18009c7633f8][y5][2] Running job. (Time Since Submission: 1111 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.152 GMT+03:00 I d5: Available keys: 99
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.152 GMT+03:00 I d5: Available keys sufficient.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.153 GMT+03:00 I JobRunner: [JOB::e9dc15db-2347-4d1d-8ddc-2d30f0c443ec][d5][1] Job finished with result SUCCESS in 209 ms. (Time Since Submission: 1287 ms, Lifespan: 2592000000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.154 GMT+03:00 I JobRunner: [JOB::7e772ec8-963f-4d49-b6b7-5cdf2296bca2][f3][1] Running job. (Time Since Submission: 743 ms, Lifespan: 2592000000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9417 ] 2024-10-23 13:02:30.155 GMT+03:00 I k: [JOB::b39556d2-49e1-4b68-9422-560fca74135b][o5] onSubmit() (Time Since Submission: 0 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.159 GMT+03:00 D a5: Uploading empty about.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.159 GMT+03:00 D a5: Uploading empty emoji.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.159 GMT+03:00 D a5: Uploading empty payments address.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.159 GMT+03:00 D a5: Uploading non-empty avatar.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.220 GMT+03:00 D y5: Started with 25 recipient(s). Found 25 profile(s), and had keys for 25 of them. Will retry 0.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.220 GMT+03:00 D y5: [RetrieveProfile] resolve-ensure: 0  requests: 5  network-process: 110  process: 1  total: 116
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.222 GMT+03:00 I JobRunner: [JOB::d730b59e-e1f3-40af-bf8a-50ee5a7e54ee][y5][3] Job finished with result SUCCESS in 119 ms. (Time Since Submission: 1231 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.222 GMT+03:00 I JobRunner: [JOB::e32c6d19-51f5-4658-9d83-1b2f788b321e][g3][3] Running job. (Time Since Submission: 382 ms, Lifespan: Immortal, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.225 GMT+03:00 I g3: Decryptions are caught-up.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.225 GMT+03:00 I IncomingMessageObserver: Decryptions newly drained.
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.225 GMT+03:00 I JobManager: onConstraintMet(i)
+[5.24.7.37] [9414 ] 2024-10-23 13:02:30.227 GMT+03:00 I k: [JOB::e8cc47c0-f8a8-4c59-8775-9c1a7d908352][o5] onSubmit() (Time Since Submission: 1 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.228 GMT+03:00 I JobRunner: [JOB::e32c6d19-51f5-4658-9d83-1b2f788b321e][g3][3] Job finished with result SUCCESS in 6 ms. (Time Since Submission: 388 ms, Lifespan: Immortal, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.229 GMT+03:00 I JobRunner: [JOB::c0d2429f-c892-4b8b-ab31-0320a4a3fde6][o5][3] Running job. (Time Since Submission: 366 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.274 GMT+03:00 D y5: Started with 25 recipient(s). Found 25 profile(s), and had keys for 25 of them. Will retry 0.
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.274 GMT+03:00 D y5: [RetrieveProfile] resolve-ensure: 0  requests: 30  network-process: 95  process: 1  total: 126
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.275 GMT+03:00 I JobRunner: [JOB::9e891a1e-10e3-4728-8d43-18009c7633f8][y5][2] Job finished with result SUCCESS in 129 ms. (Time Since Submission: 1240 ms, Lifespan: Immortal, Run Attempt: 1/3)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.276 GMT+03:00 I JobRunner: [JOB::71d2b087-9e74-4dcc-b91d-180ca92e9118][o5][2] Running job. (Time Since Submission: 363 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.276 GMT+03:00 W o5: Removing profile avatar (no url) for: 4
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.278 GMT+03:00 I JobRunner: [JOB::71d2b087-9e74-4dcc-b91d-180ca92e9118][o5][2] Job finished with result SUCCESS in 3 ms. (Time Since Submission: 366 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.278 GMT+03:00 I JobRunner: [JOB::ca73792a-fb5a-4056-bc0f-4ae4e27d59b7][q][2] Running job. (Time Since Submission: 179 ms, Lifespan: Immortal, Run Attempt: 1/5)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.279 GMT+03:00 I q: Cleaning prekeys...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Active signed prekey: 1845075
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Old signed prekey record count: 29
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845067 with timestamp: 1726834304670
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845066 with timestamp: 1726664221775
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845065 with timestamp: 1726664215044
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845064 with timestamp: 1726664155942
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845063 with timestamp: 1726662488365
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845062 with timestamp: 1726662433161
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845061 with timestamp: 1726662375761
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.281 GMT+03:00 I q: Removing signed prekey record: 1845060 with timestamp: 1726662040808
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845059 with timestamp: 1726661970368
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845058 with timestamp: 1726661896692
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845057 with timestamp: 1726661812574
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845056 with timestamp: 1726661746668
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845055 with timestamp: 1726661683924
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845054 with timestamp: 1726661632127
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845053 with timestamp: 1726661565248
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845052 with timestamp: 1726661503294
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.282 GMT+03:00 I q: Removing signed prekey record: 1845051 with timestamp: 1726661472493
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.283 GMT+03:00 I q: Removing signed prekey record: 1845050 with timestamp: 1726661452598
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.283 GMT+03:00 I q: Removing signed prekey record: 1845049 with timestamp: 1726661446161
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.283 GMT+03:00 I q: Removing signed prekey record: 1845048 with timestamp: 1726661441508
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.283 GMT+03:00 I q: Removing signed prekey record: 1845047 with timestamp: 1726661439825
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.283 GMT+03:00 I q: Removing signed prekey record: 1845046 with timestamp: 1725469590982
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.284 GMT+03:00 I JobRunner: [JOB::ca73792a-fb5a-4056-bc0f-4ae4e27d59b7][q][2] Job finished with result SUCCESS in 6 ms. (Time Since Submission: 185 ms, Lifespan: Immortal, Run Attempt: 1/5)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.285 GMT+03:00 I JobRunner: [JOB::b39556d2-49e1-4b68-9422-560fca74135b][o5][2] Running job. (Time Since Submission: 130 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.287 GMT+03:00 W o5: Already retrieved profile avatar: null
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.287 GMT+03:00 I JobRunner: [JOB::b39556d2-49e1-4b68-9422-560fca74135b][o5][2] Job finished with result SUCCESS in 2 ms. (Time Since Submission: 132 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.288 GMT+03:00 I JobRunner: [JOB::e8cc47c0-f8a8-4c59-8775-9c1a7d908352][o5][2] Running job. (Time Since Submission: 62 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.289 GMT+03:00 W o5: Already retrieved profile avatar: null
+[5.24.7.37] [9361 ] 2024-10-23 13:02:30.289 GMT+03:00 I JobRunner: [JOB::e8cc47c0-f8a8-4c59-8775-9c1a7d908352][o5][2] Job finished with result SUCCESS in 1 ms. (Time Since Submission: 63 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: [JOB::c0d2429f-c892-4b8b-ab31-0320a4a3fde6][o5] Encountered a failing exception. (Time Since Submission: 622 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: org.whispersystems.signalservice.api.push.exceptions.NonSuccessfulResponseCodeException: [404] Response: Response{protocol=http/1.1, code=404, message=Not Found, url=https://ms-***.sa:5601/bucket/7027777179705432692?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20241023T100229Z&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Expires=3600&X-Amz-Credential=BnRhPXPJPUSAoFJPj8RmbbFaMzSPrWuZ%21%2F20241023%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Signature=QW4gdXBkYXRlIGlzIGF2YWlsYWJsZSBmb3IgdGhlIGFwcC4=}
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.downloadProfileAvatar(PushServiceSocket.java:37)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.downloadProfileAvatar(PushServiceSocket.java:2)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.retrieveProfileAvatar(PushServiceSocket.java:1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at org.whispersystems.signalservice.api.SignalServiceMessageReceiver.retrieveProfileAvatar(SignalServiceMessageReceiver.java:1)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at x3.o5.u(RetrieveProfileAvatarJob.java:12)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at x3.p.m(BaseJob.java:3)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at org.thoughtcrime.securesms.jobmanager.JobRunner.run(JobRunner.java:22)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 	at org.thoughtcrime.securesms.jobmanager.JobRunner.run(JobRunner.java:2)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.485 GMT+03:00 W p: 
+[5.24.7.37] [9362 ] 2024-10-23 13:02:30.486 GMT+03:00 W JobRunner: [JOB::c0d2429f-c892-4b8b-ab31-0320a4a3fde6][o5][3] Job failed. (Time Since Submission: 623 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.627 GMT+03:00 D w: Registration still ongoing. Ignore sync request.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.627 GMT+03:00 I f3: Profile uploaded.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.628 GMT+03:00 I JobRunner: [JOB::7e772ec8-963f-4d49-b6b7-5cdf2296bca2][f3][1] Job finished with result SUCCESS in 474 ms. (Time Since Submission: 1217 ms, Lifespan: 2592000000 ms, Run Attempt: 1/Unlimited)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.769 GMT+03:00 I i1: Token didn't change.
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.818 GMT+03:00 I JobRunner: [JOB::a43f7e91-6137-496c-b7cb-5a29fa951828][i1][4] Job finished with result SUCCESS in 1931 ms. (Time Since Submission: 1958 ms, Lifespan: 300000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.819 GMT+03:00 I JobRunner: [JOB::2f0e386d-6aac-497e-afd1-ee4f27f029ec][b5][4] Running job. (Time Since Submission: 1959 ms, Lifespan: Immortal, Run Attempt: 1/1)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.820 GMT+03:00 I b5: Calling setAccountAttributes() reglockV1? false, reglockV2? false, pin? false
+    Phone number discoverable : true
+  Capabilities:
+    Storage? false
+    GV2? true
+    GV1 Migration? true
+    Sender Key? true
+    Announcement Groups? true
+    Change Number? false
+    UUID? false
+[5.24.7.37] [main ] 2024-10-23 13:02:30.838 GMT+03:00 W PassphrasePromptActivit: onAuthenticationFailed()
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.876 GMT+03:00 I b5: Rotating these certificates [UUID_AND_E164]
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.941 GMT+03:00 I b5: Successfully got UUID_AND_E164 certificate
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.942 GMT+03:00 I k: [JOB::84182593-a7a0-4de0-95cd-4f82957e4f1e][c5] onSubmit() (Time Since Submission: 1 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:30.942 GMT+03:00 I JobRunner: [JOB::84182593-a7a0-4de0-95cd-4f82957e4f1e][c5][1] Running job. (Time Since Submission: 1 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9363 ] 2024-10-23 13:02:30.943 GMT+03:00 I JobRunner: [JOB::2f0e386d-6aac-497e-afd1-ee4f27f029ec][b5][4] Job finished with result SUCCESS in 124 ms. (Time Since Submission: 2083 ms, Lifespan: Immortal, Run Attempt: 1/1)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:31.013 GMT+03:00 D c5: Saving non-empty name.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:31.013 GMT+03:00 D c5: Saving empty about.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:31.013 GMT+03:00 D c5: Saving empty emoji.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:31.013 GMT+03:00 D c5: Saving non-empty avatar.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:31.014 GMT+03:00 I k: [JOB::5e42b368-0c66-4fe8-89ab-9340b3b96f09][o5] onSubmit() (Time Since Submission: 1 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:31.015 GMT+03:00 I JobRunner: [JOB::84182593-a7a0-4de0-95cd-4f82957e4f1e][c5][1] Job finished with result SUCCESS in 73 ms. (Time Since Submission: 74 ms, Lifespan: Immortal, Run Attempt: 1/10)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:31.015 GMT+03:00 I JobRunner: [JOB::5e42b368-0c66-4fe8-89ab-9340b3b96f09][o5][2] Running job. (Time Since Submission: 2 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:31.392 GMT+03:00 D w: Registration still ongoing. Ignore sync request.
+[5.24.7.37] [9361 ] 2024-10-23 13:02:31.393 GMT+03:00 I JobRunner: [JOB::5e42b368-0c66-4fe8-89ab-9340b3b96f09][o5][2] Job finished with result SUCCESS in 378 ms. (Time Since Submission: 380 ms, Lifespan: 3600000 ms, Run Attempt: 1/1)
+[5.24.7.37] [9346 ] 2024-10-23 13:02:32.103 GMT+03:00 I j: Triggering a job retry.
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.105 GMT+03:00 I JobRunner: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7][2] Running job. (Time Since Submission: 3252 ms, Lifespan: Immortal, Run Attempt: 2/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.108 GMT+03:00 I g7: Checking for APK update...
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7] Encountered a retryable exception. (Time Since Submission: 3446 ms, Lifespan: Immortal, Run Attempt: 2/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: org.whispersystems.signalservice.api.push.exceptions.RateLimitException: [413] Rate limit exceeded: 413
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.validateServiceResponse(PushServiceSocket.java:22)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceRequest(PushServiceSocket.java:10)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceBodyRequest(PushServiceSocket.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceRequest(PushServiceSocket.java:5)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.makeServiceRequest(PushServiceSocket.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.whispersystems.signalservice.internal.push.PushServiceSocket.retrieveUpdateDescriptor(PushServiceSocket.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.whispersystems.signalservice.api.SignalServiceMessageReceiver.retrieveUpdateDescriptor(SignalServiceMessageReceiver.java:1)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at x3.g7.u(UpdateApkJob.java:3)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at x3.p.m(BaseJob.java:3)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.thoughtcrime.securesms.jobmanager.JobRunner.run(JobRunner.java:22)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 	at org.thoughtcrime.securesms.jobmanager.JobRunner.run(JobRunner.java:2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.299 GMT+03:00 I p: 
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.301 GMT+03:00 I JobRunner: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7][2] Job finished with result RETRY in 196 ms. (Time Since Submission: 3448 ms, Lifespan: Immortal, Run Attempt: 2/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.301 GMT+03:00 W JobRunner: [JOB::f61e01df-1942-4a58-ac07-7f08b2beea3b][g7][2] Failing after surpassing its max number of attempts. (Time Since Submission: 3448 ms, Lifespan: Immortal, Run Attempt: 2/2)
+[5.24.7.37] [9361 ] 2024-10-23 13:02:32.302 GMT+03:00 W g7: Update check failed
+[5.24.7.37] [main ] 2024-10-23 13:02:32.459 GMT+03:00 I PassphrasePromptActivit: onAuthenticationSucceeded
+[5.24.7.37] [main ] 2024-10-23 13:02:33.021 GMT+03:00 I KeyCachingService: onCreate()
+[5.24.7.37] [main ] 2024-10-23 13:02:33.021 GMT+03:00 D KeyCachingService: onStartCommand, null
+[5.24.7.37] [main ] 2024-10-23 13:02:33.025 GMT+03:00 I KeyCachingService: foregrounding KCS
+[5.24.7.37] [main ] 2024-10-23 13:02:33.027 GMT+03:00 I KeyCachingService: Broadcasting new secret...
+[5.24.7.37] [9422 ] 2024-10-23 13:02:33.033 GMT+03:00 I d: State is empty, cancelling all notifications
+[5.24.7.37] [9422 ] 2024-10-23 13:02:33.033 GMT+03:00 D s: cancelLegacy() called with: notificationId = [1338]
+[5.24.7.37] [main ] 2024-10-23 13:02:33.043 GMT+03:00 D PassphraseRequiredActiv: routeApplicationState(), state: 0
+[5.24.7.37] [main ] 2024-10-23 13:02:33.043 GMT+03:00 D y0: [MainActivity] onCreate()
+[5.24.7.37] [main ] 2024-10-23 13:02:33.046 GMT+03:00 D g0: Clearing view cache.
+[5.24.7.37] [main ] 2024-10-23 13:02:33.046 GMT+03:00 D y0: [MainActivity] onStart()
+[5.24.7.37] [main ] 2024-10-23 13:02:33.046 GMT+03:00 D t2: [h] onCreate()
+[5.24.7.37] [9423 ] 2024-10-23 13:02:33.054 GMT+03:00 D f: [size(), b] 0 ms
+[5.24.7.37] [main ] 2024-10-23 13:02:33.056 GMT+03:00 D t2: [h] onStart()
+[5.24.7.37] [main ] 2024-10-23 13:02:33.058 GMT+03:00 I h: Scheduling service outage detection job.
+[5.24.7.37] [9347 ] 2024-10-23 13:02:33.058 GMT+03:00 I k: [JOB::40cc8db4-f8ac-4b65-b063-636e0dfd9acf][r6] onSubmit() (Time Since Submission: 0 ms, Lifespan: Immortal, Run Attempt: 1/5)
+[5.24.7.37] [9345 ] 2024-10-23 13:02:33.058 GMT+03:00 I JobSchedulerScheduler: JobScheduler enqueue of NETWORK (-1733499378)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:33.059 GMT+03:00 I JobRunner: [JOB::40cc8db4-f8ac-4b65-b063-636e0dfd9acf][r6][1] Running job. (Time Since Submission: 1 ms, Lifespan: Immortal, Run Attempt: 1/5)
+[5.24.7.37] [9359 ] 2024-10-23 13:02:33.063 GMT+03:00 I r6: onRun()
+[5.24.7.37] [9425 ] 2024-10-23 13:02:33.079 GMT+03:00 D f: [load(0, 20), b] cursor: 25  cache-recipients: 0  total: 25
+[5.24.7.37] [9359 ] 2024-10-23 13:02:33.123 GMT+03:00 I r6: Received outage check address: 127.0.0.1
+[5.24.7.37] [9359 ] 2024-10-23 13:02:33.123 GMT+03:00 I r6: Service is available.
+[5.24.7.37] [9359 ] 2024-10-23 13:02:33.125 GMT+03:00 I JobRunner: [JOB::40cc8db4-f8ac-4b65-b063-636e0dfd9acf][r6][1] Job finished with result SUCCESS in 66 ms. (Time Since Submission: 67 ms, Lifespan: Immortal, Run Attempt: 1/5)
+[5.24.7.37] [main ] 2024-10-23 13:02:33.537 GMT+03:00 D h: [startup] data-set: 233  first-render: 258  total: 491
+[5.24.7.37] [main ] 2024-10-23 13:02:33.537 GMT+03:00 I JobSchedulerScheduler: Waking due to job: -1733499378
+[5.24.7.37] [main ] 2024-10-23 13:02:33.610 GMT+03:00 W i2: Bad frame! Took 282 ms (33 dropped frames, or 3.54 FPS)
+[5.24.7.37] [9345 ] 2024-10-23 13:02:33.616 GMT+03:00 I o: Loading page EmojiPageRequest(emojiPage=Asset(uri=file:///android_asset/emoji/People_1.webp), inSampleSize=1)
+[5.24.7.37] [9343 ] 2024-10-23 13:02:33.625 GMT+03:00 I o: Loading page EmojiPageRequest(emojiPage=Asset(uri=file:///android_asset/emoji/People_0.webp), inSampleSize=1)
+[5.24.7.37] [main ] 2024-10-23 13:02:33.730 GMT+03:00 D y0: [PassphrasePromptActivit] onStop()
+[5.24.7.37] [main ] 2024-10-23 13:02:33.730 GMT+03:00 D y0: [PassphrasePromptActivit] onDestroy()
+[5.24.7.40] [main ] 2024-10-23 13:02:56.768 GMT+03:00 I ApplicationContext: onCreate()
+[5.24.7.40] [main ] 2024-10-23 13:02:56.795 GMT+03:00 I p: onOpen()
+[5.24.7.40] [9354 ] 2024-10-23 13:02:56.811 GMT+03:00 D b0: ensureCustomChannelConsistency()
+[5.24.7.40] [main ] 2024-10-23 13:02:56.817 GMT+03:00 D ApplicationMigrations: Not an update. Skipping.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.823 GMT+03:00 I CallManager: CallManager.initialize(): (release build, field trials = WebRTC-Audio-OpusSetSignalVoiceWithDtx/Enabled/)
+[5.24.7.40] [main ] 2024-10-23 13:02:56.824 GMT+03:00 I CallManager: CallManager.initialize() returned
+[5.24.7.40] [main ] 2024-10-23 13:02:56.825 GMT+03:00 I IncomingMessageObserver: Initializing! (120781350)
+[5.24.7.40] [9358 ] 2024-10-23 13:02:56.826 GMT+03:00 I IncomingMessageObserver: Waiting for websocket state change....
+[5.24.7.40] [9358 ] 2024-10-23 13:02:56.827 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: false, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.40] [main ] 2024-10-23 13:02:56.827 GMT+03:00 D u1: Setting to follow system expecting: 32
+[5.24.7.40] [main ] 2024-10-23 13:02:56.827 GMT+03:00 D g0: Clearing view cache.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.831 GMT+03:00 I c2: init() {}
+[5.24.7.40] [main ] 2024-10-23 13:02:56.831 GMT+03:00 D h: [init] security-provider: 33  sqlcipher-init: 2  logging: 16  crash-handling: 0  rx-init: 0  event-bus: 0  app-dependencies: 1  notification-channels: 41  first-launch: 0  app-migrations: 7  ring-rtc: 7  mark-registration: 1  lifecycle-observer: 0  message-retriever: 2  dynamic-theme: 0  vector-compat: 0  proxy-init: 0  blob-provider: 3  feature-flags: 1  schedule-non-blocking: 0  total: 114
+[5.24.7.40] [9359 ] 2024-10-23 13:02:56.831 GMT+03:00 D o: No attachment drafts exist. Skipping.
+[5.24.7.40] [9359 ] 2024-10-23 13:02:56.831 GMT+03:00 I o: Initialized.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.831 GMT+03:00 I y5: Too soon to refresh. Did the last refresh 27796 ms ago.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.831 GMT+03:00 D ApplicationContext: onCreate() took 115 ms
+[5.24.7.40] [9352 ] 2024-10-23 13:02:56.832 GMT+03:00 D q: [trim] keepers-size: 47  binary-search: 3  delete: 14  total: 64
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.833 GMT+03:00 I e: RotateSignedPreKeyListener#onReceive(null)
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.834 GMT+03:00 I e: class org.thoughtcrime.securesms.service.RotateSignedPreKeyListener scheduling for: 1729850548862 action: null
+[5.24.7.40] [9359 ] 2024-10-23 13:02:56.834 GMT+03:00 I JobManager: Waiting for initialization...
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.835 GMT+03:00 I e: DirectoryRefreshListener#onReceive(null)
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.838 GMT+03:00 I e: class org.thoughtcrime.securesms.service.DirectoryRefreshListener scheduling for: 1729850548864 action: null
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.839 GMT+03:00 I e: RotateSenderCertificateListener#onReceive(null)
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.839 GMT+03:00 I e: class org.thoughtcrime.securesms.service.RotateSenderCertificateListener scheduling for: 1729764148866 action: null
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.843 GMT+03:00 I MessageProcessReceiver: Alarm scheduled to repeat at interval 21600000
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.844 GMT+03:00 I e: UpdateApkRefreshListener#onReceive(null)
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.844 GMT+03:00 I e: class org.thoughtcrime.securesms.service.UpdateApkRefreshListener scheduling for: 1729684948816 action: null
+[5.24.7.40] [main ] 2024-10-23 13:02:56.845 GMT+03:00 I h: Received first critical render event.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.845 GMT+03:00 D u1: Previous night mode has changed previous: 0 now: 32
+[5.24.7.40] [main ] 2024-10-23 13:02:56.845 GMT+03:00 D g0: Clearing view cache.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.845 GMT+03:00 D KeyCachingService: Locked! PasswordDisabled: true, ScreenLock: true
+[5.24.7.40] [main ] 2024-10-23 13:02:56.849 GMT+03:00 D PassphraseRequiredActiv: routeApplicationState(), state: 2
+[5.24.7.40] [main ] 2024-10-23 13:02:56.858 GMT+03:00 D z0: [MainActivity] onCreate()
+[5.24.7.40] [9357 ] 2024-10-23 13:02:56.859 GMT+03:00 I x0: onOpen()
+[5.24.7.40] [main ] 2024-10-23 13:02:56.859 GMT+03:00 I h: First render has finished. Cold Start: 143 ms, Render Time: 14 ms
+[5.24.7.40] [9358 ] 2024-10-23 13:02:56.869 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: false, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.40] [main ] 2024-10-23 13:02:56.877 GMT+03:00 I PassphrasePromptActivit: onCreate()
+[5.24.7.40] [main ] 2024-10-23 13:02:56.877 GMT+03:00 D z0: [PassphrasePromptActivit] onCreate()
+[5.24.7.40] [main ] 2024-10-23 13:02:56.900 GMT+03:00 D z0: [PassphrasePromptActivit] onStart()
+[5.24.7.40] [main ] 2024-10-23 13:02:56.902 GMT+03:00 I ApplicationContext: App is now visible.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.902 GMT+03:00 D i2: Beginning frame rate tracking. Screen refresh rate: 120.00 hz, or 8.33 ms per frame.
+[5.24.7.40] [main ] 2024-10-23 13:02:56.903 GMT+03:00 D ApplicationContext: onStart() took 2 ms
+[5.24.7.40] [9363 ] 2024-10-23 13:02:56.904 GMT+03:00 D PendingRetryReceiptMana: No pending receipts to schedule.
+[5.24.7.40] [9353 ] 2024-10-23 13:02:56.904 GMT+03:00 I JobManager: Waiting for initialization...
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.905 GMT+03:00 I ApplicationContext: Deleted 0 abandoned attachments.
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.906 GMT+03:00 W EmojiFiles: Could not read current emoji version from disk.
+[5.24.7.40] [9355 ] 2024-10-23 13:02:56.906 GMT+03:00 D EmojiFiles: Version does not exist.
+[5.24.7.40] [9362 ] 2024-10-23 13:02:56.907 GMT+03:00 I ViewOnceMessageManager: No messages to schedule.
+[5.24.7.40] [9362 ] 2024-10-23 13:02:56.907 GMT+03:00 I ViewOnceMessageManager: No messages to schedule.
+[5.24.7.40] [9358 ] 2024-10-23 13:02:56.909 GMT+03:00 D IncomingMessageObserver: Network: true, Foreground: true, FCM: true, Censored: false, Registered: true, Websocket Registered: true, Proxy: false
+[5.24.7.40] [9358 ] 2024-10-23 13:02:56.909 GMT+03:00 I IncomingMessageObserver: Making websocket connection....

@@ -35,6 +35,10 @@ const (
 	// mockZip is the Android oracle, wrapped as a real submission zip.
 	mockZip    = "../testdata/android/mock-submission.zip"
 	iosMockZip = "../testdata/ios/mock-submission.zip"
+	// syntheticRows is the oracle's prefix with JOBS, FEATURE FLAGS and
+	// POWER filled in and a few LOGGER lines naming the job: the real
+	// export records no jobs, so the related-lines drawer is walked here.
+	syntheticRows = "../testdata/android/synthetic/prefix-rows.txt"
 	// outDir holds the PNGs; it is git-ignored.
 	outDir = "out"
 
@@ -414,18 +418,19 @@ func (s *session) uploadMock(t *testing.T) string {
 	return s.uploadZip(t, mockZip)
 }
 
-// uploadZip drives the real file input with the fixture at rel and follows
-// the upload row's link to the new submission's page.
+// uploadZip drives the real file input with the fixture at rel — a zip or
+// a plain text log — and follows the upload row's link to the new
+// submission's page.
 func (s *session) uploadZip(t *testing.T, rel string) string {
 	t.Helper()
 	zip, err := filepath.Abs(rel)
 	if err != nil {
-		t.Fatalf("mock zip: %v", err)
+		t.Fatalf("fixture: %v", err)
 	}
 	if _, err := os.Stat(zip); err != nil {
-		t.Fatalf("mock zip: %v", err)
+		t.Fatalf("fixture: %v", err)
 	}
-	s.run(t, "choosing the mock zip",
+	s.run(t, "choosing the fixture",
 		chromedp.Navigate(s.URL+"/?upload=1"),
 		chromedp.WaitVisible(`form.upload`, chromedp.ByQuery),
 		chromedp.SetUploadFiles(`form.upload input[type="file"]`, []string{zip}, chromedp.ByQuery),

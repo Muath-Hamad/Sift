@@ -25,9 +25,14 @@ func TestAnalysis(t *testing.T) {
 	s.waitSelector(t, "the recurring problems list", "#signatures-list")
 	s.mustContain(t, "the stats panel", "submissions")
 	s.mustContain(t, "the recurring problems block", "Recurring problems")
-	s.mustContain(t, "the exception's tag", "AttachmentDownloadJob")
+	s.mustContain(t, "the top warning", "GCM reregistration failed")
 	if n := s.num(t, `document.querySelectorAll('#signatures-list [data-signature]').length`); n == 0 {
 		t.Fatalf("the analysis page lists no recurring problems:\n%s", clip(s.bodyText(t), 600))
+	}
+	// the first row's tag is what the viewer's search will be pre-filled with
+	firstTag := strings.TrimSpace(s.str(t, `document.querySelector('#signatures-list tr[data-signature] td.nowrap').textContent`))
+	if firstTag == "" {
+		t.Fatal("the first recurring problem has no tag")
 	}
 	// the oracle is one file with one crash-free exception
 	if got := s.str(t, `document.querySelector('.stats .stat .n').textContent`); got != "1" {
@@ -61,7 +66,7 @@ func TestAnalysis(t *testing.T) {
 	if got := s.str(t, `new URL(location.href).searchParams.get("q")`); got == "" {
 		t.Errorf("the viewer opened with an empty search; the link was %s", openHref)
 	}
-	s.waitText(t, "the search box", `document.querySelector("#search-input").value`, "AttachmentDownloadJob")
+	s.waitText(t, "the search box", `document.querySelector("#search-input").value`, firstTag)
 	s.waitText(t, "the row the viewer settled on",
 		`(document.querySelector("#viewer .row.sel")?.dataset.n ?? "")`, line)
 	stage(t, s.tab, "viewer-at-line")

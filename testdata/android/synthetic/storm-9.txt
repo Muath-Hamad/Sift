@@ -1,30 +1,30 @@
 ========= SYSINFO =========
-Time          : 1633454389012
-Manufacturer  : Google
-Model         : Pixel 4a
-Product       : sunfish
-Screen        : 1080x2340, xxhdpi (440), 60.00 hz
-Font Scale    : 1.0
-Android       : 11 (7477783, RQ3A.210905.001)
+Time          : 1729677928403
+Manufacturer  : samsung
+Model         : SM-G988B
+Product       : z3sxxx
+Screen        : 1080x2326, xxxhdpi (480), 120.00 hz
+Font Scale    : 0.9
+Android       : 13 (G988BXXSLHXG1, TP1A.220624.014.G988BXXSLHXG1)
 ABIs          : arm64-v8a, armeabi-v7a, armeabi
-Memory        : 54M (32.47% free, 256M max)
-Memclass      : 192
-MemInfo       : availMem: 2314 mb, totalMem: 5730 mb, threshold: 216 mb, lowMemory: false
-OS Host       : abfarm-01234
+Memory        : 60M (14.84% free, 512M max)
+Memclass      : 256
+MemInfo       : availMem: 5541 mb, totalMem: 10901 mb, threshold: 216 mb, lowMemory: false
+OS Host       : buildhost
 RecipientId   : RecipientId::1
-UUID          : ********-****-****-****-**********3f
+UUID          : ********-****-****-****-**********f0
 Censored      : false
 Play Services : true
 FCM           : true
 BkgRestricted : false
 Locale        : en_US
-Linked Devices: true
-First Version : 912
-Days Installed: 87
-Build Variant : playProdRelease
-Emoji Version : 5 (xhdpi)
-App           : Signal 5.24.7 (927, 92702) (0bc2d68f6)
-Package       : org.thoughtcrime.securesms (Qk1nZ3JhY2U0)
+Linked Devices: false
+First Version : 9302
+Days Installed: 265
+Build Variant : unsetProdRelease
+Emoji Version : None
+App           : App Chats 5.24.7.40 (9309, 930900) (52cc5a8ef) 
+Package       : com.example.app (AbCdEfGhIjK)
 
 
 

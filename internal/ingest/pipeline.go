@@ -336,6 +336,15 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	})
 	if err != nil {
 		cleanup()
+		// two uploads of one log can both pass the duplicate check before
+		// either row exists; the unique index then decides, and the loser
+		// is the duplicate it would have been a moment later
+		if store.IsDuplicateSHA256(err) {
+			if dupID, at, ferr := p.DB.FindBySHA256(ctx, sha); ferr == nil {
+				rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, dupID, at
+				return rc
+			}
+		}
 		rc.Err = fmt.Errorf("Could not record the submission: %v", err)
 		return rc
 	}

@@ -23,40 +23,50 @@ func TestScanOnMock(t *testing.T) {
 		return f
 	}
 
-	// the 4.4 acceptance: JOB::b8e2c4d6 → 3 LOGGER lines (379, 380, 385)
+	// the 4.4 acceptance: the failing job's id → 4 LOGGER lines (827, 884,
+	// 924, 935); the last two are two entries apart, the empty "p:" line
+	// after the trace sitting between them
 	f := open()
-	m, trunc, err := ix.Scan(f, parse.SectionLogger, 500, func(l []byte) bool { return bytes.Contains(l, []byte("JOB::b8e2c4d6")) })
+	m, trunc, err := ix.Scan(f, parse.SectionLogger, 500, func(l []byte) bool { return bytes.Contains(l, []byte("JOB::c0d2429f")) })
 	f.Close()
-	if err != nil || trunc || len(m) != 3 || m[0].N != 379 || m[1].N != 380 || m[2].N != 385 {
-		t.Errorf("JOB::b8e2c4d6 → %+v trunc=%v err=%v", m, trunc, err)
+	if err != nil || trunc || len(m) != 4 || m[0].N != 827 || m[1].N != 884 || m[2].N != 924 || m[3].N != 935 {
+		t.Errorf("JOB::c0d2429f → %+v trunc=%v err=%v", m, trunc, err)
 	}
-	if m[1].E != m[0].E+1 || m[2].E != m[1].E+1 {
-		t.Errorf("entry indices should be consecutive entries: %+v", m)
+	if !(m[0].E < m[1].E && m[1].E < m[2].E) || m[3].E != m[2].E+2 {
+		t.Errorf("entry indices should follow the entries: %+v", m)
 	}
 
-	// regex Job (failed|finished) → 2
+	// regex Job (failed|finished) → 25
 	re := regexp.MustCompile(`Job (failed|finished)`)
 	f = open()
 	m, _, _ = ix.Scan(f, parse.SectionLogger, 500, re.Match)
 	f.Close()
-	if len(m) != 2 {
-		t.Errorf("regex → %d matches, want 2", len(m))
+	if len(m) != 25 {
+		t.Errorf("regex → %d matches, want 25", len(m))
 	}
 
-	// a frame line inside the folded exception is found on its own line
+	// frame lines inside the folded exception are found on their own
+	// lines and report the entry (two overloads of one method, 926 and 927)
 	f = open()
-	m, _, _ = ix.Scan(f, parse.SectionLogger, 500, func(l []byte) bool { return bytes.Contains(l, []byte("PushServiceSocket.downloadFromCdn")) })
+	m, _, _ = ix.Scan(f, parse.SectionLogger, 500, func(l []byte) bool { return bytes.Contains(l, []byte("PushServiceSocket.downloadProfileAvatar")) })
 	f.Close()
-	if len(m) != 1 || m[0].N != 382 {
-		t.Errorf("frame line → %+v", m)
+	if len(m) != 2 || m[0].N != 926 || m[1].N != 927 || m[0].E != m[1].E {
+		t.Errorf("frame lines → %+v", m)
 	}
 
-	// logcat scan only sees logcat lines
+	// logcat scan only sees logcat lines: LOGGER's onCreate() lines must
+	// not appear, and the E line at 467 does
 	f = open()
 	m, _, _ = ix.Scan(f, parse.SectionLogcat, 500, func(l []byte) bool { return bytes.Contains(l, []byte("onCreate")) })
 	f.Close()
-	if len(m) != 1 || m[0].N != 342 {
+	if len(m) != 0 {
 		t.Errorf("logcat onCreate → %+v (LOGGER's onCreate lines must not appear)", m)
+	}
+	f = open()
+	m, _, _ = ix.Scan(f, parse.SectionLogcat, 500, func(l []byte) bool { return bytes.Contains(l, []byte("jdwp")) })
+	f.Close()
+	if len(m) != 1 || m[0].N != 467 {
+		t.Errorf("logcat jdwp → %+v", m)
 	}
 
 	// limit and truncation
@@ -67,12 +77,12 @@ func TestScanOnMock(t *testing.T) {
 		t.Errorf("limit 2 → %d trunc=%v", len(m), trunc)
 	}
 
-	// case folding
-	q := []byte("experienced exception")
+	// case folding: "Rate limit exceeded" heads the two I-level traces
+	q := []byte("rate limit exceeded")
 	f = open()
 	m, _, _ = ix.Scan(f, parse.SectionLogger, 500, func(l []byte) bool { return ContainsFold(l, q) })
 	f.Close()
-	if len(m) != 1 || m[0].N != 380 {
+	if len(m) != 2 || m[0].N != 834 || m[1].N != 971 {
 		t.Errorf("fold → %+v", m)
 	}
 }

@@ -28,57 +28,64 @@ func TestSearchAPIOnMock(t *testing.T) {
 	s, c := newPipelineServer(t)
 	id := uploadMock(t, s, c)
 
-	// the 4.4 acceptance: JOB::b8e2c4d6 → 3 lines; Job (failed|finished) → 2
-	out, code, _ := getSearch(t, s, c, id, "section=logger&q="+url.QueryEscape("JOB::b8e2c4d6"))
-	if code != 200 || out.Total != 3 || out.Visible != 3 || out.Truncated || len(out.Matches) != 3 {
+	// the 4.4 acceptance: the failing job's id → 4 lines; Job (failed|finished) → 25
+	out, code, _ := getSearch(t, s, c, id, "section=logger&q="+url.QueryEscape("JOB::c0d2429f"))
+	if code != 200 || out.Total != 4 || out.Visible != 4 || out.Truncated || len(out.Matches) != 4 {
 		t.Fatalf("JOB search: %d %+v", code, out)
 	}
-	if out.Matches[0].N != 379 || out.Matches[1].N != 380 || out.Matches[2].N != 385 || !out.Matches[0].V {
+	if out.Matches[0].N != 827 || out.Matches[1].N != 884 || out.Matches[2].N != 924 || out.Matches[3].N != 935 || !out.Matches[0].V {
 		t.Errorf("matches = %+v", out.Matches)
 	}
 	out, _, _ = getSearch(t, s, c, id, "section=logger&regex=1&q="+url.QueryEscape("Job (failed|finished)"))
-	if out.Total != 2 {
-		t.Errorf("regex search total = %d, want 2", out.Total)
+	if out.Total != 25 {
+		t.Errorf("regex search total = %d, want 25", out.Total)
 	}
 
 	// case: insensitive by default, sensitive on request
-	out, _, _ = getSearch(t, s, c, id, "section=logger&q=experienced+exception")
-	if out.Total != 1 || out.Matches[0].N != 380 {
+	out, _, _ = getSearch(t, s, c, id, "section=logger&q=rate+limit+exceeded")
+	if out.Total != 2 || out.Matches[0].N != 834 || out.Matches[1].N != 971 {
 		t.Errorf("insensitive: %+v", out)
 	}
-	out, _, _ = getSearch(t, s, c, id, "section=logger&case=1&q=experienced+exception")
+	out, _, _ = getSearch(t, s, c, id, "section=logger&case=1&q=rate+limit+exceeded")
 	if out.Total != 0 {
 		t.Errorf("sensitive lower-case query should not match: %+v", out)
 	}
-	out, _, _ = getSearch(t, s, c, id, "section=logger&regex=1&q="+url.QueryEscape("JobRunner-\\d"))
-	if out.Total != 3 {
-		t.Errorf("regex JobRunner-\\d total = %d", out.Total)
+	out, _, _ = getSearch(t, s, c, id, "section=logger&regex=1&q="+url.QueryEscape("Run Attempt: \\d+/Unlimited"))
+	if out.Total != 12 {
+		t.Errorf("regex Run Attempt total = %d, want 12", out.Total)
 	}
 
-	// visibility under the viewer's filters: only the W line at 385 stays visible
+	// visibility under the viewer's filters: of the 63 LOGGER lines naming
+	// JobRunner, the 7 inside W entries stay visible — five W JobRunner
+	// lines and the two JobRunner.run frames of the W trace at 924
 	out, _, _ = getSearch(t, s, c, id, "section=logger&levels=W&q=JobRunner")
-	if out.Total != 3 || out.Visible != 1 {
+	if out.Total != 63 || out.Visible != 7 {
 		t.Errorf("under levels=W: total=%d visible=%d", out.Total, out.Visible)
 	}
+	wLines := map[int]bool{743: true, 749: true, 753: true, 932: true, 933: true, 935: true, 985: true}
 	for _, m := range out.Matches {
-		if m.V != (m.N == 385) {
+		if m.V != wLines[m.N] {
 			t.Errorf("match %d visible=%v", m.N, m.V)
 		}
 	}
 
 	// frames inside a folded entry are searchable and report the entry
-	out, _, _ = getSearch(t, s, c, id, "section=logger&q=downloadFromCdn")
-	if out.Total != 1 || out.Matches[0].N != 382 {
+	out, _, _ = getSearch(t, s, c, id, "section=logger&q=downloadProfileAvatar")
+	if out.Total != 2 || out.Matches[0].N != 926 || out.Matches[1].N != 927 {
 		t.Errorf("frame search: %+v", out)
 	}
 	lines, _ := getLines(t, s, c, id, "section=logger&levels=W")
-	if out.Matches[0].E != lines.Lines[0].E {
-		t.Errorf("the frame's entry index %d should be the exception entry %d", out.Matches[0].E, lines.Lines[0].E)
+	if out.Matches[0].E != lines.Lines[16].E || lines.Lines[16].N != 924 {
+		t.Errorf("the frame's entry index %d should be the exception entry %d", out.Matches[0].E, lines.Lines[16].E)
 	}
 
-	// logcat section
+	// logcat section: LOGGER's onCreate() lines must not appear, the E line does
 	out, _, _ = getSearch(t, s, c, id, "section=logcat&q=onCreate")
-	if out.Total != 1 || out.Matches[0].N != 342 {
+	if out.Total != 0 {
+		t.Errorf("logcat search for a LOGGER-only word: %+v", out)
+	}
+	out, _, _ = getSearch(t, s, c, id, "section=logcat&q=jdwp")
+	if out.Total != 1 || out.Matches[0].N != 467 {
 		t.Errorf("logcat search: %+v", out)
 	}
 
@@ -106,9 +113,12 @@ func TestSearchAPIOnMock(t *testing.T) {
 	}
 }
 
+// TestRelatedAPIOnMock runs on the synthetic prefix fixture: the real
+// export records no jobs, so the JOBS row and the lines that name its id
+// live in testdata/android/synthetic/prefix-rows.txt (lines 520–523).
 func TestRelatedAPIOnMock(t *testing.T) {
 	s, c := newPipelineServer(t)
-	id := uploadMock(t, s, c)
+	id := uploadFile(t, s, c, "../../testdata/android/synthetic/prefix-rows.txt")
 
 	res := do(t, s, "GET", "/api/submissions/"+id+"/related?job="+url.QueryEscape("JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e"), opts{cookie: c})
 	if res.StatusCode != 200 {
@@ -128,35 +138,35 @@ func TestRelatedAPIOnMock(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
 		t.Fatal(err)
 	}
-	// the acceptance: the JOBS row (AttachmentDownloadJob) plus its constraint, and the same 3 lines
+	// the acceptance: the JOBS row (AttachmentDownloadJob) plus its constraint, and the 4 lines
 	if len(out.Jobs) != 1 || out.Jobs[0].FactoryKey != "AttachmentDownloadJob" || out.Jobs[0].RunAttempt != 1 || len(out.Jobs[0].Constraints) != 1 || out.Jobs[0].Constraints[0].FactoryKey != "NetworkConstraint" {
 		t.Errorf("jobs = %+v", out.Jobs)
 	}
-	if len(out.Lines) != 3 || out.Lines[0].N != 379 || out.Lines[1].N != 380 || out.Lines[2].N != 385 {
+	if len(out.Lines) != 4 || out.Lines[0].N != 520 || out.Lines[1].N != 521 || out.Lines[2].N != 522 || out.Lines[3].N != 523 {
 		t.Errorf("lines = %d: %+v", len(out.Lines), out.Lines)
 	}
-	if out.Lines[1].Tag != "AttachmentDownloadJob" || out.Lines[1].Lvl != "W" || out.Lines[2].Tag != "JobRunner" {
+	if out.Lines[2].Tag != "AttachmentDownloadJob" || out.Lines[2].Lvl != "W" || out.Lines[3].Tag != "JobRunner" {
 		t.Errorf("line items wrong: %+v", out.Lines)
 	}
 
 	// a short id prefix matches the same job
 	res = do(t, s, "GET", "/api/submissions/"+id+"/related?job=JOB::b8e2c4d6", opts{cookie: c})
 	_ = json.NewDecoder(res.Body).Decode(&out)
-	if len(out.Jobs) != 1 || len(out.Lines) != 3 {
+	if len(out.Jobs) != 1 || len(out.Lines) != 4 {
 		t.Errorf("prefix id: jobs=%d lines=%d", len(out.Jobs), len(out.Lines))
 	}
 
-	// recipient: every line naming RecipientId::42 (376 processed, 378
-	// onCreate, 386 send), no jobs; word boundary so 4 does not match 42
+	// recipient: every line naming RecipientId::42 (521 downloading, 524
+	// sending), no jobs; word boundary, so 4 matches only RecipientId::4
 	res = do(t, s, "GET", "/api/submissions/"+id+"/related?recipient=42", opts{cookie: c})
 	_ = json.NewDecoder(res.Body).Decode(&out)
-	if len(out.Lines) != 3 || out.Lines[0].N != 376 || out.Lines[1].N != 378 || out.Lines[2].N != 386 || len(out.Jobs) != 0 {
+	if len(out.Lines) != 2 || out.Lines[0].N != 521 || out.Lines[1].N != 524 || len(out.Jobs) != 0 {
 		t.Errorf("recipient 42: lines=%+v jobs=%d", out.Lines, len(out.Jobs))
 	}
 	res = do(t, s, "GET", "/api/submissions/"+id+"/related?recipient=4", opts{cookie: c})
 	_ = json.NewDecoder(res.Body).Decode(&out)
-	if len(out.Lines) != 0 {
-		t.Errorf("recipient 4 must not match RecipientId::42: %+v", out.Lines)
+	if len(out.Lines) != 1 || out.Lines[0].N != 524 {
+		t.Errorf("recipient 4 must match RecipientId::4 alone, not RecipientId::42: %+v", out.Lines)
 	}
 
 	for _, bad := range []string{"", "job=nope", "recipient=abc"} {
@@ -172,7 +182,7 @@ func TestSearchLargeFileLatency(t *testing.T) {
 		t.Skip("large-file check")
 	}
 	s, c := newPipelineServer(t)
-	raw, _ := os.ReadFile("../../testdata/android/debuglog-mock-5.24.7.txt")
+	raw, _ := os.ReadFile("../../testdata/android/debuglog-mock-5.24.7.40.txt")
 	i := bytes.Index(raw, []byte("========= LOGGER =========="))
 	var big bytes.Buffer
 	big.Write(raw[:i])
@@ -224,7 +234,7 @@ func TestThreadsAPIOnMock(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&got); err != nil || res.StatusCode != 200 {
 		t.Fatalf("threads = %d %v", res.StatusCode, err)
 	}
-	raw, _ := os.ReadFile("../../testdata/android/debuglog-mock-5.24.7.txt")
+	raw, _ := os.ReadFile("../../testdata/android/debuglog-mock-5.24.7.40.txt")
 	want := map[string]string{}
 	in := false
 	for _, l := range bytes.Split(raw, []byte("\n")) {

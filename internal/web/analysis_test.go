@@ -166,13 +166,13 @@ func TestAnalysisReconciles(t *testing.T) {
 	}
 
 	// The storm fixtures put "Disconnected. Reconnecting in <dur>." in
-	// three files: the mock once, storm-9 nine times, storm-12 twelve.
+	// two files: storm-9 nine times, storm-12 twelve.
 	top, _, err := db.TopSignatures(ctx, f, store.SignatureQuery{Levels: "WE", Limit: sigPageSize})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(top) == 0 || top[0].Tag != "SignalWebSocket" || top[0].Files != 3 || top[0].Total != 22 {
-		t.Errorf("top signature = %+v, want SignalWebSocket in 3 files, 22 occurrences", top[0])
+	if len(top) == 0 || top[0].Tag != "SignalWebSocket" || top[0].Files != 2 || top[0].Total != 21 {
+		t.Errorf("top signature = %+v, want SignalWebSocket in 2 files, 21 occurrences", top[0])
 	}
 
 	// ---- exceptions ----
@@ -214,8 +214,8 @@ func TestAnalysisReconciles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(versions) != 1 || versions[0].Version != "5.24.7" || versions[0].Submissions != wantSubs {
-		t.Fatalf("version table = %+v, want one 5.24.7 row over %d submissions", versions, wantSubs)
+	if len(versions) != 1 || versions[0].Version != "5.24.7.40" || versions[0].Submissions != wantSubs {
+		t.Fatalf("version table = %+v, want one 5.24.7.40 row over %d submissions", versions, wantSubs)
 	}
 	if versions[0].Crashes != wantCrash || versions[0].Errors != wantErr || versions[0].Exceptions != wantExc {
 		t.Errorf("version row = %+v, want the summary's counters", versions[0])
@@ -247,9 +247,17 @@ func TestAnalysisReconciles(t *testing.T) {
 			t.Errorf("no link to signature %d", sig.ID)
 		}
 	}
-	// levels below W are not "problems" (§14) and must not be listed
-	if strings.Contains(body, `class="lvl-cell lvl-I"`) || strings.Contains(body, `class="lvl-cell lvl-D"`) {
-		t.Error("the top lists show a level below W")
+	// levels below W are not "problems" (§14) and must not be in the
+	// recurring list; the exceptions list is not level-filtered, so the
+	// oracle's RateLimit trace, which the fork logs at I, is listed there
+	recurring := body[:strings.Index(body, "<h2>Exceptions</h2>")]
+	if strings.Contains(recurring, `class="lvl-cell lvl-I"`) || strings.Contains(recurring, `class="lvl-cell lvl-D"`) {
+		t.Error("the recurring list shows a level below W")
+	}
+	var rateLimit int64
+	queryRow(t, s, []any{&rateLimit}, `SELECT id FROM signatures WHERE is_exception = 1 AND level = 'I' AND normalized LIKE 'exc: %RateLimitException%'`)
+	if !strings.Contains(body, fmt.Sprintf(`data-signature="%d"`, rateLimit)) {
+		t.Error("the exceptions list leaves out the I-level exception")
 	}
 }
 
@@ -270,7 +278,7 @@ func TestAnalysisFilters(t *testing.T) {
 	}
 	// the selects offer what the corpus actually contains
 	for _, want := range []string{
-		`<option value="android"`, `<option value="5.24.7"`, `<option value="11"`, `<option value="Pixel 4a"`,
+		`<option value="android"`, `<option value="5.24.7.40"`, `<option value="13"`, `<option value="SM-G988B"`,
 	} {
 		if !strings.Contains(baseBody, want) {
 			t.Errorf("the filter bar does not offer %s", want)
@@ -280,9 +288,9 @@ func TestAnalysisFilters(t *testing.T) {
 	// A matching value keeps the page; a non-matching one empties it.
 	for _, tc := range []struct{ name, keep, drop string }{
 		{"platform", "?platform=android", "?platform=ios"},
-		{"version", "?version=5.24.7", "?version=9.9.9"},
-		{"os", "?os=11", "?os=99"},
-		{"device", "?device=Pixel+4a", "?device=Nokia+3310"},
+		{"version", "?version=5.24.7.40", "?version=9.9.9"},
+		{"os", "?os=13", "?os=99"},
+		{"device", "?device=SM-G988B", "?device=Nokia+3310"},
 		{"range", "?range=7d", "?from=2001-01-01&to=2001-01-02"},
 	} {
 		if n, _ := rows(tc.keep); n != base {
@@ -302,10 +310,10 @@ func TestAnalysisFilters(t *testing.T) {
 
 	// The filters round-trip: they come back selected, and every link on
 	// the page carries them on.
-	body := readBody(do(t, s, "GET", "/analysis?platform=android&version=5.24.7&os=11&device=Pixel+4a&range=90d&show_muted=1", opts{cookie: c}))
+	body := readBody(do(t, s, "GET", "/analysis?platform=android&version=5.24.7.40&os=13&device=SM-G988B&range=90d&show_muted=1", opts{cookie: c}))
 	for _, want := range []string{
-		`<option value="android" selected>`, `<option value="5.24.7" selected>`,
-		`<option value="11" selected>`, `<option value="Pixel 4a" selected>`,
+		`<option value="android" selected>`, `<option value="5.24.7.40" selected>`,
+		`<option value="13" selected>`, `<option value="SM-G988B" selected>`,
 		`<option value="90d" selected>`, `name="show_muted" value="1" checked`,
 	} {
 		if !strings.Contains(body, want) {
@@ -314,7 +322,7 @@ func TestAnalysisFilters(t *testing.T) {
 	}
 	for _, href := range hrefs(body, `/signatures/`) {
 		q := href[strings.Index(href, "?")+1:]
-		for _, want := range []string{"platform=android", "version=5.24.7", "os=11", "device=Pixel+4a", "range=90d", "show_muted=1"} {
+		for _, want := range []string{"platform=android", "version=5.24.7.40", "os=13", "device=SM-G988B", "range=90d", "show_muted=1"} {
 			if !strings.Contains(q, want) {
 				t.Errorf("signature link %s does not carry %s", href, want)
 			}
@@ -325,7 +333,7 @@ func TestAnalysisFilters(t *testing.T) {
 	// already selected clears it again.
 	verHref := ""
 	for _, h := range hrefs(baseBody, "/analysis") {
-		if strings.Contains(h, "version=5.24.7") {
+		if strings.Contains(h, "version=5.24.7.40") {
 			verHref = h
 		}
 	}
@@ -334,7 +342,7 @@ func TestAnalysisFilters(t *testing.T) {
 	}
 	if n, vb := rows(strings.TrimPrefix(verHref, "/analysis")); n != base {
 		t.Errorf("following the version link shows %d rows, want %d", n, base)
-	} else if !strings.Contains(vb, `<option value="5.24.7" selected>`) {
+	} else if !strings.Contains(vb, `<option value="5.24.7.40" selected>`) {
 		t.Error("following the version link does not select that version in the filter bar")
 	}
 	cleared := false
@@ -397,19 +405,19 @@ func TestSignaturePage(t *testing.T) {
 	ctx := context.Background()
 	db := s.deps.DB
 
-	// the mock's exception: AttachmentDownloadJob, first line 380
+	// the mock's W exception: the fork's ProGuard tag "p", first line 924
 	var id int64
-	queryRow(t, s, []any{&id}, `SELECT id FROM signatures WHERE tag = 'AttachmentDownloadJob' AND is_exception = 1`)
+	queryRow(t, s, []any{&id}, `SELECT id FROM signatures WHERE tag = 'p' AND level = 'W' AND is_exception = 1`)
 
 	body := readBody(do(t, s, "GET", fmt.Sprintf("/signatures/%d", id), opts{cookie: c}))
 	for _, want := range []string{
-		"<h1>AttachmentDownloadJob</h1>",
+		"<h1>p</h1>",
 		`<span class="badge badge-lvl-W">W</span>`,
 		`<span class="badge badge-sev-medium">medium</span>`,
 		"<dt>Sample</dt>", "<dt>Normalized</dt>", "<dt>Kind</dt>",
 		"exception",
 		"<h2>By version</h2>", "<h2>By device</h2>",
-		"Open at line 380",
+		"Open at line 924",
 		`placeholder="Note (why muted)"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -422,14 +430,16 @@ func TestSignaturePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(vers) != 1 || vers[0].Version != "5.24.7" || vers[0].Files != 1 || vers[0].Total != 1 {
+	// "By version" is the version that wrote the line, which in this log
+	// updated from 5.24.7.37 to 5.24.7.40 after the trace
+	if len(vers) != 1 || vers[0].Version != "5.24.7.37" || vers[0].Files != 1 || vers[0].Total != 1 {
 		t.Errorf("by version = %+v", vers)
 	}
 	devs, err := db.SignatureByDevice(ctx, id, store.AnalysisFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(devs) != 1 || devs[0].Device != "Google Pixel 4a" || devs[0].OSVersion != "11" || devs[0].Files != 1 {
+	if len(devs) != 1 || devs[0].Device != "samsung SM-G988B" || devs[0].OSVersion != "13" || devs[0].Files != 1 {
 		t.Errorf("by device = %+v", devs)
 	}
 
@@ -447,11 +457,13 @@ func TestSignaturePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := u.Query().Get("line"); got != "380" {
-		t.Errorf("the open link points at line %q, want 380", got)
+	if got := u.Query().Get("line"); got != "924" {
+		t.Errorf("the open link points at line %q, want 924", got)
 	}
-	if got := u.Query().Get("q"); got != "AttachmentDownloadJob" {
-		t.Errorf("the open link pre-fills the search with %q, want the tag", got)
+	// a one-letter ProGuard tag is no search term, so the sample's first
+	// line (its first 60 characters) is pre-filled instead (searchFor)
+	if got := u.Query().Get("q"); got != "[JOB::c0d2429f-c892-4b8b-ab31-0320a4a3fde6][o5] Encountered" {
+		t.Errorf("the open link pre-fills the search with %q, want the sample's first line", got)
 	}
 	if got := u.Query().Get("tab"); got != "log" {
 		t.Errorf("the open link opens tab %q, want log", got)
@@ -463,7 +475,7 @@ func TestSignaturePage(t *testing.T) {
 
 	// a LOGCAT signature opens the logcat tab instead
 	var logcatID int64
-	queryRow(t, s, []any{&logcatID}, `SELECT id FROM signatures WHERE section = 1 AND tag = 'AndroidRuntime' LIMIT 1`)
+	queryRow(t, s, []any{&logcatID}, `SELECT id FROM signatures WHERE section = 1 AND tag = 'BiometricPromptCompat' LIMIT 1`)
 	lbody := readBody(do(t, s, "GET", fmt.Sprintf("/signatures/%d", logcatID), opts{cookie: c}))
 	found := false
 	for _, h := range hrefs(lbody, "/submissions/") {
@@ -497,7 +509,7 @@ func TestSignatureMute(t *testing.T) {
 	db := s.deps.DB
 
 	var id int64
-	queryRow(t, s, []any{&id}, `SELECT id FROM signatures WHERE tag = 'SignalWebSocket' AND level = 'W' AND section = 0`)
+	queryRow(t, s, []any{&id}, `SELECT id FROM signatures WHERE tag = 'SignalWebSocket' AND level = 'W' AND section = 0 ORDER BY id LIMIT 1`)
 	before := signatureRowCount(t, s)
 
 	// mute from a top-list row, with "show muted" off: the row leaves
@@ -656,7 +668,7 @@ func TestAnalysisSpansPlatforms(t *testing.T) {
 	iosID := uploadFile(t, s, c, "../../testdata/ios/mock-submission.zip")
 
 	body := readBody(do(t, s, "GET", "/analysis", opts{cookie: c}))
-	for _, want := range []string{"AttachmentDownloadJob", "FullTextSearchFinder"} {
+	for _, want := range []string{"GCM reregistration failed", "FullTextSearchFinder"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the analysis page does not list a %s signature", want)
 		}
@@ -678,10 +690,10 @@ func TestAnalysisSpansPlatforms(t *testing.T) {
 
 	onlyIOS := readBody(do(t, s, "GET", "/analysis?platform=ios", opts{cookie: c}))
 	onlyAndroid := readBody(do(t, s, "GET", "/analysis?platform=android", opts{cookie: c}))
-	if !strings.Contains(onlyIOS, "FullTextSearchFinder") || strings.Contains(onlyIOS, "AttachmentDownloadJob") {
+	if !strings.Contains(onlyIOS, "FullTextSearchFinder") || strings.Contains(onlyIOS, "GCM reregistration failed") {
 		t.Error("platform=ios does not show exactly the iOS signatures")
 	}
-	if !strings.Contains(onlyAndroid, "AttachmentDownloadJob") || strings.Contains(onlyAndroid, "FullTextSearchFinder") {
+	if !strings.Contains(onlyAndroid, "GCM reregistration failed") || strings.Contains(onlyAndroid, "FullTextSearchFinder") {
 		t.Error("platform=android does not show exactly the Android signatures")
 	}
 }

@@ -33,10 +33,18 @@ func TestKeyboardReachesEverything(t *testing.T) {
 		if len(want) < 5 {
 			t.Fatalf("%s lists only %d visible controls: %v", page.name, len(want), want)
 		}
+		wanted := map[string]bool{}
+		for _, w := range want {
+			wanted[w] = true
+		}
 		reached := map[string]bool{}
 		ringSeen := false
 		s.run(t, "focusing the document", chromedp.Evaluate(`document.body.focus(); document.activeElement.blur && document.activeElement !== document.body && document.activeElement.blur(); true`, nil))
-		for i := 0; i < len(want)+12; i++ {
+		// Tab also stops on controls the list leaves out — the id tokens in
+		// the rows the virtualised viewer renders below the fold — so press
+		// until every listed control has been visited, within a bound that
+		// still fails a control Tab can never reach.
+		for i := 0; i < 6*len(want)+60 && len(reached) < len(wanted); i++ {
 			s.run(t, "pressing Tab", chromedp.KeyEvent(kb.Tab))
 			var cur struct {
 				Key     string `json:"key"`
@@ -47,7 +55,9 @@ func TestKeyboardReachesEverything(t *testing.T) {
 			if cur.Key == "" {
 				continue
 			}
-			reached[cur.Key] = true
+			if wanted[cur.Key] {
+				reached[cur.Key] = true
+			}
 			if cur.Outline != "none" && cur.Width != "0px" {
 				ringSeen = true
 			}

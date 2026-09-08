@@ -27,7 +27,7 @@ func TestUploadMock(t *testing.T) {
 	if n := s.num(t, `document.querySelectorAll('a[href="/submissions/`+id+`"]').length`); n != 1 {
 		t.Errorf("the submissions page has %d links to /submissions/%s, want 1", n, id)
 	}
-	s.mustContain(t, "the submissions list", "Pixel 4a")
+	s.mustContain(t, "the submissions list", "SM-G988B")
 
 	// Follow the link the page offers, rather than typing the URL.
 	s.click(t, "opening the new submission", `a[href="/submissions/`+id+`"]`)
@@ -42,14 +42,14 @@ func TestUploadMock(t *testing.T) {
 	// Header card: device, OS and app version live in the heading; the
 	// panel carries the counts and the status badge.
 	heading := strings.TrimSpace(s.str(t, `document.querySelector(".title-row h1").textContent`))
-	for _, want := range []string{"Google Pixel 4a", "Android 11", "Signal 5.24.7 (927)"} {
+	for _, want := range []string{"samsung SM-G988B", "Android 13", "Signal 5.24.7.40 (9309)"} {
 		if !strings.Contains(heading, want) {
 			t.Errorf("the header card heading %q does not name %q", heading, want)
 		}
 	}
 
 	panel := strings.Join(strings.Fields(s.str(t, `document.querySelector("#header-panel").innerText`)), " ")
-	for _, want := range []string{"Lines 392", "Entries 47", "Status ready"} {
+	for _, want := range []string{"Lines 1,068", "Entries 540", "Status ready"} {
 		if !strings.Contains(panel, want) {
 			t.Errorf("the header card does not show %q; it reads: %s", want, clip(panel, 400))
 		}

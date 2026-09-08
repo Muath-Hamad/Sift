@@ -9,9 +9,12 @@ import (
 	"github.com/Muath-Hamad/sift/internal/parse"
 )
 
+// wantOrder is the 5.24.7 section order (docs/reference/signal-debuglog-anatomy.md
+// §3) as the owner's fork writes it: TRACE, which upstream fills from
+// debuglogs.org, is not written at all.
 var wantOrder = []string{
 	"SYSINFO", "JOBS", "CONSTRAINTS", "CAPABILITIES", "LOCAL METRICS", "FEATURE FLAGS", "PIN STATE",
-	"POWER", "NOTIFICATIONS", "KEY PREFERENCES", "PERMISSIONS", "TRACE", "THREADS", "BLOCKED THREADS",
+	"POWER", "NOTIFICATIONS", "KEY PREFERENCES", "PERMISSIONS", "THREADS", "BLOCKED THREADS",
 }
 
 type collected struct {
@@ -54,23 +57,23 @@ func TestSplitMock(t *testing.T) {
 	}
 	c, lines := runSplit(t, string(raw))
 
-	// 14 prefix sections + LOGCAT + LOGGER = the 16 the spec counts, LOGGER last
-	if len(c.sections) != 14 {
-		t.Fatalf("prefix sections = %d %v, want 14", len(c.sections), c.sections)
+	// 13 prefix sections + LOGCAT + LOGGER, LOGGER last
+	if len(c.sections) != 13 {
+		t.Fatalf("prefix sections = %d %v, want 13", len(c.sections), c.sections)
 	}
 	for i, want := range wantOrder {
 		if c.sections[i] != want {
 			t.Errorf("section %d = %q, want %q", i, c.sections[i], want)
 		}
 	}
-	if len(c.logcat) != 16 {
-		t.Errorf("logcat body lines = %d, want 16 (14 lines + 2 markers)", len(c.logcat))
+	if len(c.logcat) != 200 {
+		t.Errorf("logcat body lines = %d, want 200 (198 lines + 2 markers)", len(c.logcat))
 	}
-	if len(c.logger) != 35 {
-		t.Errorf("logger body lines = %d, want 35", len(c.logger))
+	if len(c.logger) != 400 {
+		t.Errorf("logger body lines = %d, want 400", len(c.logger))
 	}
-	if lines != 392 {
-		t.Errorf("physical lines = %d, want 392", lines)
+	if lines != 1068 {
+		t.Errorf("physical lines = %d, want 1068", lines)
 	}
 	if c.starts[0] != 2 || c.starts[1] != 32 {
 		t.Errorf("section start lines = %v, want SYSINFO at 2 and JOBS at 32", c.starts[:2])
@@ -80,14 +83,14 @@ func TestSplitMock(t *testing.T) {
 	if got := c.bodies["BLOCKED THREADS"]; got != "None" {
 		t.Errorf("BLOCKED THREADS body = %q", got)
 	}
-	if got := c.bodies["TRACE"]; !strings.HasPrefix(got, "https://debuglogs.org/") || strings.Contains(got, "\n") {
-		t.Errorf("TRACE body = %q", got)
+	if _, ok := c.bodies["TRACE"]; ok {
+		t.Error("the fork writes no TRACE section; the splitter invented one")
 	}
-	if got := c.bodies["SYSINFO"]; !strings.HasPrefix(got, "Time          : 1633454389012\n") || !strings.HasSuffix(got, "Package       : org.thoughtcrime.securesms (Qk1nZ3JhY2U0)") {
+	if got := c.bodies["SYSINFO"]; !strings.HasPrefix(got, "Time          : 1729677928403\n") || !strings.HasSuffix(got, "Package       : com.example.app (AbCdEfGhIjK)") {
 		t.Errorf("SYSINFO body edges wrong: %q…%q", got[:40], got[len(got)-40:])
 	}
-	if strings.Count(c.bodies["THREADS"], "\n") != 21 {
-		t.Errorf("THREADS has %d newlines, want 21 (22 rows)", strings.Count(c.bodies["THREADS"], "\n"))
+	if strings.Count(c.bodies["THREADS"], "\n") != 93 {
+		t.Errorf("THREADS has %d newlines, want 93 (94 rows)", strings.Count(c.bodies["THREADS"], "\n"))
 	}
 
 	// byte offsets address the file exactly
@@ -97,10 +100,10 @@ func TestSplitMock(t *testing.T) {
 			t.Fatalf("line %d: offset/length give %q, want %q", l.Number, got, l.Text)
 		}
 	}
-	if c.logger[0].Number != 358 || c.logcat[0].Number != 338 {
-		t.Errorf("first body line numbers = logcat %d, logger %d; want 338 and 358", c.logcat[0].Number, c.logger[0].Number)
+	if c.logger[0].Number != 669 || c.logcat[0].Number != 465 {
+		t.Errorf("first body line numbers = logcat %d, logger %d; want 465 and 669", c.logcat[0].Number, c.logger[0].Number)
 	}
-	if last := c.logger[len(c.logger)-1]; last.Number != 392 || !strings.HasPrefix(last.Text, "[5.24.7] [main ] 2021-10-05 13:19:40.455") {
+	if last := c.logger[len(c.logger)-1]; last.Number != 1068 || !strings.HasPrefix(last.Text, "[5.24.7.40] [9358 ] 2024-10-23 13:02:56.909 GMT+03:00") {
 		t.Errorf("last logger line = %d %q", last.Number, last.Text)
 	}
 }

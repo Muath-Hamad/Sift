@@ -79,7 +79,7 @@ Keep packages small and dependency direction one-way: `web → {ingest, analyze}
 
 **Merge only on a green run.** Chain `make build && make test && make lint` (and `make e2e` when the UI changed) with `&&` in the same command as the merge, so a red suite stops it. Never pipe a suite through `grep` or `tail` inside that chain — a pipeline's exit code is the last command's, and that hid a red suite twice. Read the suite's own exit code, or write its output to a file and check the status first.
 
-**Use the mock as the oracle.** `testdata/android/debuglog-mock-5.24.7.txt` is a complete, correct sample, and `testdata/ios/` holds its iOS counterpart once it exists. Every section parser must round-trip its own platform's mock. If a parser's output for a mock changes, a test must change with it and the change must be intentional. Neither mock is hand-written to match a grammar — both are real, scrubbed device output.
+**Use the mock as the oracle.** `testdata/android/debuglog-mock-5.24.7.40.txt` is a complete, correct sample, and `testdata/ios/` holds its iOS counterpart once it exists. Every section parser must round-trip its own platform's mock. If a parser's output for a mock changes, a test must change with it and the change must be intentional. Neither mock is hand-written to match a grammar — both are real, scrubbed device output.
 
 **Prefer boring code.** Straightforward Go, explicit errors, no reflection-heavy frameworks, no clever generics. Someone reading this in two years with no context should follow it.
 

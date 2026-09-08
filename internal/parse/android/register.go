@@ -71,8 +71,10 @@ func itoa(n int) string {
 }
 
 // Sniff reports whether head is the start of an Android debug log: one of
-// the first few non-empty lines is a section banner (§6.2, bannerTitle in
-// sections.go) or a LOGGER line (§6.4, loggerRe in lines.go).
+// the first few non-empty lines is a section banner with a title the
+// format defines (§6.2, bannerTitle and knownSections in sections.go) or
+// a LOGGER line (§6.4, loggerRe in lines.go). A banner with any other
+// title is not enough: the export's Feedback.txt is framed the same way.
 func Sniff(head []byte) bool {
 	const maxLines = 20
 	seen := 0
@@ -88,7 +90,7 @@ func Sniff(head []byte) bool {
 			continue
 		}
 		seen++
-		if _, ok := bannerTitle(string(line)); ok || loggerRe.Match(line) {
+		if title, ok := bannerTitle(string(line)); ok && knownSections[title] || loggerRe.Match(line) {
 			return true
 		}
 	}

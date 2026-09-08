@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	mockPath     = "../../testdata/android/debuglog-mock-5.24.7.txt"
+	mockPath     = "../../testdata/android/debuglog-mock-5.24.7.40.txt"
 	iosMockPath  = "../../testdata/ios/debuglog-mock-5.21.27.txt"
 	iosCrashPath = "../../testdata/ios/synthetic/uncaught-exception.txt"
 )
@@ -133,18 +133,21 @@ func (h *harness) count(t *testing.T, q string, args ...any) int {
 }
 
 // Distinct signatures the mock produces (5.2 acceptance: asserted exactly
-// once computed). LOGGER: 35 body lines fold to 31 entries, "Connected!"
-// repeats, so 30. LOGCAT: 2 markers + 14 lines, all distinct, 16.
+// once computed). LOGGER: 400 body lines fold to 340 entries under 194
+// signatures — job ids, durations and numbers are tokens, so the 28
+// "Running job" lines are 14 signatures, one per obfuscated job tag and
+// lifespan. LOGCAT: 200 entries under 105 signatures; 299 in all.
 const (
-	mockLoggerSignatures = 30
-	mockAllSignatures    = 46
-	mockLoggerEntries    = 31
+	mockLoggerSignatures = 194
+	mockAllSignatures    = 299
+	mockLoggerEntries    = 340
 )
 
-// TestMockEvents is the 5.3 acceptance on the mock: one exception (medium,
-// on the W AttachmentDownloadJob entry), one "Job failed" rule event
-// (low), zero crashes, worst medium. The LOGCAT stream also carries one E
-// line (libEGL), which §8.2's error rule reports.
+// TestMockEvents is the 5.3 acceptance on the mock: three exceptions with
+// a stack (the W one at line 924 medium, the two I-level RateLimit traces
+// low), one "Job failed" rule event (low, line 935), zero crashes, worst
+// medium. The LOGCAT stream also carries two E lines (the jdwp agent at
+// 467, BiometricPromptCompat at 609), which §8.2's error rule reports.
 func TestMockEvents(t *testing.T) {
 	h := newHarness(t)
 	sub := h.ingest(t, "mock.txt", readFile(t, mockPath))
@@ -157,25 +160,32 @@ func TestMockEvents(t *testing.T) {
 	if len(k["crash"]) != 0 || len(k["anr"]) != 0 || len(k["blocked"]) != 0 {
 		t.Errorf("unexpected crash-class events: %+v", evs)
 	}
-	if len(k["exception"]) != 1 {
+	if len(k["exception"]) != 3 {
 		t.Fatalf("exception events = %d: %+v", len(k["exception"]), evs)
 	}
-	exc := k["exception"][0]
-	if exc.Severity != "medium" || exc.LineStart != 380 || exc.LineEnd != 384 || exc.SignatureID == 0 || exc.RuleName != "Exception with stack" {
+	var exc store.Event
+	for _, e := range k["exception"] {
+		if e.Severity == "medium" {
+			exc = e
+		} else if e.Severity != "low" || (e.LineStart != 833 && e.LineStart != 970) {
+			t.Errorf("unexpected exception event: %+v", e)
+		}
+	}
+	if exc.LineStart != 924 || exc.LineEnd != 933 || exc.SignatureID == 0 || exc.RuleName != "Exception with stack" {
 		t.Errorf("exception event = %+v", exc)
 	}
-	if len(k["rule"]) != 1 || k["rule"][0].RuleName != "Job failed" || k["rule"][0].Severity != "low" || k["rule"][0].LineStart != 385 {
+	if len(k["rule"]) != 1 || k["rule"][0].RuleName != "Job failed" || k["rule"][0].Severity != "low" || k["rule"][0].LineStart != 935 {
 		t.Errorf("rule events = %+v", k["rule"])
 	}
-	if len(k["error"]) != 1 || k["error"][0].Section != 1 {
-		t.Errorf("error events = %+v (want the one logcat E line)", k["error"])
+	if len(k["error"]) != 2 || k["error"][0].Section != 1 || k["error"][0].LineStart != 467 || k["error"][1].LineStart != 609 {
+		t.Errorf("error events = %+v (want the two logcat E lines)", k["error"])
 	}
-	if sub.WorstSeverity != "medium" || sub.CrashCount != 0 || sub.ExceptionCount != 1 || sub.ErrorCount != 1 {
+	if sub.WorstSeverity != "medium" || sub.CrashCount != 0 || sub.ExceptionCount != 3 || sub.ErrorCount != 2 {
 		t.Errorf("counters: worst=%q crash=%d exc=%d err=%d", sub.WorstSeverity, sub.CrashCount, sub.ExceptionCount, sub.ErrorCount)
 	}
-	// the event's timestamp is the resolved instant of line 380
-	if exc.TSMs != 1633453964517 {
-		t.Errorf("exception ts_ms = %d, want 1633453964517", exc.TSMs)
+	// the event's timestamp is the resolved instant of line 924 (13:02:30.485 +03:00)
+	if exc.TSMs != 1729677750485 {
+		t.Errorf("exception ts_ms = %d, want 1729677750485", exc.TSMs)
 	}
 
 	// 5.2: signatures, occurrences, counts, FTS
@@ -197,21 +207,29 @@ func TestMockEvents(t *testing.T) {
 	if n := h.count(t, `SELECT COUNT(*) FROM signature_occurrences WHERE submission_id = ?`, sub.ID); n != mockAllSignatures {
 		t.Errorf("occurrences = %d", n)
 	}
-	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE is_exception = 1 AND normalized LIKE 'exc: %PushNetworkException%'`); n != 1 {
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE is_exception = 1 AND normalized LIKE 'exc: %NonSuccessfulResponseCodeException%'`); n != 1 {
 		t.Errorf("exception signature rows = %d", n)
 	}
-	if n := h.count(t, `SELECT COUNT(*) FROM signatures_fts WHERE signatures_fts MATCH 'Disconnected'`); n != 1 {
-		t.Errorf("FTS rows for Disconnected = %d", n)
+	// the two I-level RateLimit traces are one exception signature, seen twice
+	if n := h.count(t, `SELECT total_count FROM signatures WHERE is_exception = 1 AND normalized LIKE 'exc: %RateLimitException @ org.thoughtcrime.securesms.jobmanager.JobRunner.run'`); n != 2 {
+		t.Errorf("RateLimitException total_count = %d, want 2", n)
 	}
-	// ids are tokens in the stored text; the repeated line is counted, not duplicated
-	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE tag = 'JobRunner' AND normalized LIKE '[JobRunner-<n>] Running job <job> (%'`); n != 1 {
-		t.Errorf("Running job signatures = %d, want 1", n)
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures_fts WHERE signatures_fts MATCH 'jdwp'`); n != 1 {
+		t.Errorf("FTS rows for jdwp = %d", n)
 	}
-	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'SignalWebSocket' AND normalized = '[identified] Connected!'`); n != 2 {
-		t.Errorf("Connected! total_count = %d, want 2", n)
+	// ids, durations and counts are tokens in the stored text; the repeated
+	// line is counted, not duplicated
+	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'JobRunner' AND normalized = '[<job>][g7][<n>] Running job. (Time Since Submission: <dur>, Lifespan: Immortal, Run Attempt: <n>/<n>)'`); n != 5 {
+		t.Errorf("Running job [g7] total_count = %d, want 5", n)
+	}
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE tag = 'JobRunner' AND normalized LIKE '[<job>][%][<n>] Running job.%'`); n != 14 {
+		t.Errorf("Running job signatures = %d, want 14 (one per job tag and lifespan)", n)
+	}
+	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'i1' AND normalized = 'GCM reregistration failed after retry attempt exhaustion!'`); n != 3 {
+		t.Errorf("GCM reregistration total_count = %d, want 3", n)
 	}
 	// first/last seen are resolved instants
-	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE section = 0 AND (first_seen IS NULL OR first_seen < 1633453800000 OR last_seen > 1633454400000)`); n != 0 {
+	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE section = 0 AND (first_seen IS NULL OR first_seen < 1729677748702 OR last_seen > 1729677776909)`); n != 0 {
 		t.Errorf("%d LOGGER signatures with unresolved timestamps", n)
 	}
 }
@@ -224,9 +242,9 @@ func TestSharedSignatureCounts(t *testing.T) {
 	raw := readFile(t, mockPath)
 	a := h.ingest(t, "a.txt", raw)
 	// one byte in SYSINFO: a different hash, the same body
-	edited := bytes.Replace(raw, []byte("Pixel 4a"), []byte("Pixel 4b"), 1)
+	edited := bytes.Replace(raw, []byte("SM-G988B"), []byte("SM-G988C"), 1)
 	if bytes.Equal(raw, edited) {
-		t.Fatal("the edit did not apply; is 'Pixel 4a' in SYSINFO?")
+		t.Fatal("the edit did not apply; is 'SM-G988B' in SYSINFO?")
 	}
 	b := h.ingest(t, "b.txt", edited)
 
@@ -236,8 +254,8 @@ func TestSharedSignatureCounts(t *testing.T) {
 	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE file_count != 2`); n != 0 {
 		t.Errorf("%d signatures without file_count=2", n)
 	}
-	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'ApplicationContext'`); n != 2 {
-		t.Errorf("ApplicationContext total_count = %d, want 2", n)
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures WHERE tag = 'ApplicationContext'`); n != 20 {
+		t.Errorf("ApplicationContext total_count = %d, want 20 (10 entries, twice)", n)
 	}
 
 	if err := h.db.DeleteSubmission(context.Background(), b.ID); err != nil {
@@ -246,8 +264,8 @@ func TestSharedSignatureCounts(t *testing.T) {
 	if n := h.count(t, `SELECT COUNT(*) FROM signatures WHERE file_count != 1`); n != 0 {
 		t.Errorf("%d signatures without file_count=1 after one delete", n)
 	}
-	if n := h.count(t, `SELECT total_count FROM signatures WHERE tag = 'ApplicationContext'`); n != 1 {
-		t.Errorf("ApplicationContext total_count after delete = %d, want 1", n)
+	if n := h.count(t, `SELECT COALESCE(SUM(total_count),0) FROM signatures WHERE tag = 'ApplicationContext'`); n != 10 {
+		t.Errorf("ApplicationContext total_count after delete = %d, want 10", n)
 	}
 	if n := h.count(t, `SELECT COUNT(*) FROM signature_occurrences WHERE submission_id = ?`, b.ID); n != 0 {
 		t.Errorf("occurrences of the deleted submission remain: %d", n)
@@ -257,7 +275,7 @@ func TestSharedSignatureCounts(t *testing.T) {
 	}
 	// the last delete leaves the rows at zero: ids and mute state stay
 	// stable, housekeeping (7.3) prunes what nothing references
-	if _, err := h.db.Writer().ExecContext(context.Background(), `UPDATE signatures SET muted = 1, muted_note = 'known' WHERE tag = 'ApplicationContext'`); err != nil {
+	if _, err := h.db.Writer().ExecContext(context.Background(), `UPDATE signatures SET muted = 1, muted_note = 'known' WHERE id = (SELECT MIN(id) FROM signatures WHERE tag = 'ApplicationContext')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.db.DeleteSubmission(context.Background(), a.ID); err != nil {
@@ -588,8 +606,8 @@ func TestAndroidMockFiresNoIOSRule(t *testing.T) {
 	if n := h.count(t, `SELECT COUNT(*) FROM events e JOIN rules r ON r.id = e.rule_id WHERE e.submission_id = ? AND r.platform = 'ios'`, sub.ID); n != 0 {
 		t.Errorf("%d events from iOS rules on an Android log", n)
 	}
-	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 3 {
-		t.Errorf("android mock events = %d, want the 3 of TestMockEvents", n)
+	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 6 {
+		t.Errorf("android mock events = %d, want the 6 of TestMockEvents", n)
 	}
 }
 

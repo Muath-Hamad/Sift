@@ -14,7 +14,7 @@ The board's **Human Needed** column is where an issue goes the moment it needs a
 - **Pull before you start.** `git checkout main && git pull`, every time, then branch from the issue's `gitBranchName`. Never branch from, or merge onto, a stale main.
 - **Every change ships with its tests in the same commit.** A new function, handler, template control, rule, migration or configuration variable gets a test that fails without it. `make test` runs the coverage gate (`scripts/coverage-gate.sh`); a package under its floor fails the build, and the floors only go up.
 - Do not start an issue whose blocker is not Done, and do not start one nobody assigned to you.
-- The Android oracle is `testdata/android/debuglog-mock-5.24.7.txt`. If parser output for it changes, a test changes deliberately with it.
+- The Android oracle is `testdata/android/debuglog-mock-5.24.7.40.txt`. If parser output for it changes, a test changes deliberately with it.
 - Never infer the iOS grammar from the Android one. There is no iOS parser until `docs/reference/ios-debuglog-anatomy.md` and real sample logs exist.
 - Dependency direction: `web → {ingest, analyze} → parse`. `parse` imports nothing else in `internal/`. `ingest`, `analyze`, `web` may import `store` and `files`.
 - Stop and ask on: a new dependency, diverging from a settled §, scope the docs do not name, anything about the zip layout or the iOS format.

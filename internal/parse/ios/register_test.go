@@ -14,7 +14,7 @@ import (
 
 const (
 	mockPath        = "../../../testdata/ios/debuglog-mock-5.21.27.txt"
-	androidMockPath = "../../../testdata/android/debuglog-mock-5.24.7.txt"
+	androidMockPath = "../../../testdata/android/debuglog-mock-5.24.7.40.txt"
 	exceptionPath   = "../../../testdata/ios/synthetic/uncaught-exception.txt"
 )
 

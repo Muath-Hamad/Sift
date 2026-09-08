@@ -158,31 +158,35 @@ func TestUploadMockZipEndToEnd(t *testing.T) {
 	if sub.ParseStatus != "ready" {
 		t.Fatalf("status %s: %s", sub.ParseStatus, sub.ParseError)
 	}
-	if sub.Model != "Pixel 4a" || sub.AppVersion != "5.24.7" || sub.LineCount != 392 || sub.EntryCount != 47 || sub.UserMessage == "" {
+	if sub.Model != "SM-G988B" || sub.AppVersion != "5.24.7.40" || sub.LineCount != 1068 || sub.EntryCount != 540 || sub.UserMessage == "" {
 		t.Errorf("parsed submission = %+v", sub)
 	}
 
 	// the page now renders from real rows
 	page := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c}))
 	for _, want := range []string{
-		"Google Pixel 4a · Android 11 · Signal 5.24.7 (927)",
-		"Oct 5 2021 13:10:04 – 13:19:40 (UTC−4)",
-		`Sections <span class="count">14</span>`,
-		`Jobs <span class="count">3</span>`,
-		`<td class="kv-k">Manufacturer</td><td class="mono">Google</td>`,
-		"“Attachments keep failing to download on wifi”",
+		"samsung SM-G988B · Android 13 · Signal 5.24.7.40 (9309)",
+		// html/template writes the offset's "+" as an entity
+		"Oct 23 2024 13:02:28 – 13:02:56 (UTC&#43;3)",
+		`Sections <span class="count">13</span>`,
+		// an Android report always has the tab; this one records no jobs
+		`Jobs <span class="count">0</span>`,
+		"No jobs were recorded in this report.",
+		`<td class="kv-k">Manufacturer</td><td class="mono">samsung</td>`,
+		// the reason and comment from Feedback.txt, html/template escaping the apostrophe
+		"“Something&#39;s not working — Messages arrive late unless I open the app”",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	if !strings.Contains(page, "<td class=\"mono\">cold-start-conversation-list</td>") {
+	if !strings.Contains(page, "<td class=\"mono\">cold-start-other</td>") {
 		t.Error("metrics tab missing")
 	}
 
 	// the home page lists it
 	home := readBody(do(t, s, "GET", "/", opts{cookie: c}))
-	if !strings.Contains(home, "/submissions/"+id) || !strings.Contains(home, "Pixel 4a") {
+	if !strings.Contains(home, "/submissions/"+id) || !strings.Contains(home, "SM-G988B") {
 		t.Error("home page does not list the submission")
 	}
 
