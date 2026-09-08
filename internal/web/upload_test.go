@@ -30,7 +30,11 @@ const iosMockZipPath = "../../testdata/ios/mock-submission.zip"
 
 // newPipelineServer is the full stack: files, store, registry, pipeline
 // with one worker, server.
-func newPipelineServer(t *testing.T) (*Server, *http.Cookie) {
+func newPipelineServer(t *testing.T) (*Server, *http.Cookie) { return newPipelineServerWith(t, nil) }
+
+// newPipelineServerWith is newPipelineServer with a hand on the
+// configuration (viewer access, task 1.2).
+func newPipelineServerWith(t *testing.T, mutate func(*config.Config)) (*Server, *http.Cookie) {
 	t.Helper()
 	dir, err := files.New(filepath.Join(t.TempDir(), "data"))
 	if err != nil {
@@ -64,6 +68,9 @@ func newPipelineServer(t *testing.T) (*Server, *http.Cookie) {
 	})
 	cfg := config.Defaults
 	cfg.AdminPassword = testPassword
+	if mutate != nil {
+		mutate(&cfg)
+	}
 	s, err := New(Deps{Config: cfg, DB: db, Files: dir, Pipeline: pipe, Version: "test"})
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +101,9 @@ func postUpload(t *testing.T, s *Server, c *http.Cookie, body *bytes.Buffer, cty
 	t.Helper()
 	req := httptest.NewRequest("POST", "/submissions", body)
 	req.Header.Set("Content-Type", ctype)
-	req.AddCookie(c)
+	if c != nil { // an anonymous upload (task 1.2)
+		req.AddCookie(c)
+	}
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}

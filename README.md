@@ -38,6 +38,8 @@ One binary, one container, one database, whichever platforms the reports come fr
 | `SIFT_BIND` | `0.0.0.0` | Listen address |
 | `SIFT_DATA_DIR` | `/data` | Database + files |
 | `SIFT_ADMIN_PASSWORD` | *(required)* | Plain password or `bcrypt:` prefixed hash |
+| `SIFT_VIEWER_ACCESS` | `admin` | Who may read: `admin` (everything behind the admin login), `open` (anyone who reaches the service reads; the admin signs in to change anything), `password` (viewers sign in with the viewer password) |
+| `SIFT_VIEWER_PASSWORD` | *(unset)* | The viewer password when `SIFT_VIEWER_ACCESS=password`; plain or `bcrypt:` prefixed, and not the admin's |
 | `SIFT_SESSION_TTL` | `720h` | Cookie lifetime |
 | `SIFT_COOKIE_SECURE` | `false` | Set `Secure` on the session cookie |
 | `SIFT_MAX_UPLOAD_MB` | `64` | Per-file upload cap |
@@ -45,6 +47,10 @@ One binary, one container, one database, whichever platforms the reports come fr
 | `SIFT_LOG_LEVEL` | `info` | slog level |
 | `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this package prefix is the app frame in an exception's signature |
 | `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app executable's name as it appears in stack frames; unset, the first frame outside Apple's images stands in |
+
+## Who can see what
+
+There are two kinds of visitor. The **admin** signs in with `SIFT_ADMIN_PASSWORD` and can do everything: upload, delete, rescan, dismiss events, mute signatures, edit rules, read the settings. A **viewer** can read everything a report has to say — the list, the timeline, every submission page and tab, the search, the download, the analysis and signature pages — and change nothing; the page shows no upload box, no Delete, no Rescan, no Rules or Settings, and a *Sign in* link for the admin. `SIFT_VIEWER_ACCESS` decides who counts as a viewer: nobody (`admin`, the default: every page needs the admin login), anyone who reaches the service (`open`, for a trusted network), or whoever knows `SIFT_VIEWER_PASSWORD` (`password`; the admin password works on the same sign-in page and opens everything). Whatever the mode, a write without the admin's session is refused.
 
 ## Operating it
 

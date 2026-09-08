@@ -38,6 +38,7 @@ type Server struct {
 	fragments *template.Template
 
 	password auth.Password
+	viewer   auth.Password // the viewer password, when SIFT_VIEWER_ACCESS=password (task 1.2)
 	sessions *auth.Sessions
 	limiter  *auth.Limiter
 }
@@ -57,6 +58,13 @@ func New(deps Deps) (*Server, error) {
 			return nil, err
 		}
 		s.password = pw
+		if deps.Config.ViewerAccess == string(auth.AccessPassword) {
+			vp, err := auth.NewPassword(deps.Config.ViewerPassword)
+			if err != nil {
+				return nil, err
+			}
+			s.viewer = vp
+		}
 		s.sessions = auth.NewSessions(deps.DB, deps.Config.SessionTTL, deps.Config.CookieSecure)
 		s.limiter = auth.NewLimiter(5, 15*time.Minute)
 		if n, err := s.sessions.PurgeExpired(context.Background()); err != nil {
@@ -65,7 +73,7 @@ func New(deps Deps) (*Server, error) {
 			slog.Info("purged expired sessions", "count", n)
 		}
 		if deps.Auth == nil {
-			deps.Auth = (&auth.Middleware{Sessions: s.sessions}).Require
+			deps.Auth = (&auth.Middleware{Sessions: s.sessions, Viewer: s.access()}).Require
 		}
 	}
 	if deps.Auth == nil {
@@ -182,6 +190,16 @@ type pageData struct {
 	Version string
 	CSRF    string // form token for non-htmx POSTs (the logout form)
 	Fixed   bool   // the page fills the viewport and does not scroll itself
+	Admin   bool   // the request is the admin's: write controls, Rules, Settings, Log out
+	Viewer  bool   // the request carries a viewer's session (task 1.2): Log out beside Sign in
+}
+
+// access is the configured read gate, admin when nothing was configured.
+func (s *Server) access() auth.Access {
+	if s.deps.Config.ViewerAccess == "" {
+		return auth.AccessAdmin
+	}
+	return auth.Access(s.deps.Config.ViewerAccess)
 }
 
 var pageTitles = map[string]string{
@@ -241,7 +259,7 @@ func dict(kv ...any) (map[string]any, error) {
 
 func (s *Server) page(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.renderPage(w, name, pageData{
+		s.renderPage(w, name, pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
 			Title:   pageTitles[name],
 			Nav:     name,
 			Version: s.deps.Version,

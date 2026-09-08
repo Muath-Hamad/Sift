@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,7 +109,7 @@ func TestSessionsLifecycle(t *testing.T) {
 	s := NewSessions(db, time.Hour, false)
 	s.Now = func() time.Time { return now }
 
-	tok, exp, err := s.Create(ctx)
+	tok, exp, err := s.Create(ctx, RoleAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestSessionsLifecycle(t *testing.T) {
 		t.Errorf("PurgeExpired = %d, want 1", n)
 	}
 
-	tok2, _, _ := s.Create(ctx)
+	tok2, _, _ := s.Create(ctx, RoleAdmin)
 	if err := s.Delete(ctx, tok2); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestRequireMiddleware(t *testing.T) {
 		_, _ = w.Write([]byte(TokenFromContext(r.Context())))
 	})
 	h := mw.Require(ok)
-	tok, _, _ := s.Create(ctx)
+	tok, _, _ := s.Create(ctx, RoleAdmin)
 
 	do := func(path string, cookie string, htmx bool) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", path, nil)
@@ -235,5 +236,99 @@ func TestCSRF(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest("POST", "/x", nil))
 	if rec.Code != 403 {
 		t.Errorf("no session accepted: %d", rec.Code)
+	}
+}
+
+// TestRequireByRole is task 1.2: a viewer's session reads and is refused
+// every write and the admin's pages; in open mode anyone reads; the admin
+// passes everything; and the refusals say why.
+func TestRequireByRole(t *testing.T) {
+	ctx := context.Background()
+	db := openDB(t)
+	s := NewSessions(db, time.Hour, false)
+	echo := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(RoleFromContext(r.Context()) + "|" + TokenFromContext(r.Context())))
+	})
+	admin, _, _ := s.Create(ctx, RoleAdmin)
+	viewer, _, _ := s.Create(ctx, RoleViewer)
+	if _, _, err := s.Create(ctx, "root"); err == nil {
+		t.Error("an unknown role was accepted")
+	}
+	if role, _ := s.Role(ctx, viewer); role != RoleViewer {
+		t.Errorf("Role(viewer) = %q", role)
+	}
+
+	do := func(mw *Middleware, method, path, cookie string, htmx bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: CookieName, Value: cookie})
+		}
+		if htmx {
+			req.Header.Set("HX-Request", "true")
+		}
+		rec := httptest.NewRecorder()
+		mw.Require(echo).ServeHTTP(rec, req)
+		return rec
+	}
+
+	closed := &Middleware{Sessions: s, Viewer: AccessAdmin}
+	open := &Middleware{Sessions: s, Viewer: AccessOpen}
+	byPassword := &Middleware{Sessions: s, Viewer: AccessPassword}
+
+	// the admin passes everything, in every mode
+	for _, mw := range []*Middleware{closed, open, byPassword} {
+		for _, c := range []struct{ method, path string }{{"GET", "/"}, {"POST", "/submissions"}, {"DELETE", "/submissions/x"}, {"GET", "/settings"}, {"GET", "/rules?edit=new"}} {
+			if rec := do(mw, c.method, c.path, admin, false); rec.Code != 200 || rec.Body.String() != "admin|"+admin {
+				t.Errorf("admin %s %s in mode %s: %d %q", c.method, c.path, mw.Viewer, rec.Code, rec.Body.String())
+			}
+		}
+	}
+
+	// a viewer reads, and is refused every write and the admin's pages
+	for _, mw := range []*Middleware{closed, open, byPassword} {
+		if rec := do(mw, "GET", "/submissions/x", viewer, false); rec.Code != 200 || rec.Body.String() != "viewer|"+viewer {
+			t.Errorf("viewer read in mode %s: %d %q", mw.Viewer, rec.Code, rec.Body.String())
+		}
+		if rec := do(mw, "POST", "/api/submissions/x/lines", viewer, false); rec.Code != 403 || !strings.Contains(rec.Body.String(), "Only the admin can do that.") {
+			t.Errorf("viewer api write in mode %s: %d %q", mw.Viewer, rec.Code, rec.Body.String())
+		}
+		if rec := do(mw, "POST", "/rescan", viewer, true); rec.Code != 403 || rec.Header().Get("HX-Redirect") != "/login" {
+			t.Errorf("viewer htmx write in mode %s: %d %s", mw.Viewer, rec.Code, rec.Header().Get("HX-Redirect"))
+		}
+		if rec := do(mw, "GET", "/settings", viewer, false); rec.Code != 303 || rec.Header().Get("Location") != "/login?next=%2Fsettings&reason=admin" {
+			t.Errorf("viewer on the settings page in mode %s: %d %s", mw.Viewer, rec.Code, rec.Header().Get("Location"))
+		}
+		if rec := do(mw, "GET", "/submissions/x/delete-confirm", viewer, false); rec.Code != 303 {
+			t.Errorf("viewer delete confirm in mode %s: %d", mw.Viewer, rec.Code)
+		}
+	}
+
+	// nobody: open mode reads, everything else is sent to sign in as before
+	if rec := do(open, "GET", "/", "", false); rec.Code != 200 || rec.Body.String() != "|" {
+		t.Errorf("anonymous read in open mode: %d %q", rec.Code, rec.Body.String())
+	}
+	if rec := do(open, "GET", "/api/timeline", "", false); rec.Code != 200 {
+		t.Errorf("anonymous api read in open mode: %d", rec.Code)
+	}
+	for _, mw := range []*Middleware{closed, byPassword} {
+		if rec := do(mw, "GET", "/", "", false); rec.Code != 303 || rec.Header().Get("Location") != "/login" {
+			t.Errorf("anonymous read in mode %s: %d %s", mw.Viewer, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if rec := do(open, "POST", "/submissions", "", true); rec.Code != 401 || rec.Header().Get("HX-Redirect") != "/login" || !strings.Contains(rec.Body.String(), "Not signed in.") {
+		t.Errorf("anonymous write in open mode: %d %s %q", rec.Code, rec.Header().Get("HX-Redirect"), rec.Body.String())
+	}
+	if rec := do(open, "GET", "/rules", "", false); rec.Code != 303 || rec.Header().Get("Location") != "/login?next=%2Frules" {
+		t.Errorf("anonymous rules page in open mode: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := do(open, "DELETE", "/submissions/x", "stale", false); rec.Code != 303 || rec.Header().Get("Location") != "/login?next=%2Fsubmissions%2Fx&reason=expired" {
+		t.Errorf("stale cookie write in open mode: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+
+	for path, want := range map[string]bool{"/settings": true, "/rules": true, "/rules/3": true, "/rebuild-indexes": true, "/submissions/x/delete-confirm": true, "/": false, "/rulesets": false, "/submissions/x": false, "/api/timeline": false} {
+		if adminOnlyPath(path) != want {
+			t.Errorf("adminOnlyPath(%q) = %v", path, !want)
+		}
 	}
 }

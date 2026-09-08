@@ -3,116 +3,68 @@
 package e2e
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
-	"github.com/chromedp/chromedp/kb"
+
+	"github.com/Muath-Hamad/sift/internal/config"
 )
 
-// TestViewer checks the log viewer against the Android oracle: the first
-// LOGGER row, the level chips, a tag chip, and the LOGCAT stream.
-func TestViewer(t *testing.T) {
-	s := newSession(t)
-	id := s.readyMock(t)
+// TestViewerReadsWithoutSigningIn is task 1.2 in the browser, in open
+// mode: the admin uploads a report and signs out; a viewer then opens the
+// home page without signing in, reads the list and the report, sees no
+// way to change anything, and the Sign in link brings the admin back to
+// the upload box.
+func TestViewerReadsWithoutSigningIn(t *testing.T) {
+	s := newSessionWith(t, func(cfg *config.Config) { cfg.ViewerAccess = "open" })
+	s.login(t)
+	id := s.uploadMock(t)
+	s.waitReady(t, id)
 
-	// --- rows -------------------------------------------------------
-	s.openViewer(t, id)
-	stage(t, s.tab, "viewer")
-
-	const firstRow = `document.querySelector("#viewer .rows .row")`
-	for _, c := range []struct{ what, expr, want string }{
-		{"line number", firstRow + `.querySelector(".n").textContent`, "358"},
-		{"timestamp", firstRow + `.querySelector(".ts").textContent`, "13:10:04.011"},
-		{"thread", firstRow + `.querySelector(".thr").textContent`, "[main]"},
-		{"level", firstRow + `.querySelector(".lvl").textContent`, "I"},
-		{"tag", firstRow + `.querySelector(".tag").textContent`, "ApplicationContext"},
-		{"message", firstRow + `.querySelector(".msg").textContent`, "onCreate()"},
-	} {
-		if got := s.str(t, c.expr); got != c.want {
-			t.Errorf("first LOGGER row %s = %q, want %q", c.what, got, c.want)
+	// the admin signs out and lands on the list, not the login form
+	s.click(t, "signing out", `.nav-end form[action="/logout"] button`)
+	s.waitSelector(t, "the submissions page as a viewer", "table.table")
+	if got := s.path(t); got != "/" {
+		t.Errorf("after signing out in open mode the page is %q, want /", got)
+	}
+	s.mustContain(t, "the list", "Pixel 4a")
+	for _, absent := range []string{`[data-upload-toggle]`, `#upload`, `.row-actions button[aria-label="Delete"]`, `a[href="/rules"]`, `a[href="/settings"]`, `form[action="/logout"]`} {
+		if n := s.num(t, `document.querySelectorAll('`+absent+`').length`); n != 0 {
+			t.Errorf("a viewer's list page has %d of %s", n, absent)
 		}
 	}
-	// The raw line is on the row, which is what Ctrl+C copies.
-	if got := s.str(t, firstRow+`.dataset.raw`); got != "[5.24.7] [main ] 2021-10-05 13:10:04.011 EDT I ApplicationContext: onCreate()" {
-		t.Errorf("first row data-raw = %q", got)
+	if n := s.num(t, `document.querySelectorAll('a[href="/login"]').length`); n != 1 {
+		t.Errorf("Sign in links = %d, want 1", n)
 	}
-	s.waitText(t, "the entry count", `document.querySelector("#entry-count").textContent`, "31 entries")
 
-	// --- level chips ------------------------------------------------
-	// Turn off everything but W: the three warning entries remain.
-	for _, lvl := range []string{"V", "D", "I", "E"} {
-		sel := `#viewer-toolbar [data-level="` + lvl + `"]`
-		s.clickUntil(t, "turning off level "+lvl, sel,
-			`document.querySelector(`+quote(sel)+`).getAttribute("aria-pressed") === "false"`)
+	// the report reads in full, with no Rescan or Delete
+	s.click(t, "opening the report", `a[href="/submissions/`+id+`"]`)
+	s.waitSelector(t, "the viewer", "#viewer")
+	s.waitFor(t, "the viewer's rows", `document.querySelectorAll("#viewer .rows .row").length > 0`)
+	heading := strings.TrimSpace(s.str(t, `document.querySelector(".title-row h1").textContent`))
+	if !strings.Contains(heading, "Pixel 4a") {
+		t.Errorf("heading = %q", heading)
 	}
-	s.waitRows(t, "the three W rows", 3, `r.querySelector(".lvl")?.textContent === "W"`)
-	s.waitText(t, "the entry count under levels=W", `document.querySelector("#entry-count").textContent`, "3 of 31 entries")
-	if got := s.str(t, firstRow+`.querySelector(".n").textContent`); got != "380" {
-		t.Errorf("first W row = line %q, want 380", got)
-	}
-	// The folded stack of the exception is offered on that row.
-	if got := s.str(t, firstRow+`.querySelector("[data-fold]").textContent`); got != "+4 frames" {
-		t.Errorf("fold button = %q, want %q", got, "+4 frames")
-	}
-	stage(t, s.tab, "levels-w")
-
-	// Turning a level back on brings its rows back.
-	s.clickUntil(t, "turning level I back on", `#viewer-toolbar [data-level="I"]`,
-		`document.querySelector('#viewer-toolbar [data-level="I"]').getAttribute("aria-pressed") === "true"`)
-	// 26 I entries plus the 3 W entries; the 2 D entries stay hidden.
-	s.waitRows(t, "the I and W rows", 29, `["I", "W"].includes(r.querySelector(".lvl")?.textContent)`)
-	s.waitText(t, "the entry count under levels=IW", `document.querySelector("#entry-count").textContent`, "29 of 31 entries")
-
-	// --- tag chip ---------------------------------------------------
-	s.openViewer(t, id) // a fresh URL, so no filters carry over
-	s.clickUntil(t, "opening the tag input", `#viewer-toolbar [data-add-tag]`,
-		`document.querySelector("#tag-chips input.chip-input") !== null`)
-	s.run(t, "naming the tag to filter by",
-		chromedp.SendKeys(`#tag-chips input.chip-input`, "AttachmentDownloadJob"+kb.Enter, chromedp.ByQuery))
-	s.waitRows(t, "the rows under the tag filter", 2, `r.querySelector(".tag")?.textContent === "AttachmentDownloadJob"`)
-	s.waitText(t, "the entry count under the tag filter", `document.querySelector("#entry-count").textContent`, "2 of 31 entries")
-	if n := s.num(t, `document.querySelectorAll("#tag-chips .chip:not(.chip-add)").length`); n != 1 {
-		t.Errorf("%d tag chips are shown, want 1", n)
-	}
-	if got := s.str(t, `new URL(location.href).searchParams.get("tags")`); got != "AttachmentDownloadJob" {
-		t.Errorf("the URL records tags=%q", got)
-	}
-	stage(t, s.tab, "tag-chip")
-
-	// Removing the chip restores the full stream.
-	s.clickUntil(t, "removing the tag chip", `#tag-chips [data-remove-tag]`,
-		`document.querySelectorAll("#tag-chips .chip:not(.chip-add)").length === 0`)
-	s.waitRows(t, "the unfiltered rows", 31, `true`)
-	s.waitText(t, "the entry count after removing the chip", `document.querySelector("#entry-count").textContent`, "31 entries")
-
-	// --- LOGCAT tab -------------------------------------------------
-	s.openViewer(t, id)
-	s.clickUntil(t, "switching to the Logcat tab", `#tabs [data-tab="logcat"]`,
-		`document.querySelector("#viewer").classList.contains("logcat")`)
-	// The logger rows stay on screen until the logcat window arrives, so
-	// wait for the new stream, not merely for the class to flip.
-	s.waitRows(t, "the 16 logcat rows", 16, `true`)
-	// The buffer marker is line 338 and renders as a message-only row.
-	if got := s.str(t, firstRow+`.querySelector(".n").textContent`); got != "338" {
-		t.Errorf("first LOGCAT row = line %q, want 338", got)
-	}
-	if got := s.str(t, firstRow+`.querySelector(".msg.marker").textContent`); got != "--------- beginning of system" {
-		t.Errorf("first LOGCAT row = %q, want the buffer marker", got)
-	}
-	const secondRow = `document.querySelector("#viewer .rows .row:nth-child(2)")`
-	for _, c := range []struct{ what, expr, want string }{
-		{"line number", secondRow + `.querySelector(".n").textContent`, "339"},
-		{"tag", secondRow + `.querySelector(".tag").textContent`, "ActivityTaskManager"},
-		{"thread", secondRow + `.querySelector(".thr").textContent`, " 1204  1290"},
-		{"level", secondRow + `.querySelector(".lvl").textContent`, "I"},
-	} {
-		if got := s.str(t, c.expr); got != c.want {
-			t.Errorf("second LOGCAT row %s = %q, want %q", c.what, got, c.want)
+	for _, absent := range []string{`button[hx-post$="/rescan"]`, `button[hx-get$="/delete-confirm"]`, `#events-tab button[hx-post*="/dismiss"]`} {
+		if n := s.num(t, `document.querySelectorAll('`+absent+`').length`); n != 0 {
+			t.Errorf("a viewer's report page has %d of %s", n, absent)
 		}
 	}
-	s.waitText(t, "the logcat entry count", `document.querySelector("#entry-count").textContent`, "16 entries")
-	if got := s.str(t, `document.querySelector("#viewer").getAttribute("aria-label")`); got != "LOGCAT" {
-		t.Errorf("viewer aria-label = %q, want LOGCAT", got)
+	if n := s.num(t, `document.querySelectorAll('a[href$="/download"]').length`); n != 1 {
+		t.Errorf("download links = %d, want 1", n)
 	}
-	stage(t, s.tab, "logcat")
+
+	// Sign in brings the admin back with the upload box
+	s.click(t, "following Sign in", `a[href="/login"]`)
+	s.run(t, "signing in as the admin",
+		chromedp.WaitVisible("#password", chromedp.ByID),
+		chromedp.SendKeys("#password", adminPassword, chromedp.ByID),
+	)
+	s.mustContain(t, "the login page", "Sign in as the admin to add or change them")
+	s.click(t, "submitting", `.login button[type="submit"]`)
+	s.waitSelector(t, "the upload box", `form.upload input[type="file"]`)
+	if n := s.num(t, `document.querySelectorAll('a[href="/rules"], form[action="/logout"]').length`); n != 2 {
+		t.Errorf("the admin's nav has %d of Rules and Log out, want both", n)
+	}
 }

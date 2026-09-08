@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"time"
 
@@ -33,8 +35,19 @@ func NewSessions(db *store.DB, ttl time.Duration, secure bool) *Sessions {
 	return &Sessions{db: db, TTL: ttl, Secure: secure, Now: time.Now}
 }
 
-// Create inserts a new session and returns the cookie value and its expiry.
-func (s *Sessions) Create(ctx context.Context) (token string, expires time.Time, err error) {
+// The two roles a session can carry (task 1.2). An admin does everything;
+// a viewer reads and is refused every write.
+const (
+	RoleAdmin  = "admin"
+	RoleViewer = "viewer"
+)
+
+// Create inserts a new session with the given role and returns the cookie
+// value and its expiry.
+func (s *Sessions) Create(ctx context.Context, role string) (token string, expires time.Time, err error) {
+	if role != RoleAdmin && role != RoleViewer {
+		return "", time.Time{}, errors.New("a session must be the admin's or a viewer's")
+	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", time.Time{}, err
@@ -43,24 +56,34 @@ func (s *Sessions) Create(ctx context.Context) (token string, expires time.Time,
 	now := s.Now()
 	expires = now.Add(s.TTL)
 	_, err = s.db.Writer().ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)`,
-		hashToken(token), now.UnixMilli(), expires.UnixMilli())
+		`INSERT INTO sessions (token_hash, created_at, expires_at, role) VALUES (?, ?, ?, ?)`,
+		hashToken(token), now.UnixMilli(), expires.UnixMilli(), role)
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	return token, expires, nil
 }
 
-// Valid reports whether token names an unexpired session.
-func (s *Sessions) Valid(ctx context.Context, token string) (bool, error) {
+// Role returns the role of the unexpired session token names, or "" when
+// there is none.
+func (s *Sessions) Role(ctx context.Context, token string) (string, error) {
 	if token == "" {
-		return false, nil
+		return "", nil
 	}
-	var n int
+	var role string
 	err := s.db.Reader().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM sessions WHERE token_hash = ? AND expires_at > ?`,
-		hashToken(token), s.Now().UnixMilli()).Scan(&n)
-	return n == 1, err
+		`SELECT role FROM sessions WHERE token_hash = ? AND expires_at > ?`,
+		hashToken(token), s.Now().UnixMilli()).Scan(&role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return role, err
+}
+
+// Valid reports whether token names an unexpired session of either role.
+func (s *Sessions) Valid(ctx context.Context, token string) (bool, error) {
+	role, err := s.Role(ctx, token)
+	return role != "", err
 }
 
 // Delete removes the session for token; a missing session is not an error.

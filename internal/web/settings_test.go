@@ -22,7 +22,7 @@ func TestSettingsPageShowsTheEffectiveConfig(t *testing.T) {
 	body := readBody(do(t, s, "GET", "/settings", opts{cookie: c}))
 
 	for _, name := range []string{
-		"SIFT_PORT", "SIFT_BIND", "SIFT_DATA_DIR", "SIFT_ADMIN_PASSWORD", "SIFT_SESSION_TTL",
+		"SIFT_PORT", "SIFT_BIND", "SIFT_DATA_DIR", "SIFT_ADMIN_PASSWORD", "SIFT_VIEWER_ACCESS", "SIFT_VIEWER_PASSWORD", "SIFT_SESSION_TTL",
 		"SIFT_COOKIE_SECURE", "SIFT_MAX_UPLOAD_MB", "SIFT_PARSE_WORKERS", "SIFT_LOG_LEVEL",
 		"SIFT_APP_PACKAGE_PREFIX", "SIFT_IOS_APP_PREFIX",
 	} {

@@ -140,6 +140,7 @@ func (lq listQuery) Active() bool {
 
 // ListData is what the list fragment renders.
 type ListData struct {
+	Manage     bool // the request is the admin's: Delete and Retry buttons, the upload prompt (named apart from pageData.Admin, which the page embeds too)
 	Filter     listQuery
 	List       *store.ListResult
 	Any        bool   // the database has submissions at all
@@ -170,7 +171,7 @@ func (s *Server) submissionsPage(w http.ResponseWriter, r *http.Request, results
 		return
 	}
 	s.renderPage(w, "submissions", submissionsPage{
-		pageData:   pageData{Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
+		pageData:   pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
 		ListData:   ld,
 		Options:    opts,
 		Results:    results,
@@ -208,7 +209,7 @@ func (s *Server) ListData(r *http.Request) (ListData, error) {
 		}
 		any = n > 0
 	}
-	ld := ListData{Filter: lq, List: res, Any: any}
+	ld := ListData{Manage: auth.IsAdmin(r.Context()), Filter: lq, List: res, Any: any}
 	ld.RefreshURL = "/submissions?" + lq.Values(res.Page).Encode()
 	ld.Poll = res.Pending()
 	if res.HasMore() {
