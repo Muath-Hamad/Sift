@@ -36,4 +36,4 @@ The board's **Human Needed** column is where an issue goes the moment it needs a
 - Commit messages are meaningful: a subject that says what changed and why, and a body that says what a reviewer needs to know (which task, what acceptance was verified, anything left open).
 - One task per commit where practical; reference the Linear id (`SIF-12`) in the subject.
 - **Push after every commit.** The remote branch is kept current at all times; never leave local commits unpushed.
-- **Merge only on a green run.** `make build && make test && make lint` (and `make e2e` when the UI changed) chained with `&&` in the same command as the merge, so a red suite stops it; a `;` chain merged a red pull request once.
+- **Merge only on a green run.** `make build && make test && make lint` (and `make e2e` when the UI changed) chained with `&&` in the same command as the merge, so a red suite stops it; a `;` chain merged a red pull request once. Never pipe a suite through `grep` or `tail` inside that chain either — a pipeline's exit code is the last command's, and that hid a red suite twice.

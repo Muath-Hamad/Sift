@@ -28,19 +28,6 @@ internal/store 82
 internal/web 83
 total 84
 '
-cmd/sift 55
-internal/analyze 82
-internal/auth 95
-internal/config 90
-internal/files 87
-internal/ingest 83
-internal/parse 92
-internal/parse/android 86
-internal/parse/ios 95
-internal/store 86
-internal/web 80
-total 82
-'
 
 # statement-weighted coverage per package: covered statements over all
 # statements, as `go tool cover -func` computes its total. With -coverpkg
