@@ -57,7 +57,11 @@ type app struct {
 	Pipeline *ingest.Pipeline
 }
 
-func startApp(t *testing.T) *app {
+func startApp(t *testing.T) *app { return startAppWith(t, nil) }
+
+// startAppWith is startApp with a hand on the configuration, for tests
+// that need a non-default mode (viewer access, task 1.2).
+func startAppWith(t *testing.T, mutate func(*config.Config)) *app {
 	t.Helper()
 	dataDir := filepath.Join(t.TempDir(), "data")
 	dir, err := files.New(dataDir)
@@ -95,6 +99,9 @@ func startApp(t *testing.T) *app {
 	cfg.AdminPassword = adminPassword
 	cfg.CookieSecure = false
 	cfg.DataDir = dataDir
+	if mutate != nil {
+		mutate(&cfg)
+	}
 
 	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dir, Pipeline: pipe, Version: "e2e"})
 	if err != nil {
@@ -126,13 +133,16 @@ type session struct {
 
 // newSession starts the app and a headless browser, and photographs the
 // page if the test fails.
-func newSession(t *testing.T) *session {
+func newSession(t *testing.T) *session { return newSessionWith(t, nil) }
+
+// newSessionWith is newSession over an app configured by mutate.
+func newSessionWith(t *testing.T, mutate func(*config.Config)) *session {
 	t.Helper()
 	exe := FindBrowser()
 	if exe == "" {
 		t.Skip(NoBrowserHint)
 	}
-	a := startApp(t)
+	a := startAppWith(t, mutate)
 
 	// httptest picks an ephemeral port, and a few of those are on Chrome's
 	// blocked list (ERR_UNSAFE_PORT). Allow whichever one we got.

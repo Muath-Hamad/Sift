@@ -123,6 +123,8 @@ make size       # print binary size and image size — run after every task that
 | `SIFT_PORT` | `8080` | Listen port |
 | `SIFT_DATA_DIR` | `/data` | Database + files |
 | `SIFT_ADMIN_PASSWORD` | *(required)* | Plain password or `bcrypt:` prefixed hash |
+| `SIFT_VIEWER_ACCESS` | `admin` | Who may read (task 1.2): `admin`, `open`, or `password`; writes always need the admin's session |
+| `SIFT_VIEWER_PASSWORD` | *(unset)* | The viewer password when `SIFT_VIEWER_ACCESS=password`; never the admin's |
 | `SIFT_SESSION_TTL` | `720h` | Cookie lifetime |
 | `SIFT_MAX_UPLOAD_MB` | `64` | Per-file upload cap |
 | `SIFT_PARSE_WORKERS` | `2` | Concurrent parse jobs |

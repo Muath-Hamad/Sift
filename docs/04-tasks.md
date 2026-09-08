@@ -96,6 +96,13 @@ Acceptance: `docker compose up` with `.env` containing only `SIFT_ADMIN_PASSWORD
 
 Acceptance: handler tests — wrong password 401 and rate-limited after 5; right password sets cookie; expired session rejected; `/healthz` and `/static/*` reachable without session; logout clears cookie and deletes row.
 
+### 1.2 Viewer access: read without the admin password, add with it
+*Created 2026-09-08 at the owner's request (SIF-74).*
+- [x] A read-only viewer role beside the admin: `SIFT_VIEWER_ACCESS` = `admin` (default, everything behind the admin login), `open` (anyone reads; the admin signs in to change anything), `password` (viewers sign in with `SIFT_VIEWER_PASSWORD`). Sessions carry a role (migration 0005); every write, the Rules and Settings pages, the index rebuild and a delete confirmation need the admin's session.
+- [x] A viewer's page renders no write control — no upload box, Delete, Retry, Rescan, Dismiss, Mute, Rules or Settings — and a Sign in link; a refused write answers 401/403 with a sentence or sends the page to the login form.
+
+Acceptance: default mode unchanged (every existing test); open mode reads with no cookie and refuses every write; password mode opens the read pages to the viewer password and everything to the admin's; a viewer's page has no write control; e2e — a viewer sees the list without signing in, no Upload, signs in as the admin, sees Upload.
+
 ---
 
 ## Phase 2 — Ingestion and parsing

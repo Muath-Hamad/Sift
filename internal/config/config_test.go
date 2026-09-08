@@ -33,6 +33,9 @@ func TestLoad(t *testing.T) {
 				if c.LogLevel != slog.LevelInfo || c.AppPackagePrefix != "org.thoughtcrime.securesms" || c.IOSAppPrefix != "" {
 					t.Errorf("level/prefix/ios = %s/%s/%q", c.LogLevel, c.AppPackagePrefix, c.IOSAppPrefix)
 				}
+				if c.ViewerAccess != "admin" || c.ViewerPassword != "" {
+					t.Errorf("viewer access/password = %q/%q, want admin and none (task 1.2)", c.ViewerAccess, c.ViewerPassword)
+				}
 				if c.Addr() != "0.0.0.0:8080" {
 					t.Errorf("Addr() = %s", c.Addr())
 				}
@@ -52,6 +55,8 @@ func TestLoad(t *testing.T) {
 				"SIFT_LOG_LEVEL":          "DEBUG",
 				"SIFT_APP_PACKAGE_PREFIX": "com.example",
 				"SIFT_IOS_APP_PREFIX":     "Example",
+				"SIFT_VIEWER_ACCESS":      "Password",
+				"SIFT_VIEWER_PASSWORD":    "look-only",
 			},
 			want: func(t *testing.T, c Config) {
 				if c.Port != 9090 || c.Bind != "127.0.0.1" || c.DataDir != "/tmp/sift" {
@@ -62,6 +67,9 @@ func TestLoad(t *testing.T) {
 				}
 				if c.LogLevel != slog.LevelDebug || c.AppPackagePrefix != "com.example" || c.IOSAppPrefix != "Example" {
 					t.Errorf("level/prefix/ios = %s/%s/%q", c.LogLevel, c.AppPackagePrefix, c.IOSAppPrefix)
+				}
+				if c.ViewerAccess != "password" || c.ViewerPassword != "look-only" {
+					t.Errorf("viewer access/password = %q/%q", c.ViewerAccess, c.ViewerPassword)
 				}
 				if c.Addr() != "127.0.0.1:9090" {
 					t.Errorf("Addr() = %s", c.Addr())
@@ -77,6 +85,11 @@ func TestLoad(t *testing.T) {
 		{name: "invalid bind", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_BIND": "localhost"}, wantErr: "SIFT_BIND must be an IP address"},
 		{name: "invalid bool", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_COOKIE_SECURE": "yes"}, wantErr: "SIFT_COOKIE_SECURE must be true or false"},
 		{name: "invalid workers", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_PARSE_WORKERS": "0"}, wantErr: "SIFT_PARSE_WORKERS must be a whole number between 1 and 64"},
+		{name: "unknown viewer access", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_VIEWER_ACCESS": "anyone"}, wantErr: "SIFT_VIEWER_ACCESS must be admin, open or password"},
+		{name: "password mode without a password", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_VIEWER_ACCESS": "password"}, wantErr: "SIFT_VIEWER_PASSWORD is not set"},
+		{name: "viewer password in admin mode", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_VIEWER_PASSWORD": "x"}, wantErr: "SIFT_VIEWER_PASSWORD is set but SIFT_VIEWER_ACCESS is admin"},
+		{name: "viewer password equals the admin's", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_VIEWER_ACCESS": "password", "SIFT_VIEWER_PASSWORD": pw}, wantErr: "must differ from SIFT_ADMIN_PASSWORD"},
+		{name: "bad viewer bcrypt", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_VIEWER_ACCESS": "password", "SIFT_VIEWER_PASSWORD": "bcrypt:nope"}, wantErr: "SIFT_VIEWER_PASSWORD starts with bcrypt:"},
 		{name: "invalid level", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_LOG_LEVEL": "verbose"}, wantErr: "SIFT_LOG_LEVEL must be one of"},
 	}
 

@@ -23,7 +23,7 @@
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
 
 {{define "submissions-list"}}<div id="submissions-list" data-fragment="submissions-list" hx-get="{{.RefreshURL}}" hx-trigger="submission-updated from:body{{if .Poll}}, every 3s{{end}}" hx-swap="outerHTML">
-{{if not .List.Rows}}{{if .Any}}<div class="empty">No submissions match these filters.<a class="btn" href="/">Clear filters</a></div>{{else}}<div class="empty">No reports yet. Drop a zip to get started.<button class="btn" type="button" data-upload-toggle><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{end}}{{else}}
+{{if not .List.Rows}}{{if .Any}}<div class="empty">No submissions match these filters.<a class="btn" href="/">Clear filters</a></div>{{else}}{{if .Manage}}<div class="empty">No reports yet. Drop a zip to get started.<button class="btn" type="button" data-upload-toggle><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{else}}<div class="empty">No reports yet.</div>{{end}}{{end}}{{else}}
 <div class="table-wrap"><table class="table"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
 <tbody>
 {{range .List.Rows}}{{$failed := eq .ParseStatus "failed"}}{{$pending := or (eq .ParseStatus "queued") (eq .ParseStatus "parsing")}}<tr data-id="{{.ID}}">
@@ -37,9 +37,9 @@
   <td class="num{{if not .ExceptionCount}} dim{{end}}">{{.ExceptionCount}}</td>
   <td><span class="badge badge-status-{{.ParseStatus}}">{{if $pending}}<i class="spinner"></i>{{end}}{{.ParseStatus}}</span></td>
   <td>{{if eq .ParseStatus "ready"}}<span class="badge badge-sev-{{if .WorstSeverity}}{{.WorstSeverity}}{{else}}clean{{end}}">{{if .WorstSeverity}}{{.WorstSeverity}}{{else}}clean{{end}}</span>{{end}}</td>
-  <td class="row-actions"><button class="btn btn-quiet btn-sm btn-icon" type="button" aria-label="Delete" hx-get="/submissions/{{.ID}}/delete-confirm?from=list" hx-target="closest tr" hx-swap="afterend"><svg class="icon"><use href="#i-trash"/></svg></button></td>
+  <td class="row-actions">{{if $.Manage}}<button class="btn btn-quiet btn-sm btn-icon" type="button" aria-label="Delete" hx-get="/submissions/{{.ID}}/delete-confirm?from=list" hx-target="closest tr" hx-swap="afterend"><svg class="icon"><use href="#i-trash"/></svg></button>{{end}}</td>
 </tr>
-{{if $failed}}<tr class="sub wide"><td colspan="11"><div class="notice notice-error">{{if .ParseError}}{{.ParseError}}{{else}}Parsing failed.{{end}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/submissions/{{.ID}}/retry?from=list" hx-swap="none">Retry</button></span></div></td></tr>
+{{if $failed}}<tr class="sub wide"><td colspan="11"><div class="notice notice-error">{{if .ParseError}}{{.ParseError}}{{else}}Parsing failed.{{end}}{{if $.Manage}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/submissions/{{.ID}}/retry?from=list" hx-swap="none">Retry</button></span>{{end}}</div></td></tr>
 {{else if .UserMessage}}<tr class="sub"><td colspan="11"><span class="msg-line">“{{.UserMessage}}”</span></td></tr>{{end}}
 {{end}}</tbody></table></div>
 <div class="pager">{{.List.First}}–{{.List.Last}} of {{.List.Total}}{{if .NextURL}}<a class="btn btn-quiet btn-sm" href="{{.NextURL}}" hx-get="{{.NextURL}}" hx-target="#submissions-list" hx-swap="outerHTML" hx-push-url="true">Older</a>{{end}}</div>{{end}}
@@ -65,7 +65,7 @@
       </span>
       {{if .LineStart}}<button class="line" type="button" data-event="{{.ID}}" data-line="{{.LineStart}}" data-section="{{.Section}}" title="Open the log at line {{.LineStart}}">line {{.LineStart}}</button>{{else}}<span class="line dim">whole section</span>{{end}}
       <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
-      <span class="event-actions">
+      {{if $.Admin}}<span class="event-actions">
         {{if .Dismissed}}
         {{if .DismissNote}}<span class="note">“{{.DismissNote}}”</span>{{end}}
         <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/undismiss{{$.Query}}" hx-target="#events-tab" hx-swap="outerHTML">Restore</button>
@@ -73,7 +73,7 @@
         <input class="input note-input" type="text" name="note" maxlength="200" placeholder="Note (optional)" aria-label="Why this event is dismissed">
         <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/dismiss{{$.Query}}" hx-include="closest .event" hx-target="#events-tab" hx-swap="outerHTML">Dismiss</button>
         {{end}}
-      </span>
+      </span>{{end}}
     </div>
     {{end}}
   </div>
@@ -157,7 +157,7 @@
   <td class="lvl-cell lvl-{{.Level}}">{{.Level}}</td>
   <td class="nowrap">{{.Tag}}</td>
   <td class="trunc mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{.Text}}</a></td>
-  <td class="row-actions">{{if .Muted}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.UnmuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.MuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Mute</button>{{end}}</td>
+  <td class="row-actions">{{if .Admin}}{{if .Muted}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.UnmuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.MuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Mute</button>{{end}}{{end}}</td>
 </tr>{{end}}
 
 {{define "signature-head"}}<div id="signature-head" data-fragment="signature-head">
@@ -167,7 +167,7 @@
   {{if .Severity}}<span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{end}}
   <span class="badge badge-lvl-{{.Sig.Level}}">{{.Sig.Level}}</span>
   {{if .Sig.Muted}}<span class="badge badge-muted">muted</span>{{end}}
-  <div class="actions">{{if .Sig.Muted}}<button class="btn" type="button" hx-post="{{.UnmuteURL}}" hx-target="#signature-head" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button>{{end}}</div>
+  {{if .Admin}}<div class="actions">{{if .Sig.Muted}}<button class="btn" type="button" hx-post="{{.UnmuteURL}}" hx-target="#signature-head" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button>{{end}}</div>{{end}}
 </div>
 {{if .Sig.Muted}}<div class="notice notice-info">Muted{{if .Sig.MutedNote}}: “{{.Sig.MutedNote}}”{{else}}. Its events are hidden until it is unmuted.{{end}}</div>{{end}}
 <section class="panel panel-stack">
@@ -182,6 +182,6 @@
     <div><span class="k">First seen</span><span class="v">{{utc .Sig.FirstSeen}}</span></div>
     <div><span class="k">Last seen</span><span class="v">{{utc .Sig.LastSeen}}</span></div>
   </div>
-  {{if not .Sig.Muted}}<div class="mute-form"><input class="input" id="mute-note" type="text" name="note" placeholder="Note (why muted)" aria-label="Mute note" value=""><button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button></div>{{end}}
+  {{if and .Admin (not .Sig.Muted)}}<div class="mute-form"><input class="input" id="mute-note" type="text" name="note" placeholder="Note (why muted)" aria-label="Mute note" value=""><button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button></div>{{end}}
 </section>
 </div>{{end}}

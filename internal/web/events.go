@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/Muath-Hamad/sift/internal/auth"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,7 @@ const maxDismissNote = 200
 // submission page, and the same list returned on its own after a toggle,
 // a dismiss or a restore.
 type eventsView struct {
+	Admin bool // the request is the admin's: Dismiss and Restore buttons
 	ID     string // submission id
 	Events []store.Event
 	Counts store.EventCounts
@@ -81,6 +83,7 @@ func (s *Server) eventsView(ctx context.Context, id string, f store.EventFilter)
 		return eventsView{}, err
 	}
 	v := eventsView{
+		Admin:         auth.IsAdmin(ctx),
 		ID:            id,
 		Events:        evs,
 		Counts:        counts,

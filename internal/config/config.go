@@ -25,6 +25,14 @@ type Config struct {
 	// with "bcrypt:" followed by a bcrypt hash. It is never logged.
 	AdminPassword string
 
+	// ViewerAccess says who may read (task 1.2): "admin" keeps every page
+	// behind the admin login; "open" lets anyone who reaches the service
+	// read; "password" lets viewers sign in with ViewerPassword. Writes
+	// always need the admin. ViewerPassword takes the same forms as
+	// AdminPassword and is never logged.
+	ViewerAccess   string
+	ViewerPassword string
+
 	// AppPackagePrefix (Android) and IOSAppPrefix (iOS) identify the app's
 	// own stack frames; the first frame under the prefix becomes an
 	// entry's top_app_frame. IOSAppPrefix is empty until the iOS format
@@ -45,6 +53,7 @@ var Defaults = Config{
 	ParseWorkers:     2,
 	LogLevel:         slog.LevelInfo,
 	AppPackagePrefix: "org.thoughtcrime.securesms",
+	ViewerAccess:     "admin",
 }
 
 // Load reads configuration through getenv, which lets tests supply their
@@ -101,6 +110,27 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("SIFT_ADMIN_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…)")
 	}
 
+	if v := getenv("SIFT_VIEWER_ACCESS"); v != "" {
+		c.ViewerAccess = strings.ToLower(v)
+	}
+	switch c.ViewerAccess {
+	case "admin", "open", "password":
+	default:
+		return Config{}, fmt.Errorf("SIFT_VIEWER_ACCESS must be admin, open or password, got %q", getenv("SIFT_VIEWER_ACCESS"))
+	}
+	c.ViewerPassword = getenv("SIFT_VIEWER_PASSWORD")
+	switch {
+	case c.ViewerAccess == "password" && c.ViewerPassword == "":
+		return Config{}, fmt.Errorf("SIFT_VIEWER_ACCESS is password but SIFT_VIEWER_PASSWORD is not set")
+	case c.ViewerAccess != "password" && c.ViewerPassword != "":
+		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD is set but SIFT_VIEWER_ACCESS is %s; set it to password to use it", c.ViewerAccess)
+	case c.ViewerPassword != "" && c.ViewerPassword == c.AdminPassword:
+		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD must differ from SIFT_ADMIN_PASSWORD, or every viewer is the admin")
+	}
+	if rest, ok := strings.CutPrefix(c.ViewerPassword, "bcrypt:"); ok && !strings.HasPrefix(rest, "$2") {
+		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…)")
+	}
+
 	return c, nil
 }
 
@@ -126,15 +156,22 @@ type Var struct {
 // the single source of the names shown by String and by GET /settings
 // (§15), so the page can never drift from what Load actually reads.
 func (c Config) Vars() []Var {
-	pw := "•••• (plain)"
-	if strings.HasPrefix(c.AdminPassword, "bcrypt:") {
-		pw = "•••• (bcrypt)"
+	redact := func(pw string) string {
+		switch {
+		case pw == "":
+			return ""
+		case strings.HasPrefix(pw, "bcrypt:"):
+			return "•••• (bcrypt)"
+		}
+		return "•••• (plain)"
 	}
 	vars := []Var{
 		{Name: "SIFT_PORT", Value: strconv.Itoa(c.Port)},
 		{Name: "SIFT_BIND", Value: c.Bind},
 		{Name: "SIFT_DATA_DIR", Value: c.DataDir},
-		{Name: "SIFT_ADMIN_PASSWORD", Value: pw},
+		{Name: "SIFT_ADMIN_PASSWORD", Value: redact(c.AdminPassword)},
+		{Name: "SIFT_VIEWER_ACCESS", Value: c.ViewerAccess},
+		{Name: "SIFT_VIEWER_PASSWORD", Value: redact(c.ViewerPassword)},
 		{Name: "SIFT_SESSION_TTL", Value: duration(c.SessionTTL)},
 		{Name: "SIFT_COOKIE_SECURE", Value: strconv.FormatBool(c.CookieSecure)},
 		{Name: "SIFT_MAX_UPLOAD_MB", Value: strconv.Itoa(c.MaxUploadMB)},

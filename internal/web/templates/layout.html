@@ -15,10 +15,11 @@
   <a class="wordmark" href="/">Sift</a>
   <a class="nav-item" href="/" {{if eq .Nav "submissions"}}aria-current="page"{{end}}>Submissions</a>
   <a class="nav-item" href="/analysis" {{if eq .Nav "analysis"}}aria-current="page"{{end}}>Analysis</a>
-  <a class="nav-item" href="/rules" {{if eq .Nav "rules"}}aria-current="page"{{end}}>Rules</a>
-  <a class="nav-item" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
+  {{if .Admin}}<a class="nav-item" href="/rules" {{if eq .Nav "rules"}}aria-current="page"{{end}}>Rules</a>
+  <a class="nav-item" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>{{end}}
   <div class="nav-end">
-    <form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="btn btn-quiet btn-sm" type="submit">Log out</button></form>
+    {{if not .Admin}}<a class="btn btn-quiet btn-sm" href="/login">Sign in</a>{{end}}
+    {{if or .Admin .Viewer}}<form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="btn btn-quiet btn-sm" type="submit">Log out</button></form>{{end}}
   </div>
 </nav>
 <main class="page{{if .Fixed}} fill{{end}}">

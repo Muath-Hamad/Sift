@@ -6,8 +6,8 @@
   <h1>{{.Heading}}</h1>
   <div class="actions">
     <a class="btn" href="/submissions/{{$s.ID}}/download"><svg class="icon"><use href="#i-download"/></svg>Download log</a>
-    {{if eq $s.ParseStatus "ready"}}<button class="btn" type="button" hx-post="/submissions/{{$s.ID}}/rescan" hx-target="#job-status" hx-swap="outerHTML"><svg class="icon"><use href="#i-refresh"/></svg>Rescan</button>{{end}}
-    <button class="btn btn-danger" type="button" hx-get="/submissions/{{$s.ID}}/delete-confirm" hx-target="#job-status" hx-swap="innerHTML">Delete</button>
+    {{if .Admin}}{{if eq $s.ParseStatus "ready"}}<button class="btn" type="button" hx-post="/submissions/{{$s.ID}}/rescan" hx-target="#job-status" hx-swap="outerHTML"><svg class="icon"><use href="#i-refresh"/></svg>Rescan</button>{{end}}
+    <button class="btn btn-danger" type="button" hx-get="/submissions/{{$s.ID}}/delete-confirm" hx-target="#job-status" hx-swap="innerHTML">Delete</button>{{end}}
   </div>
 </div>
 

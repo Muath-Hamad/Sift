@@ -47,6 +47,7 @@ const defaultRange = "30d"
 // filterView is the filter bar's state: what the selects show, and what
 // every link on the page has to carry so the filter survives a click.
 type filterView struct {
+	Admin bool // the request is the admin's (task 1.2); copied onto every row
 	Platform  string
 	Range     string
 	From, To  string // YYYY-MM-DD; set only for a custom range
@@ -157,6 +158,7 @@ func sectionFromKey(s string) int {
 func (s *Server) readFilter(r *http.Request) (store.AnalysisFilter, *filterView) {
 	q := r.URL.Query()
 	v := &filterView{
+		Admin: auth.IsAdmin(r.Context()),
 		Platform:  pick(q.Get("platform"), "android", "ios"),
 		Range:     q.Get("range"),
 		From:      day(q.Get("from")),
@@ -280,6 +282,7 @@ func levelSet(v string) string {
 // placeholders marked, and the mute action.
 type sigRow struct {
 	store.SignatureStat
+	Admin     bool // the request is the admin's: Mute and Unmute
 	Href      string
 	MuteURL   string
 	UnmuteURL string
@@ -292,6 +295,7 @@ func (f *filterView) row(st store.SignatureStat) sigRow {
 	id := strconv.FormatInt(st.ID, 10)
 	return sigRow{
 		SignatureStat: st,
+		Admin:         f.Admin,
 		Href:          f.link("/signatures/" + id),
 		MuteURL:       f.link("/signatures/" + id + "/mute"),
 		UnmuteURL:     f.link("/signatures/" + id + "/unmute"),
@@ -354,7 +358,7 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
 	db := s.deps.DB
 
 	p := analysisPage{
-		pageData: pageData{
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
 			Title:   "Analysis",
 			Nav:     "analysis",
 			Version: s.deps.Version,
@@ -523,7 +527,7 @@ func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := signaturePage{
-		pageData: pageData{
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
 			Title:   st.Tag,
 			Nav:     "analysis",
 			Version: s.deps.Version,
@@ -673,6 +677,7 @@ func (s *Server) head(r *http.Request, v *filterView, st store.SignatureStat) (s
 	}
 	id := strconv.FormatInt(st.ID, 10)
 	return signatureHead{
+		Admin:     auth.IsAdmin(r.Context()),
 		F:         v,
 		Sig:       v.row(st),
 		Kind:      kind,
@@ -686,6 +691,7 @@ func (s *Server) head(r *http.Request, v *filterView, st store.SignatureStat) (s
 // signatureHead is the fragment the signature page's mute button swaps:
 // the title row, the muted notice and the panel.
 type signatureHead struct {
+	Admin     bool // the request is the admin's: the mute form and buttons
 	F         *filterView
 	Sig       sigRow
 	Kind      string

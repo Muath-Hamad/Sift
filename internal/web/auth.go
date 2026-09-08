@@ -18,13 +18,28 @@ type loginData struct {
 	Next    string
 	Notice  string // .notice-error
 	Info    string // .notice-info
+	Hint    string // what the password opens, by access mode (task 1.2)
 	Blocked bool
 }
 
+// hint is the line under the form that says who signs in here.
+func (s *Server) hint() string {
+	switch s.access() {
+	case auth.AccessOpen:
+		return "Reports can be read without signing in. Sign in as the admin to add or change them."
+	case auth.AccessPassword:
+		return "The viewer password opens the reports; the admin password also lets you add and change them."
+	}
+	return ""
+}
+
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	d := loginData{Next: safeNext(r.URL.Query().Get("next"))}
-	if r.URL.Query().Get("reason") == "expired" {
+	d := loginData{Next: safeNext(r.URL.Query().Get("next")), Hint: s.hint()}
+	switch r.URL.Query().Get("reason") {
+	case "expired":
 		d.Info = "Signed out after inactivity."
+	case "admin":
+		d.Info = "Only the admin can do that. Sign in with the admin password."
 	}
 	if blocked, left := s.limiter.Blocked(clientIP(r)); blocked {
 		d.Blocked = true
@@ -35,7 +50,7 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	d := loginData{Next: safeNext(r.FormValue("next"))}
+	d := loginData{Next: safeNext(r.FormValue("next")), Hint: s.hint()}
 
 	if blocked, left := s.limiter.Blocked(ip); blocked {
 		d.Blocked, d.Notice = true, tooManyAttempts(left)
@@ -43,7 +58,14 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	role := auth.RoleAdmin
 	if !s.password.Check(r.FormValue("password")) {
+		role = ""
+		if s.access() == auth.AccessPassword && s.viewer.Check(r.FormValue("password")) {
+			role = auth.RoleViewer
+		}
+	}
+	if role == "" {
 		if s.limiter.Fail(ip) {
 			_, left := s.limiter.Blocked(ip)
 			d.Blocked, d.Notice = true, tooManyAttempts(left)
@@ -59,7 +81,12 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.limiter.Reset(ip)
-	token, expires, err := s.sessions.Create(r.Context())
+	// a new sign-in replaces whatever session the cookie named, so a viewer
+	// who signs in as the admin does not keep two
+	if old := auth.TokenFromRequest(r); old != "" {
+		_ = s.sessions.Delete(context.WithoutCancel(r.Context()), old)
+	}
+	token, expires, err := s.sessions.Create(r.Context(), role)
 	if err != nil {
 		slog.Error("create session", "err", err)
 		d.Notice = "Could not start a session; try again."
@@ -67,7 +94,7 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, s.sessions.Cookie(token, expires))
-	slog.Info("login ok", "ip", ip)
+	slog.Info("login ok", "ip", ip, "role", role)
 	target := d.Next
 	if target == "" {
 		target = "/"
@@ -90,12 +117,17 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("delete session", "err", err)
 	}
 	http.SetCookie(w, s.sessions.ClearedCookie())
+	// where a signed-out person lands: the reports, if anyone may read them
+	target := "/login"
+	if s.access() == auth.AccessOpen {
+		target = "/"
+	}
 	if r.Header.Get("HX-Request") == "true" {
-		w.Header().Set("HX-Redirect", "/login")
+		w.Header().Set("HX-Redirect", target)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	http.Redirect(w, r, "/login", http.StatusSeeOther)
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func (s *Server) renderLogin(w http.ResponseWriter, status int, d loginData) {

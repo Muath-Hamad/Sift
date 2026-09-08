@@ -90,7 +90,7 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := submissionPage{
-		pageData: pageData{
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
 			Title:   heading(sub),
 			Nav:     "submissions",
 			Version: s.deps.Version,
