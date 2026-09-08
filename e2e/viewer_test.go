@@ -24,7 +24,7 @@ func TestViewerReadsWithoutSigningIn(t *testing.T) {
 
 	// the admin signs out and lands on the list, not the login form
 	s.click(t, "signing out", `.nav-end form[action="/logout"] button`)
-	s.waitSelector(t, "the submissions page as a viewer", "table.table")
+	s.waitFor(t, "the list as a viewer", `location.pathname === "/" && document.querySelector("table.table") !== null && document.querySelector('a[href="/login"]') !== null`)
 	if got := s.path(t); got != "/" {
 		t.Errorf("after signing out in open mode the page is %q, want /", got)
 	}
