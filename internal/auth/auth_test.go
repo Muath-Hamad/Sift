@@ -207,7 +207,7 @@ func TestCSRF(t *testing.T) {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 	h := CSRF(inner)
 	withTok := func(r *http.Request) *http.Request {
-		return r.WithContext(context.WithValue(r.Context(), ctxKey{}, "sess"))
+		return r.WithContext(context.WithValue(r.Context(), ctxKey{}, Session{Token: "sess", Role: RoleAdmin}))
 	}
 
 	rec := httptest.NewRecorder()

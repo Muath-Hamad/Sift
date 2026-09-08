@@ -90,7 +90,7 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := submissionPage{
-		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 			Title:   heading(sub),
 			Nav:     "submissions",
 			Version: s.deps.Version,
@@ -152,7 +152,8 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 		return err
 	}
 	p.EventsTab = eventsView{
-		ID: id, Events: p.Events, Counts: p.Counts, DefaultCount: len(p.Events),
+		Admin: auth.IsAdmin(ctx),
+		ID:    id, Events: p.Events, Counts: p.Counts, DefaultCount: len(p.Events),
 	}
 	if p.Warnings, err = db.WarningsFor(ctx, id); err != nil {
 		return err
