@@ -53,10 +53,12 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-// TestExceptionSignatureOnMock: the mock's exception entry takes the §8.1
-// exception form, located at the top app frame.
+// TestExceptionSignatureOnMock: the mock's last exception entry (the
+// RateLimit trace at line 970) takes the §8.1 exception form, located at
+// the top app frame — JobRunner.run, the only frame under the app's
+// package that ProGuard left readable in the fork.
 func TestExceptionSignatureOnMock(t *testing.T) {
-	f, err := os.Open("../../testdata/android/debuglog-mock-5.24.7.txt")
+	f, err := os.Open("../../testdata/android/debuglog-mock-5.24.7.40.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,12 +82,12 @@ func TestExceptionSignatureOnMock(t *testing.T) {
 		t.Fatal("no entry with an exception chain in the mock")
 	}
 	got, isExc := Signature(exc)
-	want := "exc: org.whispersystems.signalservice.api.push.exceptions.PushNetworkException <- java.net.SocketTimeoutException @ org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment"
+	want := "exc: org.whispersystems.signalservice.api.push.exceptions.RateLimitException @ org.thoughtcrime.securesms.jobmanager.JobRunner.run"
 	if !isExc || got != want {
 		t.Errorf("signature\n got %q\nwant %q", got, want)
 	}
-	if exc.LineStart() != 380 {
-		t.Errorf("exception entry starts at line %d, want 380", exc.LineStart())
+	if exc.LineStart() != 970 {
+		t.Errorf("exception entry starts at line %d, want 970", exc.LineStart())
 	}
 }
 

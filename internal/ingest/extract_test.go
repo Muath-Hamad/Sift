@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	mockTxt = "../../testdata/android/debuglog-mock-5.24.7.txt"
-	mockGz  = "../../testdata/android/debuglog-mock-5.24.7.gz"
+	mockTxt = "../../testdata/android/debuglog-mock-5.24.7.40.txt"
+	mockGz  = "../../testdata/android/debuglog-mock-5.24.7.40.gz"
 	mockZip = "../../testdata/android/mock-submission.zip"
 )
 
@@ -117,8 +117,12 @@ func TestExtractMockZip(t *testing.T) {
 	if res.Container != Zip || res.Platform != parse.Android {
 		t.Errorf("container/platform = %s/%s", res.Container, res.Platform)
 	}
-	if res.Message != "Attachments keep failing to download on wifi" {
+	// Feedback.txt beside the log: "Reason — comment"
+	if res.Message != "Something's not working — Messages arrive late unless I open the app" {
 		t.Errorf("message = %q", res.Message)
+	}
+	if len(res.Members) != 1 || res.Members[0].Name != "DebugLogs.txt" {
+		t.Errorf("members = %+v, want the one DebugLogs.txt", res.Members)
 	}
 	if got := readAll(t, res); !bytes.Equal(got, mockBytes(t)) {
 		t.Errorf("log bytes differ from the mock (%d vs %d)", len(got), len(mockBytes(t)))
@@ -469,5 +473,26 @@ func TestZipWithLogsOfTwoPlatformsIsRefused(t *testing.T) {
 	p = writeZip(t, [2]string{"a.txt", string(android)}, [2]string{"b.txt", string(android)})
 	if _, err := Extract(p, bothPlatforms(t), DefaultLimits); !errors.Is(err, ErrMultipleLogs) {
 		t.Errorf("android two logs: err = %v; want ErrMultipleLogs", err)
+	}
+}
+
+// TestMemberPathsWithColonsAreOrdinary (task 2.12): the Android export
+// names its folder with the time of day, so a colon is not a drive letter
+// unless it is one.
+func TestMemberPathsWithColonsAreOrdinary(t *testing.T) {
+	for name, want := range map[string]bool{
+		"Android_Something's Not Working_a7b99048-5409-4602-a4de-f0f361cc00fd_2026-06-24T12:44:20/DebugLogs.txt": true,
+		"iOS_Other_2026.09.07 01.36.52_C65C0513-B280-4F0F-83E7-77493B6E79D1/log.log":                             true,
+		"C:/evil.txt":     false,
+		"c:\\evil.txt":    false,
+		"/etc/passwd":     false,
+		"a/../b.txt":      false,
+		"..":              false,
+		"notes:today.txt": true,
+		"":                false,
+	} {
+		if got := safeMemberPath(name); got != want {
+			t.Errorf("safeMemberPath(%q) = %v, want %v", name, got, want)
+		}
 	}
 }

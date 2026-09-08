@@ -11,7 +11,7 @@ import (
 	"github.com/Muath-Hamad/sift/internal/parse/android"
 )
 
-const mockPath = "../../testdata/android/debuglog-mock-5.24.7.txt"
+const mockPath = "../../testdata/android/debuglog-mock-5.24.7.40.txt"
 
 // buildMockIndex parses the mock straight into an index and returns the
 // entries the parser produced for comparison.
@@ -57,10 +57,10 @@ func TestIndexRoundTripOnMock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if int(ix.Header.Entries) != len(entries) || ix.Header.Entries != 47 || ix.Header.Lines != 51 || ix.Header.UTCOffsetMin != -240 {
-		t.Fatalf("header = %+v, want 47 entries, 51 lines, offset -240", ix.Header)
+	if int(ix.Header.Entries) != len(entries) || ix.Header.Entries != 540 || ix.Header.Lines != 600 || ix.Header.UTCOffsetMin != 180 {
+		t.Fatalf("header = %+v, want 540 entries, 600 lines, offset 180", ix.Header)
 	}
-	if recs := ix.Entries(); len(recs) != 47 || recs[0].LineStart != uint32(entries[0].LineStart()) {
+	if recs := ix.Entries(); len(recs) != 540 || recs[0].LineStart != uint32(entries[0].LineStart()) {
 		t.Errorf("Entries() = %d records starting at line %d", len(recs), recs[0].LineStart)
 	}
 
@@ -88,82 +88,92 @@ func TestIndexRoundTripOnMock(t *testing.T) {
 		if uint8(e.Level) != rec.Level || uint8(e.Section) != rec.Section {
 			t.Errorf("entry %d: level/section", i)
 		}
-		if e.TSMs != 0 && rec.TSMs != e.TSMs+240*60_000 {
+		if e.TSMs != 0 && rec.TSMs != e.TSMs-int64(rep.UTCOffsetMin)*60_000 {
 			t.Errorf("entry %d: ts not resolved: rec %d parser naive %d", i, rec.TSMs, e.TSMs)
 		}
 	}
 
-	// Window(levels=W) on LOGGER: the 3 folded W entries in order; 7 lines
+	// Window(levels=W) on LOGGER: the 24 folded W entries in order; 33
+	// lines, the W trace at 924 holding 10 of them as the 17th W entry
 	idx, matched := ix.Window(Filter{Section: parse.SectionLogger, Levels: LevelMask("W")}, 0, 100)
-	if matched != 3 || len(idx) != 3 {
-		t.Fatalf("W window: %d matched, %d returned; want 3", matched, len(idx))
+	if matched != 24 || len(idx) != 24 {
+		t.Fatalf("W window: %d matched, %d returned; want 24", matched, len(idx))
 	}
 	lines := 0
 	for _, i := range idx {
 		rec, _ := ix.Entry(i)
 		lines += int(rec.LineCount)
 	}
-	if lines != 7 {
-		t.Errorf("W entries span %d lines, want 7", lines)
+	if lines != 33 {
+		t.Errorf("W entries span %d lines, want 33", lines)
 	}
 	first, _ := ix.Entry(idx[0])
-	if first.LineStart != 380 || first.LineCount != 5 || first.Flags&FlagHasStack == 0 {
+	if first.LineStart != 724 || first.LineCount != 1 || first.Flags&FlagHasStack != 0 {
 		t.Errorf("first W entry = %+v", first)
 	}
-	if got, _ := ix.Entry(idx[1]); got.LineStart != 385 {
+	if got, _ := ix.Entry(idx[1]); got.LineStart != 743 {
 		t.Errorf("second W entry starts at %d", got.LineStart)
+	}
+	exc, _ := ix.Entry(idx[16])
+	if exc.LineStart != 924 || exc.LineCount != 10 || exc.Flags&FlagHasStack == 0 {
+		t.Errorf("W trace entry = %+v, want line 924, 10 lines, stack flag", exc)
 	}
 
 	// all LOGGER entries; paging
 	all, matched := ix.Window(Filter{Section: parse.SectionLogger}, 0, 1000)
-	if matched != 31 || len(all) != 31 {
-		t.Errorf("logger window = %d/%d, want 31", len(all), matched)
+	if matched != 340 || len(all) != 340 {
+		t.Errorf("logger window = %d/%d, want 340", len(all), matched)
 	}
-	page, matched := ix.Window(Filter{Section: parse.SectionLogger}, 30, 10)
-	if matched != 31 || len(page) != 1 || page[0] != all[30] {
-		t.Errorf("paging: offset 30 → %v (matched %d)", page, matched)
+	page, matched := ix.Window(Filter{Section: parse.SectionLogger}, 339, 10)
+	if matched != 340 || len(page) != 1 || page[0] != all[339] {
+		t.Errorf("paging: offset 339 → %v (matched %d)", page, matched)
 	}
-	lc, _ := ix.Window(Filter{Section: parse.SectionLogcat}, 0, 100)
-	if len(lc) != 16 {
-		t.Errorf("logcat window = %d, want 16", len(lc))
+	lc, _ := ix.Window(Filter{Section: parse.SectionLogcat}, 0, 1000)
+	if len(lc) != 200 {
+		t.Errorf("logcat window = %d, want 200", len(lc))
 	}
 	if r, _ := ix.Entry(lc[0]); r.Level != uint8(parse.LevelMarker) {
 		t.Errorf("first logcat entry should be a marker, got level %d", r.Level)
 	}
 
 	// tag, thread and version filters
-	tagged, _ := ix.Window(Filter{Section: parse.SectionLogger, Tags: map[string]bool{"AttachmentDownloadJob": true}}, 0, 100)
-	if len(tagged) != 2 {
-		t.Errorf("AttachmentDownloadJob entries = %d, want 2", len(tagged))
+	tagged, _ := ix.Window(Filter{Section: parse.SectionLogger, Tags: map[string]bool{"JobRunner": true}}, 0, 1000)
+	if len(tagged) != 57 {
+		t.Errorf("JobRunner entries = %d, want 57", len(tagged))
 	}
-	th, _ := ix.Window(Filter{Section: parse.SectionLogger, Thread: "25"}, 0, 100)
-	if len(th) != 3 {
-		t.Errorf("thread 25 entries = %d, want 3 (L379, the folded exception, L385)", len(th))
+	th, _ := ix.Window(Filter{Section: parse.SectionLogger, Thread: "9362"}, 0, 1000)
+	if len(th) != 30 {
+		t.Errorf("thread 9362 entries = %d, want 30", len(th))
 	}
-	mainTh, _ := ix.Window(Filter{Section: parse.SectionLogger, Thread: "main"}, 0, 100)
-	if len(mainTh) == 0 || len(mainTh) >= 31 {
-		t.Errorf("main thread entries = %d", len(mainTh))
+	mainTh, _ := ix.Window(Filter{Section: parse.SectionLogger, Thread: "main"}, 0, 1000)
+	if len(mainTh) != 86 {
+		t.Errorf("main thread entries = %d, want 86", len(mainTh))
 	}
-	ver, _ := ix.Window(Filter{Section: parse.SectionLogger, Version: "5.24.7"}, 0, 100)
-	if len(ver) != 31 {
-		t.Errorf("version 5.24.7 entries = %d", len(ver))
+	// the app updated during the log: the bracketed version changes mid-stream
+	ver, _ := ix.Window(Filter{Section: parse.SectionLogger, Version: "5.24.7.37"}, 0, 1000)
+	if len(ver) != 288 {
+		t.Errorf("version 5.24.7.37 entries = %d, want 288", len(ver))
+	}
+	ver, _ = ix.Window(Filter{Section: parse.SectionLogger, Version: "5.24.7.40"}, 0, 1000)
+	if len(ver) != 52 {
+		t.Errorf("version 5.24.7.40 entries = %d, want 52", len(ver))
 	}
 	none, _ := ix.Window(Filter{Section: parse.SectionLogger, Version: "9.9.9"}, 0, 100)
 	if len(none) != 0 {
 		t.Errorf("unknown version matched %d", len(none))
 	}
 	// id 0 is always ""; markers have no tag or version
-	if ix.Tags()[0] != "" || ix.Tags()[1] != "ActivityTaskManager" || len(ix.Versions()) != 2 || ix.Versions()[1] != "5.24.7" {
+	if ix.Tags()[0] != "" || ix.Tags()[1] != "com.example.app" || len(ix.Versions()) != 3 || ix.Versions()[1] != "5.24.7.37" || ix.Versions()[2] != "5.24.7.40" {
 		t.Errorf("tables: tags %v versions %v", ix.Tags()[:3], ix.Versions())
 	}
 
 	// Line(n) and Locate
-	rec, ok := ix.Line(380)
+	rec, ok := ix.Line(924)
 	if !ok {
-		t.Fatal("Line(380) not found")
+		t.Fatal("Line(924) not found")
 	}
-	if got, _ := ReadLines(log, []LineRec{rec}); !strings.Contains(got[0], "Experienced exception") {
-		t.Errorf("Line(380) = %q", got[0])
+	if got, _ := ReadLines(log, []LineRec{rec}); !strings.Contains(got[0], "Encountered a failing exception") {
+		t.Errorf("Line(924) = %q", got[0])
 	}
 	if _, ok := ix.Line(5); ok {
 		t.Error("prefix line 5 should not be in the index")
@@ -171,19 +181,19 @@ func TestIndexRoundTripOnMock(t *testing.T) {
 	if _, ok := ix.Line(9999); ok {
 		t.Error("line 9999 should not exist")
 	}
-	entry, pos, ok := ix.Locate(Filter{Section: parse.SectionLogger, Levels: LevelMask("W")}, 385)
-	if !ok || pos != 1 || entry != idx[1] {
-		t.Errorf("Locate(W, 385) = entry %d pos %d ok %v, want the second W entry at position 1", entry, pos, ok)
+	entry, pos, ok := ix.Locate(Filter{Section: parse.SectionLogger, Levels: LevelMask("W")}, 935)
+	if !ok || pos != 18 || entry != idx[18] {
+		t.Errorf("Locate(W, 935) = entry %d pos %d ok %v, want the 19th W entry at position 18", entry, pos, ok)
 	}
-	entry, pos, ok = ix.Locate(Filter{Section: parse.SectionLogger}, 382) // inside the folded exception
-	if !ok || entry != idx[0] || pos != 22 {
-		t.Errorf("Locate(all, 382) = entry %d pos %d ok %v", entry, pos, ok)
+	entry, pos, ok = ix.Locate(Filter{Section: parse.SectionLogger}, 926) // inside the folded exception
+	if !ok || entry != idx[16] || pos != 225 {
+		t.Errorf("Locate(all, 926) = entry %d pos %d ok %v, want the trace entry at position 225", entry, pos, ok)
 	}
 
 	// size formula
 	st, _ := os.Stat(idxPath)
-	if int(st.Size()) < Size(51, 47) || int(st.Size()) > Size(51, 47)+2048 {
-		t.Errorf("index size %d, want 32 + 12·51 + 32·47 (%d) plus small tables", st.Size(), Size(51, 47))
+	if int(st.Size()) < Size(600, 540) || int(st.Size()) > Size(600, 540)+4096 {
+		t.Errorf("index size %d, want 32 + 12·600 + 32·540 (%d) plus small tables", st.Size(), Size(600, 540))
 	}
 	_ = rep
 }

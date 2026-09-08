@@ -107,8 +107,8 @@ Detect by magic bytes, not extension:
 
 Zip layout is to be finalized with the owner. The extractor is written against an interface `Extractor.Extract(r) (logReader, message string, err)` with these rules until told otherwise:
 - Members are inspected by content, not name. The log member is the one for which `parse.Detect` returns `ok` (after gunzip if the member is gzip). `ingest` never inspects the format itself — that is the only way it stays platform-neutral.
-- The message member is the largest remaining `.txt`/`.md`/no-extension text member under 64 KB. Absent → empty message.
-- Nested zips are not followed. Directories are ignored. Zip-slip paths are rejected.
+- The message member is the largest remaining `.txt`/`.md`/no-extension text member under 64 KB. Absent → empty message. The Android export's `Feedback.txt` (anatomy §1) opens with a `======== FEEDBACK =========` banner, a `Reason:` line and a `Comment:` line; it is shown as `reason — comment` (`ingest.messageText`), and the Android sniff does not claim it as a log because its banner names no section the format defines.
+- Nested zips are not followed. Directories are ignored. Members under `__MACOSX/` (the Finder's AppleDouble copies, one of them a `.txt`) are ignored. Zip-slip paths — `/`, `\`, a drive letter, a `..` component — are rejected; a colon elsewhere in a name is ordinary, the Android export's folder is stamped `…T12:44:20`.
 - More than one log member → for a platform whose registration says `MultiLog` (iOS: a report zips up to five), and only when every log member is that platform, all are kept in archive order and written into one `log.txt`, each behind a banner line `===== FILE: <member name> =====` (`parse.FileBanner`), with a newline added after a member that lacks one; the platform's parser reads the banner as a section and attributes what follows to the member. Any other case → reject with "Zip contains more than one log". A single log is never prefixed. Each member's name, hash, size and line range is recorded in `submission_logs` (task 2i.7).
 
 ### 5.3 Dedup
@@ -132,13 +132,13 @@ Package `parse`. Input: `io.Reader` of the decompressed log. Output: a `Report` 
 
 ### 6.1 Format reference
 
-The exact grammar is Signal Android 5.24.7 (`org.thoughtcrime.securesms.logsubmit`). Full reference: `docs/reference/signal-debuglog-anatomy.md`. Mock: `testdata/android/debuglog-mock-5.24.7.txt`. Essentials reproduced here so this document is self-contained.
+The exact grammar is Signal Android 5.24.7 (`org.thoughtcrime.securesms.logsubmit`) as the owner's fork writes it. Full reference: `docs/reference/signal-debuglog-anatomy.md`. Mock: `testdata/android/debuglog-mock-5.24.7.40.txt` — the owner's real export cut short (every prefix section, 200 LOGCAT and 400 LOGGER lines) and scrubbed; the JOBS, FEATURE FLAGS and POWER rows it leaves empty are pinned on `testdata/android/synthetic/prefix-rows.txt`. Essentials reproduced here so this document is self-contained.
 
 ### 6.2 Banner splitting
 
 Banner: `^={5,} (?P<title>.+?) ={5,}$` on a full line. Match only when the previous three lines are blank or the banner is at file start (defensive against look-alike lines inside bodies). Banner width is version-dependent — never hard-code it. Sections appear in a fixed order per app version, but the parser keys on **title**, not position; unknown titles are stored as raw sections.
 
-Known titles in 5.24.7, in order: `SYSINFO`, `JOBS`, `CONSTRAINTS`, `CAPABILITIES`, `LOCAL METRICS`, `FEATURE FLAGS`, `PIN STATE`, `POWER` (API 28+ only), `NOTIFICATIONS`, `KEY PREFERENCES`, `PERMISSIONS`, `TRACE`, `THREADS`, `BLOCKED THREADS`, `LOGCAT`, `LOGGER`.
+Known titles in 5.24.7, in order: `SYSINFO`, `JOBS`, `CONSTRAINTS`, `CAPABILITIES`, `LOCAL METRICS`, `FEATURE FLAGS`, `PIN STATE`, `POWER` (API 28+ only), `NOTIFICATIONS`, `KEY PREFERENCES`, `PERMISSIONS`, `TRACE`, `THREADS`, `BLOCKED THREADS`, `LOGCAT`, `LOGGER`. The fork writes no `TRACE` (anatomy §2). `parse.Detect`'s Android sniff accepts a banner only with one of these titles, so the export's `FEEDBACK`-bannered message file is not a log; the splitter itself accepts any title, so a new section still lands in `sections`.
 
 Once `LOGGER` is seen, banner matching stops; everything to EOF is LOGGER body.
 
@@ -169,7 +169,7 @@ A subsection or section whose entire body is the single line `None` (seen in `JO
 
 Every section's raw text is also stored in `sections` regardless of structured parsing, so nothing is lost when a future app version changes a section's shape. A section parser that fails on a line records a `parse_warnings` entry (section, line, reason) and continues; it never aborts the submission.
 
-Denormalized `submissions` columns from SYSINFO: `sysinfo_time` (epoch ms from `Time`), `manufacturer`, `model`, `product`, `os_version` (release only, e.g. `11` — the iOS parser fills the same column), `os_build`, `app_version` (e.g. `5.24.7` from `App`), `app_version_code` (`927`), `build_variant`, `locale`, `days_installed`, `first_version`, `package`. Missing keys → NULL.
+Denormalized `submissions` columns from SYSINFO: `sysinfo_time` (epoch ms from `Time`), `manufacturer`, `model`, `product`, `os_version` (release only, e.g. `13` — the iOS parser fills the same column), `os_build`, `app_version` (e.g. `5.24.7.40` from `App`), `app_version_code` (`9309`), `build_variant`, `locale`, `days_installed`, `first_version`, `package`. Missing keys → NULL. The `App` line is `<label> <version> (<code>, <apk version>) (<git hash>) `; the label may hold spaces and the version four parts, so the version is the last token before the parenthesis (anatomy §3). POWER history rows are read as wall time in the log's offset (§6.7), not by their zone token.
 
 ### 6.4 LOGGER grammar
 
@@ -177,14 +177,14 @@ Denormalized `submissions` columns from SYSINFO: `sysinfo_time` (epoch ms from `
 ^\[(?P<ver>[^\]]+)\] \[(?P<thr>.{5})\] (?P<ts>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \S+) (?P<lvl>[VDIWE]) (?P<tag>[^:]*): (?P<msg>.*)$
 ```
 
-- `ver` — app version at write time; a file can contain several. Stored per entry as a small-int id into `versions` (interned per submission).
+- `ver` — app version at write time; a file can contain several (the mock updates from `5.24.7.37` to `5.24.7.40` at L1017). Stored per entry as a small-int id into `versions` (interned per submission).
 - `thr` — `main ` or a `%-5s` thread id. Trimmed; resolved against `threads` for display.
 - `ts` — `yyyy-MM-dd HH:mm:ss.SSS zzz`. Stored as (a) the local wall-clock string, (b) `ts_ms`: epoch ms resolved using the SYSINFO anchor (§6.7).
 - `lvl` — one of `V D I W E`.
 - `tag` — ≤ 23 chars, interned into `tags`.
 - `msg` — free text, already scrubbed.
 
-Non-matching line → continuation of the previous entry (should not occur in LOGGER; handled anyway).
+Non-matching line → continuation of the previous entry: a message logged with newlines in it (the fork's update notice, an account dump — anatomy §6) writes its tail lines without a head, 27 of the mock's 400.
 
 ### 6.5 LOGCAT grammar
 
@@ -198,6 +198,7 @@ Signal does not control this section; it is `logcat -d` output, usually threadti
 - Year is absent: take from the SYSINFO anchor; if the resulting date is later than the anchor by more than a day, subtract one year (year rollover).
 - `F` level (fatal) is accepted and mapped to `E` with `fatal=1`.
 - Non-matching lines are continuations (native crash dumps, `chatty` collapses, arbitrary system output).
+- A threadtime head with no `: ` after the level is a line whose tag the app's scrubber ate (`ViewRootImpl@1a2b3c[MainActivity]:` → `V...@...`, anatomy §4, §8): its first token is the tag and the rest the message, so it keeps its own time and level instead of continuing the entry before it. 56 of the mock's 200 LOGCAT lines.
 - Fallback section text `Failed to retrieve` → flag `logcat_missing`.
 
 ### 6.6 Entry folding

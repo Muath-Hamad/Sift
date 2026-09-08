@@ -34,7 +34,7 @@ Three pieces of shared foundation must exist before either parser track gets far
 
 ### iOS is blocked on inputs that do not exist yet
 
-There is no iOS log format reference and no iOS mock file. Android has both (`docs/reference/signal-debuglog-anatomy.md`, `testdata/android/debuglog-mock-5.24.7.txt`), and the mock is the oracle every Android parser test asserts against. **The iOS track cannot start its parser tasks until the equivalents exist** — tasks **2i.0a** and **2i.0b**. Do not write an iOS grammar against a guessed format.
+There is no iOS log format reference and no iOS mock file. Android has both (`docs/reference/signal-debuglog-anatomy.md`, `testdata/android/debuglog-mock-5.24.7.40.txt`), and the mock is the oracle every Android parser test asserts against. **The iOS track cannot start its parser tasks until the equivalents exist** — tasks **2i.0a** and **2i.0b**. Do not write an iOS grammar against a guessed format.
 
 Conventions for every task:
 - `make build && make test && make lint` pass.
@@ -50,7 +50,7 @@ Conventions for every task:
 - [x] `go mod init`, layout from `02-agent-instructions.md` §Repository layout, empty packages with doc comments.
 - [x] `Makefile` with `build test lint run image size`.
 - [x] `docs/` containing the five spec documents, `docs/reference/signal-debuglog-anatomy.md`, `docs/DEPENDENCIES.md`, `docs/DECISIONS.md`.
-- [x] `testdata/android/debuglog-mock-5.24.7.gz` and `testdata/android/mock-submission.zip` (zip of the mock + a `message.txt`). The `.txt` mock, `testdata/ios/`, `.gitattributes`, `.gitignore` and `CLAUDE.md` are already in the repo — keep them.
+- [x] `testdata/android/debuglog-mock-5.24.7.40.gz` and `testdata/android/mock-submission.zip` (zip of the mock + a `message.txt`). The `.txt` mock, `testdata/ios/`, `.gitattributes`, `.gitignore` and `CLAUDE.md` are already in the repo — keep them.
 - [x] Rename `Docs/` → `docs/` if it has not happened yet (`git mv Docs _d && git mv _d docs`; an open editor blocked it at review time). Go convention and every path in this contract are lowercase.
 - [x] `README.md`: one paragraph, run instructions, env table.
 - [x] `e2e/` browser harness (chromedp, `e2e` build tag, added 2026-09-02): `make e2e` drives the real UI headless against an in-process server; `make shot PAGE=… OUT=…` photographs a page of a running server. This is how an agent verifies UI without a person.
@@ -116,7 +116,7 @@ Acceptance: default mode unchanged (every existing test); open mode reads with n
 - [x] `Report` holds prefix data in the generic shapes only (`kv`, `sections`, `threads`, `metrics`). Entry fields stay platform-neutral: section, level, tag, thread, ts, msg, stack.
 - [x] An unrecognised log is rejected as a sentence — "This file does not look like an Android or iOS debug log." — not parsed on a guess.
 
-Acceptance: `Detect` returns `android` for `testdata/android/debuglog-mock-5.24.7.txt` and `false` for a random text file; the byte stream after `Detect` is byte-identical to the input; a table test registers a stub parser under a fake platform and round-trips through the registry. No package outside `parse` names a concrete parser type.
+Acceptance: `Detect` returns `android` for `testdata/android/debuglog-mock-5.24.7.40.txt` and `false` for a random text file; the byte stream after `Detect` is byte-identical to the input; a table test registers a stub parser under a fake platform and round-trips through the registry. No package outside `parse` names a concrete parser type.
 
 ### 2.1 Files layout and atomic writes
 - [x] `internal/files`: `SubmissionDir(id)`, `WriteAtomic(path, r)`, `Remove(id)`, ULID generation.
@@ -181,6 +181,16 @@ Acceptance: uploading `mock-submission.zip` via `curl` results in a `ready` subm
 - [x] The upload row and the submission page say what was skipped, in a sentence, with a link.
 
 Acceptance: the same file twice is a duplicate with a link (pinned); a zip whose members are all stored is a duplicate naming the earlier submission; a zip with one new and one stored member yields one submission with only the new member's lines, the notice names the skipped member, and the signatures' totals do not grow for it.
+
+### 2.12 Android real log: the oracle, the format reference, and the App line
+*Created 2026-09-08 at the owner's request (SIF-76): a real export from the owner's build, "do the same as we did for iOS". Android.*
+- [x] `testdata/android/debuglog-mock-5.24.7.40.txt` replaces the 2021 hand-written mock: the owner's real log, every prefix section whole, the first 200 LOGCAT and 400 LOGGER lines, cut on entry boundaries, the app's and the company's names replaced by placeholders. `.gz` and `mock-submission.zip` alongside, the zip in the real layout (a folder stamped with colons, `DebugLogs.txt`, `Feedback.txt`).
+- [x] `docs/reference/signal-debuglog-anatomy.md`, the Android counterpart of the iOS reference, from the log and the Signal-Android `v5.24.7` source.
+- [x] Parser: the `App` line's multi-word label and four-part version; a LOGCAT line whose tag the scrubber ate keeps its own head; the sniff accepts only the format's section titles, so `Feedback.txt` is the message. Ingest: `Feedback.txt` shown as `reason — comment`; `__MACOSX/` members ignored; colons in member names ordinary; two concurrent uploads of one log settle as one submission and one duplicate.
+- [x] `testdata/android/synthetic/prefix-rows.txt` carries the JOBS, FEATURE FLAGS and POWER rows the real export leaves empty, and a few stream lines naming the job, for the Jobs tab and the related-lines drawer; the five failure fixtures wear the new SYSINFO.
+- [x] Every Android pin — parser, sidecar, analyzer, web, browser — moved to the new numbers, deliberately.
+
+Acceptance: the oracle parses with no warning; the header card reads `samsung SM-G988B · Android 13 · Signal 5.24.7.40 (9309)`; 1 068 lines, 540 entries, 13 sections, six events with the "Job failed" one on line 935; the browser walks see the Samsung and the new lines; nothing in `testdata/`, the docs or the history names the app, the company or the package id. Human verification: the owner reads the reference against a line of their own log and uploads their real zip.
 
 ---
 

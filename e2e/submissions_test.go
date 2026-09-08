@@ -23,7 +23,7 @@ func TestSubmissionsList(t *testing.T) {
 		chromedp.WaitVisible(`#submissions-list table`, chromedp.ByQuery),
 	)
 	stage(t, s.tab, "list")
-	for _, want := range []string{"Google Pixel 4a", "Android 11", "5.24.7", "1 submission"} {
+	for _, want := range []string{"samsung SM-G988B", "Android 13", "5.24.7.40", "1 submission"} {
 		s.mustContain(t, "the submissions list", want)
 	}
 	if sev := s.str(t, `document.querySelector('#submissions-list .badge[class*="badge-sev-"]').textContent.trim()`); sev != "medium" {
@@ -42,7 +42,7 @@ func TestSubmissionsList(t *testing.T) {
 	if loc := s.location(t); !strings.Contains(loc, "q=zzz-nothing") {
 		t.Errorf("the URL does not carry the search: %s", loc)
 	}
-	setSearch("wifi")
+	setSearch("arrive late")
 	s.waitFor(t, "the row back under a matching search", `document.querySelectorAll('#submissions-list tr[data-id]').length === 1 && document.querySelector('#list-count').textContent.trim() === '1 submission'`)
 
 	// a select narrows too: iOS has no rows, Android has one

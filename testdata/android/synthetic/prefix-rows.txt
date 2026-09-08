@@ -1,0 +1,524 @@
+========= SYSINFO =========
+Time          : 1729677928403
+Manufacturer  : samsung
+Model         : SM-G988B
+Product       : z3sxxx
+Screen        : 1080x2326, xxxhdpi (480), 120.00 hz
+Font Scale    : 0.9
+Android       : 13 (G988BXXSLHXG1, TP1A.220624.014.G988BXXSLHXG1)
+ABIs          : arm64-v8a, armeabi-v7a, armeabi
+Memory        : 60M (14.84% free, 512M max)
+Memclass      : 256
+MemInfo       : availMem: 5541 mb, totalMem: 10901 mb, threshold: 216 mb, lowMemory: false
+OS Host       : buildhost
+RecipientId   : RecipientId::1
+UUID          : ********-****-****-****-**********f0
+Censored      : false
+Play Services : true
+FCM           : true
+BkgRestricted : false
+Locale        : en_US
+Linked Devices: false
+First Version : 9302
+Days Installed: 265
+Build Variant : unsetProdRelease
+Emoji Version : None
+App           : App Chats 5.24.7.40 (9309, 930900) (52cc5a8ef) 
+Package       : com.example.app (AbCdEfGhIjK)
+
+
+
+========== JOBS ===========
+-- Jobs
+id: JOB::4bf3a1e2-9c1d-4f6a-8f2e-7d5b9c0a1e2f | factoryKey: PushProcessMessageJob | queueKey: __PUSH_PROCESS_JOB__ | createTime: 1633456700123 | nextRunAttemptTime: 0 | runAttempt: 0 | maxAttempts: -1 | lifespan: -1 | isRunning: true | memoryOnly: false
+id: JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e | factoryKey: AttachmentDownloadJob | queueKey: AttachmentDownloadJob | createTime: 1633456702456 | nextRunAttemptTime: 1633456762456 | runAttempt: 1 | maxAttempts: -1 | lifespan: 86400000 | isRunning: false | memoryOnly: false
+id: JOB::c9f3d5e7-2b4a-4c6d-8e9f-3a5b7c9d1e2f | factoryKey: RetrieveProfileJob | queueKey: RetrieveProfileJob | createTime: 1633456705789 | nextRunAttemptTime: 0 | runAttempt: 0 | maxAttempts: 3 | lifespan: -1 | isRunning: false | memoryOnly: true
+
+-- Constraints
+jobSpecId: JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e | factoryKey: NetworkConstraint | memoryOnly: false
+jobSpecId: JOB::c9f3d5e7-2b4a-4c6d-8e9f-3a5b7c9d1e2f | factoryKey: NetworkConstraint | memoryOnly: true
+
+-- Dependencies
+None
+
+
+
+======= CONSTRAINTS =======
+CellServiceConstraint         : true
+NetworkConstraint             : true
+NetworkOrCellServiceConstraint: true
+ChargingConstraint            : false
+WebsocketDrainedConstraint    : true
+NotInCallConstraint           : true
+AutoDownloadEmojiConstraint   : true
+SqlCipherMigrationConstraint  : true
+
+
+
+====== CAPABILITIES =======
+-- Local
+GV2                : true
+GV1 Migration      : true
+Sender Key         : true
+Announcement Groups: true
+Change Number      : false
+
+-- Global
+GV2                : SUPPORTED
+GV1 Migration      : SUPPORTED
+Sender Key         : SUPPORTED
+Announcement Groups: SUPPORTED
+Change Number      : NOT_SUPPORTED
+
+
+
+====== LOCAL METRICS ======
+cold-start-other
+  count: 2
+  p50: 143
+  p90: 143
+  p99: 143
+    application-create
+      p50: 115
+      p90: 115
+      p99: 115
+    render
+      p50: 14
+      p90: 14
+      p99: 14
+    start-activity
+      p50: 14
+      p90: 14
+      p99: 14
+
+
+conversation-open
+  count: 6
+  p50: 164
+  p90: 194
+  p99: 194
+    data-loaded
+      p50: 135
+      p90: 157
+      p99: 157
+    render
+      p50: 21
+      p90: 32
+      p99: 32
+
+
+group-message-send
+  count: 1
+  p50: 206
+  p90: 206
+  p99: 206
+    db-insert
+      p50: 21
+      p90: 21
+      p99: 21
+    job-enqueue
+      p50: 12
+      p90: 12
+      p99: 12
+    job-post-network
+      p50: 2
+      p90: 2
+      p99: 2
+    network
+      p50: 155
+      p90: 155
+      p99: 155
+    ui-update
+      p50: 16
+      p90: 16
+      p99: 16
+
+
+
+====== FEATURE FLAGS ======
+-- Memory
+android.senderKey.5                    : true
+android.groupCallRinging               : false
+android.changeNumber                   : true
+android.mp4GifSendSupport.2            : true
+android.mediaQuality.levels            : 1:2,2:3
+android.retryReceipts                  : true
+android.automaticSessionReset.2        : true
+android.okhttpAutomaticRetry           : true
+global.groupsv2.maxGroupSize           : 1001
+global.groupsv2.groupSizeHardLimit     : 1001
+global.calling.maxGroupCallRingSize    : 16
+cds.syncInterval.seconds               : 14400
+
+-- Current Disk
+android.senderKey.5                    : true
+android.groupCallRinging               : false
+android.changeNumber                   : true
+android.mp4GifSendSupport.2            : true
+android.mediaQuality.levels            : 1:2,2:3
+android.retryReceipts                  : true
+android.automaticSessionReset.2        : true
+android.okhttpAutomaticRetry           : true
+global.groupsv2.maxGroupSize           : 1001
+global.groupsv2.groupSizeHardLimit     : 1001
+global.calling.maxGroupCallRingSize    : 16
+cds.syncInterval.seconds               : 14400
+
+-- Pending Disk
+android.senderKey.5                    : true
+android.groupCallRinging               : true
+android.changeNumber                   : true
+android.mp4GifSendSupport.2            : true
+android.mediaQuality.levels            : 1:2,2:3
+android.retryReceipts                  : true
+android.automaticSessionReset.2        : true
+android.okhttpAutomaticRetry           : true
+global.groupsv2.maxGroupSize           : 1001
+global.groupsv2.groupSizeHardLimit     : 1001
+global.calling.maxGroupCallRingSize    : 16
+cds.syncInterval.seconds               : 14400
+
+-- Forced
+None
+
+
+
+======== PIN STATE ========
+State: pin_opt_out
+Last Successful Reminder Entry: 0
+Next Reminder Interval: 21600000
+ReglockV1: false
+ReglockV2: false
+Signal PIN: false
+Opted Out: true
+Last Creation Failed: false
+Needs Account Restore: false
+PIN Required at Registration: true
+Registration Complete: true
+
+
+
+========== POWER ==========
+Current bucket: Active
+Highest bucket: Active
+Lowest bucket : Working Set
+
+Sun Oct 03 22:14:07 GMT+03:00 2021: Bucket Change: Working Set
+Mon Oct 04 07:02:33 GMT+03:00 2021: Bucket Change: Active
+Mon Oct 04 19:45:10 GMT+03:00 2021: Bucket Change: Working Set
+Tue Oct 05 08:11:26 GMT+03:00 2021: Bucket Change: Active
+
+
+
+====== NOTIFICATIONS ======
+Message notifications: true
+Call notifications   : true
+New contact alerts   : false
+In-chat sounds       : true
+Repeat alerts        : 0
+Notification display : none
+
+-- locked_status_v2
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- messages_1
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : true
+shouldShowLights    : true
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- app_updates
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- other_v3
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : true
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- backups_v2
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- calls_v3
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- voice_notes
+importance          : LOW (2)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+-- failures
+importance          : HIGH (4)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : true
+canBubble           : false
+
+-- join_events
+importance          : DEFAULT (3)
+hasUserSetImportance: false
+hasUserSetSound     : false
+shouldVibrate       : false
+shouldShowLights    : false
+canBypassDnd        : false
+canShowBadge        : false
+canBubble           : false
+
+
+
+===== KEY PREFERENCES =====
+Screen Lock          : true
+Screen Lock Timeout  : 60
+Password Disabled    : true
+WiFi SMS             : false
+Default SMS          : false
+Prefer Contact Photos: false
+Call Bandwidth Mode  : HIGH_ALWAYS
+Client Deprecated    : false
+Push Registered      : true
+Unauthorized Received: false
+self.isRegistered()  : true
+Thread Trimming      : Disabled
+
+
+
+======= PERMISSIONS =======
+android.permission.ACCESS_COARSE_LOCATION: NO
+android.permission.ACCESS_FINE_LOCATION: NO
+android.permission.ACCESS_NETWORK_STATE: YES
+android.permission.ACCESS_NOTIFICATION_POLICY: YES
+android.permission.ACCESS_WIFI_STATE: YES
+android.permission.AUTHENTICATE_ACCOUNTS: YES
+android.permission.BLUETOOTH: YES
+android.permission.BLUETOOTH_ADVERTISE: YES
+android.permission.BLUETOOTH_CONNECT: YES
+android.permission.BLUETOOTH_SCAN: YES
+android.permission.BROADCAST_STICKY: YES
+android.permission.BROADCAST_WAP_PUSH: NO
+android.permission.CALL_PHONE: NO
+android.permission.CAMERA: YES
+android.permission.CHANGE_NETWORK_STATE: YES
+android.permission.CHANGE_WIFI_STATE: YES
+android.permission.DISABLE_KEYGUARD: YES
+android.permission.DOWNLOAD_WITHOUT_NOTIFICATION: YES
+android.permission.FOREGROUND_SERVICE: YES
+android.permission.GET_ACCOUNTS: NO
+android.permission.INTERNET: YES
+android.permission.MODIFY_AUDIO_SETTINGS: YES
+android.permission.POST_NOTIFICATIONS: YES
+android.permission.RAISED_THREAD_PRIORITY: NO
+android.permission.READ_APP_BADGE: NO
+android.permission.READ_CALENDAR: NO
+android.permission.READ_CALL_STATE: NO
+android.permission.READ_EXTERNAL_STORAGE: YES
+android.permission.READ_MEDIA_AUDIO: YES
+android.permission.READ_MEDIA_IMAGES: YES
+android.permission.READ_MEDIA_VIDEO: YES
+android.permission.READ_PHONE_NUMBERS: YES
+android.permission.READ_PHONE_STATE: YES
+android.permission.READ_PROFILE: YES
+android.permission.READ_SMS: NO
+android.permission.READ_SYNC_SETTINGS: YES
+android.permission.RECEIVE_BOOT_COMPLETED: YES
+android.permission.RECEIVE_MMS: NO
+android.permission.RECEIVE_SMS: NO
+android.permission.RECORD_AUDIO: YES
+android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: YES
+android.permission.REQUEST_INSTALL_PACKAGES: NO
+android.permission.SET_WALLPAPER: YES
+android.permission.USE_BIOMETRIC: YES
+android.permission.USE_CREDENTIALS: YES
+android.permission.USE_FINGERPRINT: YES
+android.permission.USE_FULL_SCREEN_INTENT: YES
+android.permission.VIBRATE: YES
+android.permission.WAKE_LOCK: YES
+android.permission.WRITE_CALENDAR: NO
+android.permission.WRITE_EXTERNAL_STORAGE: YES
+android.permission.WRITE_PROFILE: YES
+android.permission.WRITE_SYNC_SETTINGS: YES
+com.anddoes.launcher.permission.UPDATE_COUNT: NO
+com.google.android.c2dm.permission.RECEIVE: YES
+com.htc.launcher.permission.READ_SETTINGS: NO
+com.htc.launcher.permission.UPDATE_SHORTCUT: NO
+com.huawei.android.launcher.permission.CHANGE_BADGE: NO
+com.huawei.android.launcher.permission.READ_SETTINGS: NO
+com.huawei.android.launcher.permission.WRITE_SETTINGS: NO
+com.majeur.launcher.permission.UPDATE_BADGE: NO
+com.oppo.launcher.permission.READ_SETTINGS: NO
+com.oppo.launcher.permission.WRITE_SETTINGS: NO
+com.sec.android.provider.badge.permission.READ: YES
+com.sec.android.provider.badge.permission.WRITE: NO
+com.sonyericsson.home.permission.BROADCAST_BADGE: NO
+com.sonymobile.home.permission.PROVIDER_INSERT_BADGE: NO
+me.everything.badger.permission.BADGE_COUNT_READ: NO
+me.everything.badger.permission.BADGE_COUNT_WRITE: NO
+com.example.app.ACCESS_SECRETS: YES
+
+
+
+========= THREADS =========
+[2] main
+[9330] Signal Catcher
+[9331] HeapTaskDaemon
+[9332] ReferenceQueueDaemon
+[9333] FinalizerDaemon
+[9334] FinalizerWatchdogDaemon
+[9335] Jit thread pool worker thread 0
+[9336] binder:8058_1
+[9337] binder:8058_2
+[9339] binder:8058_3
+[9340] Profile Saver
+[9342] queued-work-looper-data
+[9345] pool-3-thread-1
+[9346] Firebase-Messaging-Init
+[9347] Firebase-Messaging-Topics-Io
+[9351] signal-logger
+[9353] signal-bounded-0
+[9355] signal-bounded-1
+[9356] InAppScheduler
+[9357] signal-JobManager
+[9358] MessageRetrievalService
+[9359] signal-bounded-2
+[9361] signal-bounded-3
+[9362] RevealableMessageManager
+[9363] PendingRetryReceiptManager
+[9364] RenderThread
+[9368] queued-work-looper
+[9369] pool-10-thread-1
+[9370] signal-JobRunner-1
+[9371] signal-JobRunner-2
+[9372] pool-11-thread-1
+[9373] signal-JobRunner-3
+[9374] RxSchedulerPurge-1
+[9375] signal-JobRunner-4
+[9376] signal-JobRunner-5
+[9377] signal-JobRunner-6
+[9378] hwuiTask0
+[9379] hwuiTask1
+[9386] MessengerIpcClient
+[9387] OkHttp ConnectionPool
+[9388] Okio Watchdog
+[9391] Firebase-Messaging-Task
+[9392] OkHttp ConnectionPool
+[9393] RxSingleScheduler-1
+[9395] signal-notifier
+[9396] OkHttp ConnectionPool
+[9397] queued-work-looper-data
+[9398] pool-16-thread-1
+[9399] glide-active-resources
+[9400] Thread-4
+[9402] binder:8058_4
+[9405] pool-18-thread-2
+[9406] glide-disk-cache-thread-0
+[9407] ExoPlayer:FrameReleaseChoreographer
+[9409] WifiManagerThread
+[9410] binder:8058_5
+[9414] pool-22-thread-1
+[9416] pool-17-thread-1
+[9417] process reaper
+[9418] glide-source-thread-0
+[9420] pool-17-thread-2
+[9421] binder:8058_6
+[9422] pool-23-thread-1
+[9424] glide-source-thread-1
+[9426] pool-24-thread-1
+[9429] pool-25-thread-1
+[9431] OkHttp ConnectionPool
+[9432] binder:8058_7
+[9433] binder:8058_8
+[9434] binder:8058_9
+[9439] pool-27-thread-1
+[9455] pool-28-thread-1
+[9460] signal-bounded-io-18
+[9465] OkHttp ConnectionPool
+[9467] Thread-6
+[9468] binder:8058_A
+[9469] binder:8058_B
+[9470] InsetsAnimations
+[9471] signal-messages-0
+[9474] glide-source-thread-2
+[9475] glide-source-thread-3
+[9477] binder:8058_C
+[9478] binder:8058_D
+[9479] binder:8058_E
+[9480] binder:8058_F
+[9499] pool-29-thread-1
+[9510] pool-31-thread-1
+[9514] binder:8058_10
+[9516] OkHttp https://***.sa:5600/...
+[9520] Thread-8
+[9521] OkHttp WebSocket https://***.sa:5600/...
+[9524] AsyncTask #7
+[9525] signal-FixedSizePagingController
+[9526] signal-unbounded-2
+
+
+
+===== BLOCKED THREADS =====
+None
+
+
+
+========= LOGCAT ==========
+--------- beginning of main
+10-23 13:02:28.499  6572  6572 I com.example.app: Using CollectorTypeCC GC.
+10-23 13:02:28.502  6572  6572 E com.example.app: Not starting debugger since process cannot load the jdwp agent.
+
+
+
+========= LOGGER ==========
+[5.24.7.37] [main ] 2024-10-23 13:02:28.702 GMT+03:00 I ApplicationContext: onCreate()
+[5.24.7.37] [main ] 2024-10-23 13:02:28.723 GMT+03:00 I p: onOpen()
+[5.24.7.37] [9344 ] 2024-10-23 13:02:28.742 GMT+03:00 D b0: ensureCustomChannelConsistency()
+[5.24.7.37] [main ] 2024-10-23 13:02:28.759 GMT+03:00 D ApplicationMigrations: Not an update. Skipping.
+[5.24.7.37] [main ] 2024-10-23 13:02:28.762 GMT+03:00 I CallManager: CallManager.initialize(): (release build, field trials = WebRTC-Audio-OpusSetSignalVoiceWithDtx/Enabled/)
+[5.24.7.37] [main ] 2024-10-23 13:02:28.763 GMT+03:00 I CallManager: CallManager.initialize() returned
+[5.24.7.37] [9362 ] 2024-10-23 13:02:28.770 GMT+03:00 I JobRunner: [JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e][AttachmentDownloadJob][1] Running job. (Time Since Submission: 60314 ms, Lifespan: 86400000 ms, Run Attempt: 1/Unlimited, Queue: AttachmentDownloadJob)
+[5.24.7.37] [9362 ] 2024-10-23 13:02:28.771 GMT+03:00 I AttachmentDownloadJob: [JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e] Downloading attachment for message 1204 from RecipientId::42, part 3
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.771 GMT+03:00 W AttachmentDownloadJob: [JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e] Experienced exception while downloading; will retry
+[5.24.7.37] [9362 ] 2024-10-23 13:02:29.772 GMT+03:00 W JobRunner: [JOB::b8e2c4d6-1a3f-4b5c-9d7e-2f4a6b8c0d1e][AttachmentDownloadJob][1] Job failed. (Time Since Submission: 61316 ms, Lifespan: 86400000 ms, Run Attempt: 1/Unlimited, Queue: AttachmentDownloadJob)
+[5.24.7.37] [main ] 2024-10-23 13:02:29.800 GMT+03:00 I MessageSender: Sending message to RecipientId::42 on behalf of RecipientId::4

@@ -20,8 +20,9 @@ func TestSearch(t *testing.T) {
 	s.openViewer(t, id)
 
 	// --- a plain query counts and jumps ------------------------------
+	// three GCM lines ten lines apart, so every hit is on screen at once
 	s.run(t, "typing a search query",
-		chromedp.SendKeys("#search-input", "JOB::b8e2c4d6", chromedp.ByID))
+		chromedp.SendKeys("#search-input", "GCM reregistration", chromedp.ByID))
 	s.waitText(t, "the match counter", matchBox, "1 of 3 matches")
 
 	// Jumping to a match re-renders the rows, so wait on the rows rather
@@ -31,7 +32,7 @@ func TestSearch(t *testing.T) {
 	if n := s.num(t, `document.querySelectorAll("#viewer mark.hit").length`); n < 3 {
 		t.Errorf("%d hits are highlighted in the rows, want the 3 on screen", n)
 	}
-	if got := s.str(t, `new URL(location.href).searchParams.get("q")`); got != "JOB::b8e2c4d6" {
+	if got := s.str(t, `new URL(location.href).searchParams.get("q")`); got != "GCM reregistration" {
 		t.Errorf("the URL records q=%q", got)
 	}
 	stage(t, s.tab, "search-hit")
@@ -47,7 +48,7 @@ func TestSearch(t *testing.T) {
 		`document.querySelector("[data-search-regex]").getAttribute("aria-pressed") === "true"`)
 	s.run(t, "typing a regular expression",
 		chromedp.SendKeys("#search-input", "Job (failed|finished)", chromedp.ByID))
-	s.waitText(t, "the match counter for the regex", matchBox, "1 of 2 matches")
+	s.waitText(t, "the match counter for the regex", matchBox, "1 of 25 matches")
 	stage(t, s.tab, "search-regex")
 
 	// --- a one-character query highlights but does not count ---------

@@ -18,8 +18,8 @@ var (
 	permissionRe = regexp.MustCompile(`^(\S+): (YES|NO)$`)
 	threadRe     = regexp.MustCompile(`^\[(\d+)\] (.*)$`)
 	powerRe      = regexp.MustCompile(`^(\w{3} \w{3} \d\d \d\d:\d\d:\d\d \S+ \d{4}): (.*)$`)
-	appRe        = regexp.MustCompile(`^\S+ (\S+) \((\d+)`)  // "Signal 5.24.7 (927, 92702) (0bc2d68f6)"
-	androidRe    = regexp.MustCompile(`^(\S+)(?: \((.*)\))?$`) // "11 (7477783, RQ3A.210905.001)"
+	appRe        = regexp.MustCompile(`^(.+) (\d[\w.]*) \((\d+)`) // "Signal 5.24.7 (927, 92702) (0bc2d68f6)", or a fork's "App Chats 5.24.7.40 (9309, 930900) (52cc5a8ef)": the label may hold spaces, the version may have four parts
+	androidRe    = regexp.MustCompile(`^(\S+)(?: \((.*)\))?$`)    // "11 (7477783, RQ3A.210905.001)"
 )
 
 // prefixState accumulates a Report while sections arrive.
@@ -185,8 +185,8 @@ func (s *prefixState) sysinfo(startLine int, body string) {
 			}
 		case "App":
 			if m := appRe.FindStringSubmatch(value); m != nil {
-				f.AppVersion = m[1]
-				f.AppVersionCode, _ = strconv.Atoi(m[2])
+				f.AppVersion = m[2]
+				f.AppVersionCode, _ = strconv.Atoi(m[3])
 			} else {
 				s.warn("SYSINFO", bl.n, "App value did not match 'Name version (code, …)'")
 			}

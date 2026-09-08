@@ -15,6 +15,13 @@ import (
 var (
 	loggerRe = regexp.MustCompile(`^\[([^\]]+)\] \[(.{5})\] (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \S+) ([VDIWE]) ([^:]*): (.*)$`)
 	logcatRe = regexp.MustCompile(`^(\d\d-\d\d) (\d\d:\d\d:\d\d\.\d{3}) +(\d+) +(\d+) ([VDIWEF]) (.*?) *: (.*)$`)
+	// logcatScrubbedRe is a threadtime line whose "tag: " lost its colon to
+	// the app's scrubber: its crude e-mail pattern eats "ViewRootImpl@1a2b3c[MainActivity]:"
+	// whole and leaves "V...@..." (docs/reference/signal-debuglog-anatomy.md
+	// §8). The first token is the tag and the rest the message, so the line
+	// keeps its own time, pid, tid and level instead of hanging off the entry
+	// before it; 56 of the oracle's 200 LOGCAT lines are of this kind.
+	logcatScrubbedRe = regexp.MustCompile(`^(\d\d-\d\d) (\d\d:\d\d:\d\d\.\d{3}) +(\d+) +(\d+) ([VDIWEF]) (\S+) ?(.*)$`)
 )
 
 const logcatMarkerPrefix = "--------- beginning of "
@@ -62,6 +69,9 @@ type logcatLine struct {
 // isLogcatMarker first.
 func parseLogcat(s string) (logcatLine, bool) {
 	m := logcatRe.FindStringSubmatch(s)
+	if m == nil {
+		m = logcatScrubbedRe.FindStringSubmatch(s)
+	}
 	if m == nil {
 		return logcatLine{}, false
 	}

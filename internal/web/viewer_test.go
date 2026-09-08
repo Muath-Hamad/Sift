@@ -59,7 +59,7 @@ func TestOpenModeReadsWithoutSigningInAndRefusesWrites(t *testing.T) {
 			t.Errorf("a viewer's home page has %s", absent)
 		}
 	}
-	for _, present := range []string{`href="/login"`, ">Sign in<", "/submissions/" + id, "Pixel 4a"} {
+	for _, present := range []string{`href="/login"`, ">Sign in<", "/submissions/" + id, "SM-G988B"} {
 		if !strings.Contains(home, present) {
 			t.Errorf("a viewer's home page lacks %s", present)
 		}
@@ -70,7 +70,7 @@ func TestOpenModeReadsWithoutSigningInAndRefusesWrites(t *testing.T) {
 			t.Errorf("a viewer's report page has %s", absent)
 		}
 	}
-	if !strings.Contains(page, `/download"`) || !strings.Contains(page, "Pixel 4a") {
+	if !strings.Contains(page, `/download"`) || !strings.Contains(page, "SM-G988B") {
 		t.Error("a viewer's report page lacks the download link or the heading")
 	}
 	if events := readBody(do(t, s, "GET", "/submissions/"+id+"/events", anon)); strings.Contains(events, ">Dismiss<") || strings.Contains(events, ">Restore<") {
@@ -135,7 +135,7 @@ func TestPasswordModeSeparatesTheViewerFromTheAdmin(t *testing.T) {
 	viewer := opts{cookie: v}
 
 	home := readBody(do(t, s, "GET", "/", viewer))
-	for _, present := range []string{"Pixel 4a", ">Sign in<", `action="/logout"`} {
+	for _, present := range []string{"SM-G988B", ">Sign in<", `action="/logout"`} {
 		if !strings.Contains(home, present) {
 			t.Errorf("the viewer's home page lacks %s", present)
 		}

@@ -46,20 +46,20 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	}
 	countRows := func(body string) int { return strings.Count(body, `data-event-row=`) }
 
-	const events = 3
+	const events = 6
 	if n := rows(); n != events {
 		t.Fatalf("the mock produced %d events, want %d", n, events)
 	}
 
-	// The tab lists all three, each with a line link and a Dismiss button.
+	// The tab lists all six, each with a line link and a Dismiss button.
 	first := tab("")
 	if got := countRows(first); got != events {
 		t.Fatalf("the events tab lists %d events, want %d:\n%s", got, events, first)
 	}
 	for _, want := range []string{
 		`data-fragment="events-list"`,
-		`data-line="380"`, `data-line="385"`, `data-line="350"`,
-		`>line 380</button>`,
+		`data-line="924"`, `data-line="935"`, `data-line="467"`,
+		`>line 924</button>`,
 		`rule “Job failed”`,
 		`name="note"`,
 		`hx-post="/events/`,
@@ -102,19 +102,19 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if !strings.Contains(body, "1 dismissed event hidden") || !strings.Contains(body, ">Show</button>") {
 		t.Errorf("the tab does not offer to show the dismissed event:\n%s", body)
 	}
-	if strings.Contains(body, `data-line="385"`) {
+	if strings.Contains(body, `data-line="935"`) {
 		t.Error("the dismissed event is still listed")
 	}
-	if !strings.Contains(body, `hx-swap-oob="innerHTML:#events-tab-button .count">2<`) {
-		t.Error("the tab strip's count was not refreshed to 2")
+	if !strings.Contains(body, `hx-swap-oob="innerHTML:#events-tab-button .count">5<`) {
+		t.Error("the tab strip's count was not refreshed to 5")
 	}
 
 	// It is gone from the viewer's gutter data and from the tab strip too.
 	p := page("")
-	if strings.Contains(p, `"line_start":385`) {
+	if strings.Contains(p, `"line_start":935`) {
 		t.Error("the dismissed event leaked into the viewer data block")
 	}
-	if !strings.Contains(p, `Events <span class="count">2</span>`) {
+	if !strings.Contains(p, `Events <span class="count">5</span>`) {
 		t.Error("the tab strip still counts the dismissed event")
 	}
 	if n := rows(); n != events {
@@ -136,7 +136,7 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if !strings.Contains(pd, ">Restore</button>") {
 		t.Error("?show_dismissed=1 on the page did not open the tab with dismissed events")
 	}
-	if strings.Contains(pd, `"line_start":385`) {
+	if strings.Contains(pd, `"line_start":935`) {
 		t.Error("?show_dismissed=1 also unhid the event in the viewer data block")
 	}
 
@@ -145,7 +145,7 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if got := countRows(body); got != events || strings.Contains(body, "dismissed event hidden") {
 		t.Errorf("after restoring, the tab lists %d events:\n%s", countRows(body), body)
 	}
-	if strings.Contains(page(""), `"line_start":385`) == false {
+	if strings.Contains(page(""), `"line_start":935`) == false {
 		t.Error("the restored event did not come back to the viewer data block")
 	}
 
@@ -160,7 +160,7 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if !strings.Contains(muted, "1 event on muted signatures hidden") {
 		t.Errorf("the tab does not say why the event is missing:\n%s", muted)
 	}
-	if strings.Contains(page(""), `"line_start":385`) {
+	if strings.Contains(page(""), `"line_start":935`) {
 		t.Error("a muted signature's event stayed in the viewer data block")
 	}
 	if s := tab("?show_muted=1"); countRows(s) != events || !strings.Contains(s, "muted signature") {

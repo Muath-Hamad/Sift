@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -200,6 +201,9 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 			zr.Close()
 			return nil, ErrUnsafePath
 		}
+		if finderArtefact(m.Name) {
+			continue
+		}
 		isGz, isZip, plat, ok := sniffMember(m, reg, lim)
 		if isZip {
 			continue // nested archives are not followed
@@ -313,14 +317,56 @@ func readMessage(m *zip.File, lim Limits) string {
 	if err != nil || int64(len(b)) > lim.MaxMessage || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
 		return ""
 	}
-	return strings.TrimSpace(string(b))
+	return messageText(string(b))
 }
 
-// safeMemberPath rejects absolute paths, drive letters, and any ".."
-// component. Names are never used to write to disk, but a zip built to
-// escape a directory is not one we want to read either.
+// feedbackBanner opens the Feedback.txt the Android export writes beside
+// the log (docs/reference/signal-debuglog-anatomy.md §1): a banner, then
+// "Reason: <the category the user picked>" and "Comment:" followed by
+// what they typed, in whatever language. The message shown is the reason
+// and the comment joined with a dash, as the owner asked (2026-09-08);
+// any other member is its text, trimmed.
+var feedbackBanner = regexp.MustCompile(`^=+ *FEEDBACK *=+$`)
+
+func messageText(text string) string {
+	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	first, rest, _ := strings.Cut(text, "\n")
+	if !feedbackBanner.MatchString(strings.TrimSpace(first)) {
+		return text
+	}
+	var reason, comment string
+	inComment := false
+	for _, line := range strings.Split(rest, "\n") {
+		switch {
+		case inComment:
+			comment += line + "\n"
+		case strings.HasPrefix(line, "Reason:"):
+			reason = strings.TrimSpace(strings.TrimPrefix(line, "Reason:"))
+		case strings.HasPrefix(line, "Comment:"):
+			comment = strings.TrimSpace(strings.TrimPrefix(line, "Comment:"))
+			if comment != "" {
+				comment += "\n"
+			}
+			inComment = true
+		}
+	}
+	comment = strings.TrimSpace(comment)
+	switch {
+	case reason != "" && comment != "":
+		return reason + " — " + comment
+	case comment != "":
+		return comment
+	}
+	return reason
+}
+
+// safeMemberPath rejects absolute paths, Windows drive letters, and any
+// ".." component. Names are never used to write to disk, but a zip built
+// to escape a directory is not one we want to read either. A colon
+// elsewhere in a name is ordinary: the Android export names its folder
+// with the time of day ("…_2026-06-24T12:44:20/DebugLogs.txt").
 func safeMemberPath(name string) bool {
-	if name == "" || strings.HasPrefix(name, "/") || strings.HasPrefix(name, "\\") || strings.Contains(name, ":") {
+	if name == "" || strings.HasPrefix(name, "/") || strings.HasPrefix(name, "\\") || driveLetter(name) {
 		return false
 	}
 	for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == '\\' }) {
@@ -364,4 +410,23 @@ func (m multiCloser) Close() error {
 		errs = append(errs, c.Close())
 	}
 	return errors.Join(errs...)
+}
+
+// finderArtefact is a member the Mac Finder adds when it zips a folder:
+// the AppleDouble copies under __MACOSX/ ("._" prefixed, resource forks
+// and metadata, binary). They belong to no export, and one is a small
+// ".txt" that would otherwise compete with Feedback.txt for the message;
+// the owner's real Android zip carries two.
+func finderArtefact(name string) bool {
+	for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if part == "__MACOSX" {
+			return true
+		}
+	}
+	return false
+}
+
+// driveLetter is "C:" or "C:\\…" at the start of a name.
+func driveLetter(name string) bool {
+	return len(name) >= 2 && name[1] == ':' && (name[0] >= 'A' && name[0] <= 'Z' || name[0] >= 'a' && name[0] <= 'z')
 }

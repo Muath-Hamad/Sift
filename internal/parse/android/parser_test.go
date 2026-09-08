@@ -53,28 +53,33 @@ func countKV(kv []parse.KV, section string) int {
 
 // ---- 2.4 ----
 
+// The oracle is the owner's real export from a fork of 5.24.7 (task 2.12,
+// docs/reference/signal-debuglog-anatomy.md): a Samsung on Android 13,
+// the App line with a two-word label and a four-part version, no TRACE
+// section, and empty JOBS and FEATURE FLAGS groups. The rows those two
+// sections can carry are pinned on the synthetic fixture below.
 func TestPrefixSysinfo(t *testing.T) {
 	rep, _ := parseMock(t)
 	f := rep.Fields
-	if f.AppVersion != "5.24.7" || f.AppVersionCode != 927 {
-		t.Errorf("App → %q / %d, want 5.24.7 / 927", f.AppVersion, f.AppVersionCode)
+	if f.AppVersion != "5.24.7.40" || f.AppVersionCode != 9309 {
+		t.Errorf("App → %q / %d, want 5.24.7.40 / 9309", f.AppVersion, f.AppVersionCode)
 	}
-	if f.SysinfoTime != 1633454389012 || f.Manufacturer != "Google" || f.Model != "Pixel 4a" || f.Product != "sunfish" {
+	if f.SysinfoTime != 1729677928403 || f.Manufacturer != "samsung" || f.Model != "SM-G988B" || f.Product != "z3sxxx" {
 		t.Errorf("sysinfo fields: %+v", f)
 	}
-	if f.OSVersion != "11" || f.OSBuild != "7477783, RQ3A.210905.001" {
+	if f.OSVersion != "13" || f.OSBuild != "G988BXXSLHXG1, TP1A.220624.014.G988BXXSLHXG1" {
 		t.Errorf("Android → os_version %q os_build %q", f.OSVersion, f.OSBuild)
 	}
-	if f.BuildVariant != "playProdRelease" || f.Locale != "en_US" || f.DaysInstalled != 87 || f.FirstVersion != 912 || f.Package != "org.thoughtcrime.securesms" {
+	if f.BuildVariant != "unsetProdRelease" || f.Locale != "en_US" || f.DaysInstalled != 265 || f.FirstVersion != 9302 || f.Package != "com.example.app" {
 		t.Errorf("variant/locale/days/first/package: %+v", f)
 	}
-	if f.TraceURL != "https://debuglogs.org/6f2a1c9e8b7d5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f" {
-		t.Errorf("trace_url = %q", f.TraceURL)
+	if f.TraceURL != "" {
+		t.Errorf("trace_url = %q, want none: the fork writes no TRACE section", f.TraceURL)
 	}
 	if n := countKV(rep.KV, "SYSINFO"); n != 26 {
 		t.Errorf("SYSINFO kv rows = %d, want 26", n)
 	}
-	if v := byKV(rep.KV, "SYSINFO", "MemInfo"); v != "availMem: 2314 mb, totalMem: 5730 mb, threshold: 216 mb, lowMemory: false" {
+	if v := byKV(rep.KV, "SYSINFO", "MemInfo"); v != "availMem: 5541 mb, totalMem: 10901 mb, threshold: 216 mb, lowMemory: false" {
 		t.Errorf("a value containing colons must keep them: %q", v)
 	}
 	if len(rep.Warnings) != 0 {
@@ -84,6 +89,63 @@ func TestPrefixSysinfo(t *testing.T) {
 
 func TestPrefixJobsMetricsThreadsPower(t *testing.T) {
 	rep, _ := parseMock(t)
+	// every JOBS group is "None" in the real export
+	if len(rep.Jobs) != 0 || len(rep.Constraints) != 0 || len(rep.Dependencies) != 0 {
+		t.Fatalf("JOBS → %d jobs, %d constraints, %d deps; want none", len(rep.Jobs), len(rep.Constraints), len(rep.Dependencies))
+	}
+
+	events, splits := 0, 0
+	for _, m := range rep.Metrics {
+		if m.Split == "" {
+			events++
+		} else {
+			splits++
+		}
+	}
+	if events != 3 || splits != 10 {
+		t.Errorf("LOCAL METRICS → %d events, %d splits; want 3, 10", events, splits)
+	}
+	if m := rep.Metrics[0]; m.Event != "cold-start-other" || m.Count != 2 || m.P50 != 143 || m.P90 != 143 || m.P99 != 143 {
+		t.Errorf("metric 0 = %+v", m)
+	}
+	if m := rep.Metrics[1]; m.Split != "application-create" || m.P50 != 115 || m.P99 != 115 || m.Count != 0 {
+		t.Errorf("metric 1 = %+v", m)
+	}
+	if m := rep.Metrics[4]; m.Event != "conversation-open" || m.Count != 6 || m.P50 != 164 || m.P90 != 194 {
+		t.Errorf("metric 4 = %+v", m)
+	}
+
+	if len(rep.Threads) != 94 || rep.Threads[0].ID != 2 || rep.Threads[0].Name != "main" || rep.Threads[1].ID != 9330 || rep.Threads[1].Name != "Signal Catcher" || rep.Threads[93].ID != 9526 || rep.Threads[93].Name != "signal-unbounded-2" {
+		t.Errorf("THREADS → %d rows: %+v", len(rep.Threads), rep.Threads)
+	}
+
+	if len(rep.PowerHistory) != 1 {
+		t.Fatalf("POWER → %d history rows, want 1", len(rep.PowerHistory))
+	}
+	// "Wed Oct 23 13:02:29 GMT+03:00 2024" is 2024-10-23T10:02:29Z
+	if rep.PowerHistory[0].At != 1729677749000 || rep.PowerHistory[0].Event != "Bucket Change: Active" {
+		t.Errorf("power 0 = %+v, want At 1729677749000", rep.PowerHistory[0])
+	}
+	if v := byKV(rep.KV, "POWER", "Lowest bucket"); v != "Active" {
+		t.Errorf("POWER kv = %q", v)
+	}
+}
+
+// TestPrefixJobsFlagsAndPowerOnSyntheticRows pins the JOBS, FEATURE FLAGS
+// and POWER rows the real export leaves empty. The fixture is the oracle's
+// prefix with those three sections filled from the 5.24.7 grammar (the
+// 2021 mock's bodies, POWER rezoned to the log's GMT+03:00), then a few
+// lines of each stream.
+func TestPrefixJobsFlagsAndPowerOnSyntheticRows(t *testing.T) {
+	f, err := os.Open(syntheticRowsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	rep, _ := parseInput(t, f)
+	if len(rep.Warnings) != 0 {
+		t.Errorf("the fixture should parse without warnings, got %+v", rep.Warnings)
+	}
 	if len(rep.Jobs) != 3 || len(rep.Constraints) != 2 || len(rep.Dependencies) != 0 {
 		t.Fatalf("JOBS → %d jobs, %d constraints, %d deps; want 3, 2, 0", len(rep.Jobs), len(rep.Constraints), len(rep.Dependencies))
 	}
@@ -98,52 +160,6 @@ func TestPrefixJobsMetricsThreadsPower(t *testing.T) {
 		t.Errorf("constraint 1 = %+v", c)
 	}
 
-	events, splits := 0, 0
-	for _, m := range rep.Metrics {
-		if m.Split == "" {
-			events++
-		} else {
-			splits++
-		}
-	}
-	if events != 2 || splits != 6 {
-		t.Errorf("LOCAL METRICS → %d events, %d splits; want 2, 6", events, splits)
-	}
-	if m := rep.Metrics[0]; m.Event != "cold-start-conversation-list" || m.Count != 14 || m.P50 != 1183 || m.P90 != 2004 || m.P99 != 2417 {
-		t.Errorf("metric 0 = %+v", m)
-	}
-	if m := rep.Metrics[1]; m.Split != "application-create" || m.P50 != 456 || m.P99 != 892 || m.Count != 0 {
-		t.Errorf("metric 1 = %+v", m)
-	}
-
-	if len(rep.Threads) != 22 || rep.Threads[0].ID != 1 || rep.Threads[0].Name != "main" || rep.Threads[21].ID != 44 || rep.Threads[21].Name != "RenderThread" {
-		t.Errorf("THREADS → %d rows: %+v", len(rep.Threads), rep.Threads)
-	}
-
-	if len(rep.PowerHistory) != 4 {
-		t.Fatalf("POWER → %d history rows, want 4", len(rep.PowerHistory))
-	}
-	// "Sun Oct 03 22:14:07 EDT 2021" is 2021-10-04T02:14:07Z
-	if rep.PowerHistory[0].At != 1633313647000 || rep.PowerHistory[0].Event != "Bucket Change: Working Set" {
-		t.Errorf("power 0 = %+v, want At 1633313647000", rep.PowerHistory[0])
-	}
-	// "Tue Oct 05 08:11:26 EDT 2021" is 2021-10-05T12:11:26Z
-	if rep.PowerHistory[3].At != 1633435886000 || rep.PowerHistory[3].Event != "Bucket Change: Active" {
-		t.Errorf("power 3 = %+v, want At 1633435886000", rep.PowerHistory[3])
-	}
-	if v := byKV(rep.KV, "POWER", "Lowest bucket"); v != "Working Set" {
-		t.Errorf("POWER kv = %q", v)
-	}
-}
-
-func TestPrefixSubsectionsAndFlags(t *testing.T) {
-	rep, _ := parseMock(t)
-	if n := countKV(rep.KV, "CAPABILITIES/Local"); n != 5 {
-		t.Errorf("CAPABILITIES/Local rows = %d", n)
-	}
-	if v := byKV(rep.KV, "CAPABILITIES/Global", "Sender Key"); v != "SUPPORTED" {
-		t.Errorf("CAPABILITIES/Global Sender Key = %q", v)
-	}
 	for _, sub := range []string{"Memory", "Current Disk", "Pending Disk"} {
 		if n := countKV(rep.KV, "FEATURE FLAGS/"+sub); n != 12 {
 			t.Errorf("FEATURE FLAGS/%s rows = %d, want 12", sub, n)
@@ -155,14 +171,49 @@ func TestPrefixSubsectionsAndFlags(t *testing.T) {
 	if v := byKV(rep.KV, "FEATURE FLAGS/Pending Disk", "android.groupCallRinging"); v != "true" {
 		t.Errorf("pending disk value = %q", v)
 	}
+
+	if len(rep.PowerHistory) != 4 {
+		t.Fatalf("POWER → %d history rows, want 4", len(rep.PowerHistory))
+	}
+	// Date.toString() rows are read as wall time in the log's offset:
+	// "Sun Oct 03 22:14:07 GMT+03:00 2021" is 2021-10-03T19:14:07Z
+	if rep.PowerHistory[0].At != 1633288447000 || rep.PowerHistory[0].Event != "Bucket Change: Working Set" {
+		t.Errorf("power 0 = %+v, want At 1633288447000", rep.PowerHistory[0])
+	}
+	// "Tue Oct 05 08:11:26 GMT+03:00 2021" is 2021-10-05T05:11:26Z
+	if rep.PowerHistory[3].At != 1633410686000 || rep.PowerHistory[3].Event != "Bucket Change: Active" {
+		t.Errorf("power 3 = %+v, want At 1633410686000", rep.PowerHistory[3])
+	}
+	if v := byKV(rep.KV, "POWER", "Lowest bucket"); v != "Working Set" {
+		t.Errorf("POWER kv = %q", v)
+	}
+	if rep.LineCount != 524 || rep.EntryCount != 14 || len(rep.Threads) != 94 {
+		t.Errorf("fixture counts = %d lines, %d entries, %d threads; want 524, 14, 94", rep.LineCount, rep.EntryCount, len(rep.Threads))
+	}
+}
+
+func TestPrefixSubsectionsAndFlags(t *testing.T) {
+	rep, _ := parseMock(t)
+	if n := countKV(rep.KV, "CAPABILITIES/Local"); n != 5 {
+		t.Errorf("CAPABILITIES/Local rows = %d", n)
+	}
+	if v := byKV(rep.KV, "CAPABILITIES/Global", "Sender Key"); v != "SUPPORTED" {
+		t.Errorf("CAPABILITIES/Global Sender Key = %q", v)
+	}
+	// every FEATURE FLAGS group is empty in the real export: no rows, no warnings
+	for _, sub := range []string{"Memory", "Current Disk", "Pending Disk", "Forced"} {
+		if n := countKV(rep.KV, "FEATURE FLAGS/"+sub); n != 0 {
+			t.Errorf("FEATURE FLAGS/%s rows = %d, want none", sub, n)
+		}
+	}
 	if n := countKV(rep.KV, "NOTIFICATIONS"); n != 6 {
 		t.Errorf("NOTIFICATIONS header rows = %d, want 6", n)
 	}
-	if v := byKV(rep.KV, "NOTIFICATIONS/messages_3", "importance"); v != "HIGH (4)" {
+	if v := byKV(rep.KV, "NOTIFICATIONS/messages_1", "importance"); v != "HIGH (4)" {
 		t.Errorf("channel row = %q", v)
 	}
-	if n := countKV(rep.KV, "PERMISSIONS"); n != 30 {
-		t.Errorf("PERMISSIONS rows = %d, want 30", n)
+	if n := countKV(rep.KV, "PERMISSIONS"); n != 70 {
+		t.Errorf("PERMISSIONS rows = %d, want 70", n)
 	}
 	if v := byKV(rep.KV, "PERMISSIONS", "android.permission.READ_SMS"); v != "NO" {
 		t.Errorf("READ_SMS = %q", v)
@@ -181,7 +232,7 @@ func TestPrefixSubsectionsAndFlags(t *testing.T) {
 			t.Errorf("unexpected flag %q on the mock", f)
 		}
 	}
-	if len(rep.Sections) != 14 || rep.Sections[13].Title != "BLOCKED THREADS" || rep.Sections[13].Body != "None" {
+	if len(rep.Sections) != 13 || rep.Sections[12].Title != "BLOCKED THREADS" || rep.Sections[12].Body != "None" {
 		t.Errorf("raw sections = %d, last = %+v", len(rep.Sections), rep.Sections[len(rep.Sections)-1])
 	}
 }
@@ -248,47 +299,70 @@ func loggerEntries(entries []*parse.Entry) []*parse.Entry {
 	return out
 }
 
+// TestFoldMockException: the oracle's three stack traces (lines 833, 924
+// and 970) each fold into one entry; the W one at 924 is a job's failing
+// exception logged under a ProGuard-shortened tag ("p"), its frames end
+// at JobRunner.run, and the blank "p:" line the app logs after a trace
+// stays a one-line entry of its own, before the JobRunner "Job failed".
 func TestFoldMockException(t *testing.T) {
 	_, entries := parseMock(t)
 	lg := loggerEntries(entries)
-	if len(lg) != 31 {
-		t.Fatalf("logger entries = %d, want 31 (35 lines, the exception's 5 fold into 1)", len(lg))
+	if len(lg) != 340 {
+		t.Fatalf("logger entries = %d, want 340 (400 lines; stacks and continuations fold)", len(lg))
 	}
-	var exc, next *parse.Entry
+	var exc, next, after *parse.Entry
+	stacks := 0
 	for i, e := range lg {
-		if strings.HasPrefix(e.Msg, "[JOB::b8e2c4d6") && strings.Contains(e.Msg, "Experienced exception") {
+		if e.HasStack {
+			stacks++
+		}
+		if strings.HasPrefix(e.Msg, "[JOB::c0d2429f") && strings.Contains(e.Msg, "Encountered a failing exception") {
 			exc = e
-			if i+1 < len(lg) {
-				next = lg[i+1]
+			if i+2 < len(lg) {
+				next, after = lg[i+1], lg[i+2]
 			}
 		}
+	}
+	if stacks != 3 {
+		t.Errorf("entries with a stack = %d, want 3", stacks)
 	}
 	if exc == nil {
 		t.Fatal("exception entry not found")
 	}
-	if exc.LineStart() != 380 || exc.LineCount() != 5 || !exc.HasStack || exc.Level != parse.LevelW || exc.Thread != "25" || exc.Tag != "AttachmentDownloadJob" {
+	if exc.LineStart() != 924 || exc.LineCount() != 10 || !exc.HasStack || exc.Level != parse.LevelW || exc.Thread != "9362" || exc.Tag != "p" {
 		t.Errorf("exception entry = start %d count %d stack %v level %s thr %q tag %q", exc.LineStart(), exc.LineCount(), exc.HasStack, exc.Level, exc.Thread, exc.Tag)
 	}
-	wantChain := []string{"org.whispersystems.signalservice.api.push.exceptions.PushNetworkException", "java.net.SocketTimeoutException"}
+	wantChain := []string{"org.whispersystems.signalservice.api.push.exceptions.NonSuccessfulResponseCodeException"}
 	if strings.Join(exc.ExceptionChain, ",") != strings.Join(wantChain, ",") {
 		t.Errorf("exception_chain = %v, want %v", exc.ExceptionChain, wantChain)
 	}
-	if exc.TopAppFrame != "org.thoughtcrime.securesms.jobs.AttachmentDownloadJob.retrieveAttachment" {
+	if exc.TopAppFrame != "org.thoughtcrime.securesms.jobmanager.JobRunner.run" {
 		t.Errorf("top_app_frame = %q", exc.TopAppFrame)
 	}
-	if next == nil || next.Tag != "JobRunner" || next.LineStart() != 385 || next.LineCount() != 1 || next.HasStack {
-		t.Errorf("the JobRunner line must be its own entry, got %+v", next)
+	if next == nil || next.Tag != "p" || next.LineStart() != 934 || next.LineCount() != 1 || next.HasStack || next.Msg != "" {
+		t.Errorf("the empty line after the trace must be its own entry, got %+v", next)
+	}
+	if after == nil || after.Tag != "JobRunner" || after.LineStart() != 935 || after.LineCount() != 1 || !strings.Contains(after.Msg, "Job failed") {
+		t.Errorf("the JobRunner line must be its own entry, got %+v", after)
+	}
+	// the two I-level traces are the same RateLimitException on one job
+	for _, e := range lg {
+		if e.HasStack && e.Level == parse.LevelI {
+			if e.LineCount() != 13 || e.Thread != "9361" || len(e.ExceptionChain) != 1 || !strings.HasSuffix(e.ExceptionChain[0], ".RateLimitException") || !strings.HasPrefix(e.Msg, "[JOB::f61e01df") {
+				t.Errorf("I trace at %d = count %d thr %q chain %v msg %.40q", e.LineStart(), e.LineCount(), e.Thread, e.ExceptionChain, e.Msg)
+			}
+		}
 	}
 
-	// W entries after folding: the exception, JobRunner, SignalWebSocket
+	// W entries after folding
 	w := 0
 	for _, e := range lg {
 		if e.Level == parse.LevelW {
 			w++
 		}
 	}
-	if w != 3 {
-		t.Errorf("W entries = %d, want 3", w)
+	if w != 24 {
+		t.Errorf("W entries = %d, want 24", w)
 	}
 }
 
@@ -338,14 +412,32 @@ func TestFoldLogcatMarkersAndContinuations(t *testing.T) {
 			lc = append(lc, e)
 		}
 	}
-	if len(lc) != 16 {
-		t.Fatalf("logcat entries = %d, want 16", len(lc))
+	if len(lc) != 200 {
+		t.Fatalf("logcat entries = %d, want 200 (every line carries the threadtime head, 56 with a scrubbed tag)", len(lc))
 	}
-	if lc[0].Level != parse.LevelMarker || lc[0].Msg != "--------- beginning of system" || lc[0].LineStart() != 338 {
+	scrubbed := 0
+	for _, e := range lc {
+		if e.Tag == "V...@..." {
+			scrubbed++
+		}
+	}
+	if scrubbed != 56 {
+		t.Errorf("entries under the scrubbed ViewRootImpl tag = %d, want 56", scrubbed)
+	}
+	if lc[0].Level != parse.LevelMarker || lc[0].Msg != "--------- beginning of main" || lc[0].LineStart() != 465 {
 		t.Errorf("first logcat entry = %+v", lc[0])
 	}
-	if lc[1].Thread != "1204 1290" || lc[1].Tag != "ActivityTaskManager" || lc[1].Level != parse.LevelI {
+	if lc[1].Thread != "6572 6572" || lc[1].Tag != "com.example.app" || lc[1].Level != parse.LevelI || lc[1].Msg != "Using CollectorTypeCC GC." {
 		t.Errorf("logcat entry 1 = %+v", lc[1])
+	}
+	markers := 0
+	for _, e := range lc {
+		if e.Level == parse.LevelMarker {
+			markers++
+		}
+	}
+	if markers != 2 {
+		t.Errorf("logcat markers = %d, want 2 (main and system)", markers)
 	}
 	input := "===== SYSINFO =====\nTime : 1633456789012\n\n\n\n===== LOGCAT =====\n10-05 13:18:02.230 12345 12345 F DEBUG   : *** *** ***\nBuild fingerprint: 'x'\npid: 1, tid: 2\n\n\n\n===== LOGGER =====\n[5.24.7] [main ] 2021-10-05 13:19:40.455 EDT I A: b\n"
 	_, entries = parseInput(t, strings.NewReader(input))
@@ -366,27 +458,28 @@ func TestFoldBodyStartingWithContinuation(t *testing.T) {
 
 func TestTimeResolutionOnMock(t *testing.T) {
 	rep, entries := parseMock(t)
-	if rep.UTCOffsetMin != -240 {
-		t.Errorf("utc_offset_min = %d, want -240 (EDT)", rep.UTCOffsetMin)
+	// the zone token is "GMT+03:00", which resolves on its own (§6.5)
+	if rep.UTCOffsetMin != 180 {
+		t.Errorf("utc_offset_min = %d, want 180 (GMT+03:00)", rep.UTCOffsetMin)
 	}
-	// first LOGGER line 13:10:04.011 EDT = 17:10:04.011Z; last 13:19:40.455 EDT = 17:19:40.455Z
-	if rep.ContentStart != 1633453804011 || rep.ContentEnd != 1633454380455 {
-		t.Errorf("content span = %d – %d, want 1633453804011 – 1633454380455", rep.ContentStart, rep.ContentEnd)
+	// first LOGGER line 13:02:28.702 +03:00 = 10:02:28.702Z; last 13:02:56.909 = 10:02:56.909Z
+	if rep.ContentStart != 1729677748702 || rep.ContentEnd != 1729677776909 {
+		t.Errorf("content span = %d – %d, want 1729677748702 – 1729677776909", rep.ContentStart, rep.ContentEnd)
 	}
 	var lgAt, lcAt int64
 	for _, e := range entries {
-		if e.Section == parse.SectionLogger && e.TS == "2021-10-05 13:18:02.230 EDT" {
+		if e.Section == parse.SectionLogger && e.TS == "2024-10-23 13:02:28.723 GMT+03:00" {
 			lgAt = resolve(e.TSMs, rep.UTCOffsetMin)
 		}
-		if e.Section == parse.SectionLogcat && e.TS == "10-05 13:18:02.230" {
+		if e.Section == parse.SectionLogcat && e.TS == "10-23 13:02:28.723" {
 			lcAt = resolve(e.TSMs, rep.UTCOffsetMin)
 		}
 	}
-	if lgAt == 0 || lcAt == 0 || lgAt != lcAt {
-		t.Errorf("LOGCAT 10-05 13:18:02.230 (%d) must resolve to the same instant as LOGGER 2021-10-05 13:18:02.230 EDT (%d)", lcAt, lgAt)
+	if lgAt == 0 || lcAt == 0 || lgAt != lcAt || lgAt != 1729677748723 {
+		t.Errorf("LOGCAT 10-23 13:02:28.723 (%d) must resolve to the same instant as LOGGER 2024-10-23 13:02:28.723 GMT+03:00 (%d), 1729677748723", lcAt, lgAt)
 	}
-	if rep.LineCount != 392 || rep.EntryCount != 47 {
-		t.Errorf("counts = %d lines, %d entries; want 392 and 47", rep.LineCount, rep.EntryCount)
+	if rep.LineCount != 1068 || rep.EntryCount != 540 {
+		t.Errorf("counts = %d lines, %d entries; want 1068 and 540 (340 LOGGER + 200 LOGCAT)", rep.LineCount, rep.EntryCount)
 	}
 }
 

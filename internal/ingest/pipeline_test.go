@@ -111,13 +111,13 @@ func TestReceiveParsesTheMockToReady(t *testing.T) {
 	if sub.ParseStatus != "ready" || sub.Platform != "android" || sub.ContainerType != "zip" || sub.OriginalName != "mock-submission.zip" {
 		t.Errorf("submission = %+v", sub)
 	}
-	if sub.Manufacturer != "Google" || sub.Model != "Pixel 4a" || sub.OSVersion != "11" || sub.AppVersion != "5.24.7" || sub.AppVersionCode != 927 || sub.Locale != "en_US" || sub.DaysInstalled != 87 {
+	if sub.Manufacturer != "samsung" || sub.Model != "SM-G988B" || sub.OSVersion != "13" || sub.AppVersion != "5.24.7.40" || sub.AppVersionCode != 9309 || sub.Locale != "en_US" || sub.DaysInstalled != 265 {
 		t.Errorf("SYSINFO columns wrong: %+v", sub)
 	}
-	if sub.LineCount != 392 || sub.EntryCount != 47 || sub.UTCOffsetMin != -240 || sub.ContentStart != 1633453804011 || sub.ContentEnd != 1633454380455 {
+	if sub.LineCount != 1068 || sub.EntryCount != 540 || sub.UTCOffsetMin != 180 || sub.ContentStart != 1729677748702 || sub.ContentEnd != 1729677776909 {
 		t.Errorf("counts/span wrong: lines %d entries %d offset %d span %d–%d", sub.LineCount, sub.EntryCount, sub.UTCOffsetMin, sub.ContentStart, sub.ContentEnd)
 	}
-	if sub.UserMessage != "Attachments keep failing to download on wifi" || sub.SizeBytes != 15163 || sub.SHA256 == "" {
+	if sub.UserMessage != "Something's not working — Messages arrive late unless I open the app" || sub.SizeBytes != 102909 || sub.SHA256 == "" {
 		t.Errorf("message/size/sha: %q %d %q", sub.UserMessage, sub.SizeBytes, sub.SHA256)
 	}
 	if len(sub.Flags) != 0 {
@@ -136,7 +136,7 @@ func TestReceiveParsesTheMockToReady(t *testing.T) {
 		t.Error("log.txt is not byte-for-byte the uploaded log")
 	}
 	ix, err := files.OpenIndex(filepath.Join(dir, "log.idx"))
-	if err != nil || ix.Header.Entries != 47 {
+	if err != nil || ix.Header.Entries != 540 {
 		t.Errorf("index: %v %+v", err, ix)
 	}
 	secs, _ := h.db.SectionsFor(ctx, rc.ID)
@@ -144,7 +144,7 @@ func TestReceiveParsesTheMockToReady(t *testing.T) {
 	jobs, _ := h.db.JobsFor(ctx, rc.ID)
 	th, _ := h.db.ThreadsFor(ctx, rc.ID)
 	ms, _ := h.db.MetricsFor(ctx, rc.ID)
-	if len(secs) != 14 || len(kv) < 100 || len(jobs) != 3 || len(jobs[1].Constraints) != 1 || len(th) != 22 || len(ms) != 8 {
+	if len(secs) != 13 || len(kv) < 200 || len(jobs) != 0 || len(th) != 94 || len(ms) != 13 {
 		t.Errorf("rows: sections %d kv %d jobs %d threads %d metrics %d", len(secs), len(kv), len(jobs), len(th), len(ms))
 	}
 	entries, _ := os.ReadDir(h.dir.TmpDir())
@@ -251,7 +251,12 @@ func TestInterruptedParseIsRequeuedOnStart(t *testing.T) {
 
 	done := make(chan string, 4)
 	p := New(db, dir, registry(t), 1, 64<<20, DefaultLimits)
-	p.onDone = func(id, status string) { select { case done <- id + ":" + status: default: } }
+	p.onDone = func(id, status string) {
+		select {
+		case done <- id + ":" + status:
+		default:
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := p.Start(ctx); err != nil {
@@ -274,6 +279,10 @@ func TestInterruptedParseIsRequeuedOnStart(t *testing.T) {
 func TestManyUploadsWithTwoWorkers(t *testing.T) {
 	h := newHarness(t, 2)
 	raw, _ := os.ReadFile(mockTxt)
+	const timeLine = "Time          : 1729677928403"
+	if !bytes.Contains(raw, []byte(timeLine)) {
+		t.Fatal("the oracle's Time line moved; every upload below would be a duplicate")
+	}
 	const n = 6
 	var ids []string
 	var mu sync.Mutex
@@ -282,8 +291,8 @@ func TestManyUploadsWithTwoWorkers(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			// make each log unique by touching the Time line (same length)
-			body := bytes.Replace(raw, []byte("Time          : 1633454389012"), []byte("Time          : 163345438901"+string(rune('0'+i))), 1)
+			// make each log unique by touching the Time line's last digit (same length)
+			body := bytes.Replace(raw, []byte(timeLine), []byte(timeLine[:len(timeLine)-1]+string(rune('0'+i))), 1)
 			rc := h.p.Receive(context.Background(), "log.txt", bytes.NewReader(body))
 			if rc.Err != nil || rc.ID == "" {
 				t.Errorf("receive %d: %+v", i, rc)
@@ -792,7 +801,7 @@ func TestVerifyIndexesRebuildsWhatIsBroken(t *testing.T) {
 	for _, c := range []struct {
 		dir     string
 		entries uint32
-	}{{dirA, 47}, {dirI, 578}} {
+	}{{dirA, 540}, {dirI, 578}} {
 		ix, err := files.OpenIndex(filepath.Join(c.dir, "log.idx"))
 		if err != nil || ix.Header.Entries != c.entries {
 			t.Errorf("rebuilt index in %s: %v %+v", c.dir, err, ix)

@@ -77,7 +77,7 @@ func TestStartupRebuildsACorruptIndex(t *testing.T) {
 		t.Errorf("the rebuilt index is %d bytes; the original was %d", len(rebuiltBytes), len(good))
 	}
 	// the viewer can use it again
-	if ix, err := files.OpenIndex(idx); err != nil || ix.Header.Entries != 47 {
+	if ix, err := files.OpenIndex(idx); err != nil || ix.Header.Entries != 540 {
 		t.Errorf("rebuilt index: %v %+v", err, ix)
 	}
 
@@ -294,7 +294,7 @@ func TestSigtermDuringParseLeavesTheJobQueuedAndItResumes(t *testing.T) {
 		t.Fatal("the resumed job never ran")
 	}
 	sub, err := db.GetSubmission(ctx, rc.ID)
-	if err != nil || sub.ParseStatus != "ready" || sub.EntryCount != 47 {
+	if err != nil || sub.ParseStatus != "ready" || sub.EntryCount != 540 {
 		t.Errorf("after resuming: %+v (%v)", sub, err)
 	}
 }

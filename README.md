@@ -17,12 +17,12 @@ Drop files on the home page, or pick them; twenty at once is fine. Sift looks at
 
 | Platform | What the app exports | What Sift makes of it |
 |---|---|---|
-| Android | The zip from *Submit debug log*: one log with its `SYSINFO`, `JOBS`, `LOCAL METRICS`, `THREADS`, `LOGGER` and `LOGCAT` sections, plus a text file with the user's message. A bare log or a gzip works too. | One submission. The header card reads the device, OS, app version and build from `SYSINFO`; the Logcat, Jobs and Metrics tabs come from those sections. |
+| Android | The zip from *Submit debug log*: a folder holding `DebugLogs.txt` — one log with its `SYSINFO`, `JOBS`, `LOCAL METRICS`, `THREADS`, `LOGGER` and `LOGCAT` sections — and `Feedback.txt`, the reason the user picked and the comment they typed. A bare log or a gzip works too, and a zip made in the Finder with its `__MACOSX` copies is fine. | One submission. The header card reads the device, OS, app version and build from `SYSINFO` and quotes the feedback as "reason — comment"; the Logcat, Jobs and Metrics tabs come from those sections. |
 | iOS | The zip from *Share debug log*: a folder holding up to five logs — the rolled main-app files, the share extension's, the notification extension's — and a `message_description_…txt` with the user's text. A single `.log` works too. | One submission holding every log, each behind a `===== FILE: … =====` line in `log.txt`. The header card reads the device, iOS version and app version from the first launch block; the Thread filter separates `main`, `NSE` and `SAE`; there is no Logcat, Jobs or Metrics tab because the format has none of that. |
 
 A log Sift has seen before — on its own or inside an earlier report — is not stored twice. A whole duplicate is refused with a link to the submission that holds it; a report with some new logs is stored from those, and the row says which logs were skipped and where they live.
 
-Two fixtures show the shape of each: `testdata/android/mock-submission.zip` and `testdata/ios/mock-submission.zip`. Upload both and you get a Pixel 4a on Android 11 and an iPhone on iOS 26.6.1, side by side on the same list, timeline and analysis page. `docs/reference/` describes each format line by line.
+Two fixtures show the shape of each: `testdata/android/mock-submission.zip` and `testdata/ios/mock-submission.zip`. Upload both and you get a Samsung on Android 13 and an iPhone on iOS 26.6.1, side by side on the same list, timeline and analysis page. Both are real exports, cut short and scrubbed. `docs/reference/` describes each format line by line.
 
 ## What Sift finds
 

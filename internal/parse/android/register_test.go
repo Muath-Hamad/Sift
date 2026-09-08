@@ -10,7 +10,10 @@ import (
 	"github.com/Muath-Hamad/sift/internal/parse"
 )
 
-const mockPath = "../../../testdata/android/debuglog-mock-5.24.7.txt"
+const (
+	mockPath          = "../../../testdata/android/debuglog-mock-5.24.7.40.txt"
+	syntheticRowsPath = "../../../testdata/android/synthetic/prefix-rows.txt"
+)
 
 func TestDetectMockAsAndroidWithoutConsuming(t *testing.T) {
 	reg := parse.NewRegistry()
@@ -37,14 +40,18 @@ func TestDetectMockAsAndroidWithoutConsuming(t *testing.T) {
 
 func TestSniff(t *testing.T) {
 	cases := map[string]bool{
-		"========= SYSINFO =========\nTime: 1\n":                                        true,
-		"\n\n\n===== LOGGER =====\n":                                                    true,
+		"========= SYSINFO =========\nTime: 1\n":                                          true,
+		"\n\n\n===== LOGGER =====\n":                                                      true,
 		"[5.24.7] [main ] 2021-10-05 13:10:04.011 EDT I ApplicationContext: onCreate()\n": true,
-		"random text\nmore random\n":                                                    false,
-		"":                                                                              false,
-		"== SYSINFO ==\n":                                                               false, // too few '='
-		"{\"json\": true}\n":                                                            false,
-		"10-05 13:18:02.230 12345 12345 I Signal  : [main ] onCreate()\n":                false, // logcat alone is not a debug log
+		"random text\nmore random\n":                                                      false,
+		"":                                                                                false,
+		"== SYSINFO ==\n":                                                                 false, // too few '='
+		"{\"json\": true}\n":                                                              false,
+		"10-05 13:18:02.230 12345 12345 I Signal  : [main ] onCreate()\n": false, // logcat alone is not a debug log
+		// the export's Feedback.txt is framed like a section but is the message
+		"======== FEEDBACK =========\nReason: Something's not working\nComment:\nlate messages\n": false,
+		"===== NOT A SECTION =====\nbody\n": false, // a banner needs a title the format defines
+		"=====  =====\n":                    false,
 	}
 	for in, want := range cases {
 		if got := Sniff([]byte(in)); got != want {
