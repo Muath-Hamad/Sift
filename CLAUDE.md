@@ -10,6 +10,9 @@ The board's **Human Needed** column is where an issue goes the moment it needs a
 
 ## The rules agents break most often
 
+- **Every piece of work is a Linear issue before it starts.** No issue, no branch. When the owner asks for something the board does not have, create the issue (Scope, Acceptance, the owner's words as Source), then start it.
+- **Pull before you start.** `git checkout main && git pull`, every time, then branch from the issue's `gitBranchName`. Never branch from, or merge onto, a stale main.
+- **Every change ships with its tests in the same commit.** A new function, handler, template control, rule, migration or configuration variable gets a test that fails without it. `make test` runs the coverage gate (`scripts/coverage-gate.sh`); a package under its floor fails the build, and the floors only go up.
 - Do not start an issue whose blocker is not Done, and do not start one nobody assigned to you.
 - The Android oracle is `testdata/android/debuglog-mock-5.24.7.txt`. If parser output for it changes, a test changes deliberately with it.
 - Never infer the iOS grammar from the Android one. There is no iOS parser until `docs/reference/ios-debuglog-anatomy.md` and real sample logs exist.
@@ -19,7 +22,7 @@ The board's **Human Needed** column is where an issue goes the moment it needs a
 
 ## Commands
 
-`make build` · `make test` · `make lint` · `make run` · `make image` · `make size` — the Makefile is task 0.1's job; until it exists, `go build ./...` and `go test ./...`.
+`make build` · `make test` · `make lint` · `make run` · `make image` · `make size` · `make cover-gaps` — `make test` measures coverage across the module and fails under the floors in `scripts/coverage-gate.sh`; `make cover-gaps` lists the functions no test reaches.
 
 `make e2e` drives the real UI in a headless browser and `make shot PAGE=/submissions/… OUT=shot.png` photographs one page of a running server — that is how you *see* the UI instead of guessing. Both live under the `e2e` build tag and are invisible to `make build`/`make test`. Read `e2e/README.md` before adding a test or debugging a red run.
 
@@ -33,3 +36,4 @@ The board's **Human Needed** column is where an issue goes the moment it needs a
 - Commit messages are meaningful: a subject that says what changed and why, and a body that says what a reviewer needs to know (which task, what acceptance was verified, anything left open).
 - One task per commit where practical; reference the Linear id (`SIF-12`) in the subject.
 - **Push after every commit.** The remote branch is kept current at all times; never leave local commits unpushed.
+- **Merge only on a green run.** `make build && make test && make lint` (and `make e2e` when the UI changed) chained with `&&` in the same command as the merge, so a red suite stops it; a `;` chain merged a red pull request once.

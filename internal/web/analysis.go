@@ -47,7 +47,7 @@ const defaultRange = "30d"
 // filterView is the filter bar's state: what the selects show, and what
 // every link on the page has to carry so the filter survives a click.
 type filterView struct {
-	Admin bool // the request is the admin's (task 1.2); copied onto every row
+	Admin     bool // the request is the admin's (task 1.2); copied onto every row
 	Platform  string
 	Range     string
 	From, To  string // YYYY-MM-DD; set only for a custom range
@@ -158,7 +158,7 @@ func sectionFromKey(s string) int {
 func (s *Server) readFilter(r *http.Request) (store.AnalysisFilter, *filterView) {
 	q := r.URL.Query()
 	v := &filterView{
-		Admin: auth.IsAdmin(r.Context()),
+		Admin:     auth.IsAdmin(r.Context()),
 		Platform:  pick(q.Get("platform"), "android", "ios"),
 		Range:     q.Get("range"),
 		From:      day(q.Get("from")),
@@ -358,7 +358,7 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
 	db := s.deps.DB
 
 	p := analysisPage{
-		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 			Title:   "Analysis",
 			Nav:     "analysis",
 			Version: s.deps.Version,
@@ -527,7 +527,7 @@ func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := signaturePage{
-		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), 
+		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 			Title:   st.Tag,
 			Nav:     "analysis",
 			Version: s.deps.Version,

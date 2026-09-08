@@ -426,6 +426,16 @@ Acceptance: a reader of the README alone can upload either platform's mock and k
 
 ---
 
+### 7.6 Tests for everything, a coverage gate, and the process rules
+*Created 2026-09-08 at the owner's request (SIF-75).*
+- [x] Measure cross-package coverage; test what no test reached: the binary's own boot (`cmd/sift`: both parsers, seeding, pipeline, HTTP, a clean stop), the migrations' shape, the store's index sweep, the small helpers behind the pages, the rule that reads continuations, the exception signature's frame fallback.
+- [x] `make test` runs `scripts/coverage-gate.sh`: per-package floors that only go up; `make cover-gaps` lists the functions no test reaches.
+- [x] Three rules in `CLAUDE.md`, `02-agent-instructions.md` and the Working Agreement: every piece of work is a Linear issue first; pull `main` before starting; every change ships with its tests, and merges happen only on a green `&&`-chained run.
+
+Acceptance: `make test` prints per-package coverage and fails under a floor; no package under `cmd/` or `internal/` lacks a test file; the rules read the same in the three places.
+
+---
+
 ## Later (not in v1 — do not start)
 
 - Startup-metrics trend chart from `metrics`.

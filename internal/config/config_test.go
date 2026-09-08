@@ -136,3 +136,28 @@ func TestErrorsAreSentences(t *testing.T) {
 		t.Errorf("want a sentence starting with the variable name, got %v", err)
 	}
 }
+
+// TestFromEnvReadsTheProcessEnvironment (task 7.6): the production entry
+// point is Load over os.Getenv.
+func TestFromEnvReadsTheProcessEnvironment(t *testing.T) {
+	t.Setenv("SIFT_ADMIN_PASSWORD", "from-env")
+	t.Setenv("SIFT_PORT", "9191")
+	c, err := FromEnv()
+	if err != nil || c.Port != 9191 || c.AdminPassword != "from-env" {
+		t.Errorf("FromEnv = %+v, %v", c, err)
+	}
+	t.Setenv("SIFT_PORT", "nope")
+	if _, err := FromEnv(); err == nil {
+		t.Error("FromEnv accepted a bad port")
+	}
+}
+
+// TestDurationRendersTheShortestUnit: the settings page shows "720h", not
+// "720h0m0s", and a duration that is not whole minutes keeps Go's form.
+func TestDurationRendersTheShortestUnit(t *testing.T) {
+	for d, want := range map[time.Duration]string{720 * time.Hour: "720h", 30 * time.Minute: "30m", 90 * time.Minute: "90m", 90 * time.Second: "1m30s", 2 * time.Hour: "2h"} {
+		if got := duration(d); got != want {
+			t.Errorf("duration(%s) = %q, want %q", d, got, want)
+		}
+	}
+}

@@ -1,0 +1,148 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Muath-Hamad/sift/internal/config"
+)
+
+// TestRunBootsTheWholeService is the smoke test of the binary's wiring
+// (task 7.6): run starts on a temporary data directory, migrates, seeds
+// the built-ins, registers both parsers, serves the pages, takes an
+// Android and an iOS report to ready, and stops cleanly when told to.
+func TestRunBootsTheWholeService(t *testing.T) {
+	cfg := config.Defaults
+	cfg.DataDir = filepath.Join(t.TempDir(), "data")
+	cfg.Bind, cfg.Port = "127.0.0.1", 0
+	cfg.AdminPassword = "smoke-test"
+	cfg.ParseWorkers = 1
+
+	ctx, cancel := context.WithCancel(context.Background())
+	addrCh := make(chan string, 1)
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, cfg, func(addr string) { addrCh <- addr }) }()
+	var base string
+	select {
+	case addr := <-addrCh:
+		base = "http://" + addr
+	case err := <-done:
+		t.Fatalf("run returned before listening: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("run did not start listening")
+	}
+
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get := func(path string) (int, string) {
+		t.Helper()
+		res, err := client.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+
+	if code, body := get("/healthz"); code != 200 || !strings.Contains(body, "ok") {
+		t.Fatalf("healthz = %d %q", code, body)
+	}
+	if code, _ := get("/"); code != 303 {
+		t.Errorf("the home page without a session = %d, want the login redirect", code)
+	}
+	res, err := client.PostForm(base+"/login", url.Values{"password": {"smoke-test"}})
+	if err != nil || res.StatusCode != 303 {
+		t.Fatalf("login = %v %d", err, res.StatusCode)
+	}
+	res.Body.Close()
+
+	// the built-ins were seeded and the settings page renders the config
+	if code, body := get("/rules"); code != 200 || !strings.Contains(body, "Uncaught exception") || !strings.Contains(body, "Java crash") {
+		t.Errorf("rules page = %d; both platforms' built-ins should be seeded", code)
+	}
+	if code, body := get("/settings"); code != 200 || !strings.Contains(body, "SIFT_IOS_APP_PREFIX") || !strings.Contains(body, "SIFT_VIEWER_ACCESS") {
+		t.Errorf("settings page = %d; the configuration table is incomplete", code)
+	}
+
+	// both parsers are registered: each mock becomes a ready submission
+	for _, fixture := range []struct{ path, device string }{
+		{"../../testdata/android/mock-submission.zip", "Pixel 4a"},
+		{"../../testdata/ios/mock-submission.zip", "iPhone18,1"},
+	} {
+		raw, err := os.ReadFile(fixture.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fw, _ := mw.CreateFormFile("files[]", filepath.Base(fixture.path))
+		fw.Write(raw)
+		mw.Close()
+		req, _ := http.NewRequest("POST", base+"/submissions", &buf)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("HX-Request", "true")
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		frag, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		i := strings.Index(string(frag), "/submissions/")
+		if res.StatusCode != 200 || i < 0 {
+			t.Fatalf("upload %s = %d %s", fixture.path, res.StatusCode, frag)
+		}
+		id := string(frag)[i+len("/submissions/") : i+len("/submissions/")+26]
+		deadline := time.Now().Add(30 * time.Second)
+		for {
+			code, page := get("/submissions/" + id)
+			if code == 200 && strings.Contains(page, "badge-status-ready") {
+				if !strings.Contains(page, fixture.device) {
+					t.Errorf("%s: the page does not name %s", fixture.path, fixture.device)
+				}
+				break
+			}
+			if strings.Contains(page, "badge-status-failed") || time.Now().After(deadline) {
+				t.Fatalf("%s never became ready (%d)", fixture.path, code)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	if code, body := get("/"); code != 200 || !strings.Contains(body, "Pixel 4a") || !strings.Contains(body, "iPhone18,1") {
+		t.Errorf("the list does not show both reports (%d)", code)
+	}
+
+	// a clean stop: run returns nil once the context ends
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("run returned %v on a clean stop", err)
+		}
+	case <-time.After(35 * time.Second):
+		t.Fatal("run did not stop")
+	}
+}
+
+// TestRunRefusesAnAddressItCannotBind: the failure is one sentence, not a
+// panic, and nothing is left listening.
+func TestRunRefusesAnAddressItCannotBind(t *testing.T) {
+	cfg := config.Defaults
+	cfg.DataDir = filepath.Join(t.TempDir(), "data")
+	cfg.Bind, cfg.Port = "192.0.2.1", 18099 // TEST-NET-1: never assigned to this machine
+	cfg.AdminPassword = "smoke-test"
+	err := run(context.Background(), cfg, nil)
+	if err == nil || !strings.Contains(err.Error(), "cannot listen on 192.0.2.1:18099") {
+		t.Errorf("run = %v, want the listen sentence", err)
+	}
+}

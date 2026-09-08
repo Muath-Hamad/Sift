@@ -26,8 +26,17 @@ css:
 build: css
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN) $(PKG)
 
+# Every package is measured across the whole module (a store query
+# exercised only by a web test still counts) and scripts/coverage-gate.sh
+# fails the build when a package drops under its floor (task 7.6).
+COVER ?= cover.out
 test: css
-	$(GO) test ./...
+	$(GO) test -coverpkg=./internal/...,./cmd/... -coverprofile=$(COVER) ./...
+	@sh scripts/coverage-gate.sh $(COVER)
+
+# The same profile, opened per function: what no test reaches.
+cover-gaps: test
+	@$(GO) tool cover -func=$(COVER) | awk '$$3 == "0.0%"' | sed 's/github.com\/Muath-Hamad\/sift\///'
 
 lint:
 	$(GO) vet ./...

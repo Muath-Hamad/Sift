@@ -60,6 +60,9 @@ func TestIndexRoundTripOnMock(t *testing.T) {
 	if int(ix.Header.Entries) != len(entries) || ix.Header.Entries != 47 || ix.Header.Lines != 51 || ix.Header.UTCOffsetMin != -240 {
 		t.Fatalf("header = %+v, want 47 entries, 51 lines, offset -240", ix.Header)
 	}
+	if recs := ix.Entries(); len(recs) != 47 || recs[0].LineStart != uint32(entries[0].LineStart()) {
+		t.Errorf("Entries() = %d records starting at line %d", len(recs), recs[0].LineStart)
+	}
 
 	// every entry's byte ranges read back exactly the lines the parser saw
 	for i, e := range entries {
