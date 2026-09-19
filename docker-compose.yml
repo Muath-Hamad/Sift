@@ -1,4 +1,9 @@
 # `docker compose up` with a .env that sets SIFT_ADMIN_PASSWORD is enough.
+#
+# SIFT_PORT picks the port on the host. Inside the container Sift always
+# listens on 8080: the `environment` entry below overrides whatever .env
+# says, so a SIFT_PORT in .env moves the published port and never the
+# listener (a mismatch left the container "Up" and every request empty).
 services:
   sift:
     image: sift:latest
@@ -6,6 +11,8 @@ services:
     ports: ["${SIFT_PORT:-8080}:8080"]
     volumes: ["sift-data:/data"]
     env_file: .env
+    environment:
+      SIFT_PORT: "8080"
     restart: unless-stopped
 volumes:
   sift-data:

@@ -10,6 +10,7 @@
     <button class="btn btn-danger" type="button" hx-get="/submissions/{{$s.ID}}/delete-confirm" hx-target="#job-status" hx-swap="innerHTML">Delete</button>{{end}}
   </div>
 </div>
+{{if .Admin}}{{if eq $s.ParseStatus "ready"}}{{template "rescan-warning"}}{{end}}{{end}}
 
 <section class="panel header-panel" id="header-panel" data-submission="{{$s.ID}}">
   <div class="meta">

@@ -230,3 +230,7 @@
   {{if and .Admin (not .Sig.Muted)}}<div class="mute-form"><input class="input" id="mute-note" type="text" name="note" placeholder="Note (why muted)" aria-label="Mute note" value=""><button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button></div>{{end}}
 </section>
 </div>{{end}}
+
+{{/* 8.7: a rescan deletes and rewrites a submission's events (DECISIONS
+2026-09-02, 2026-09-19), so every trigger says what it costs. */}}
+{{define "rescan-warning"}}<p class="small muted rescan-warning" data-rescan-warning>Rescanning re-creates events: dismissals and their notes are cleared. Mutes stay.</p>{{end}}

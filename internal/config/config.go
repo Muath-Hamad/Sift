@@ -173,8 +173,10 @@ type Var struct {
 	Unset bool
 }
 
-// Vars lists the effective configuration in the order of the environment
-// table in docs/02-agent-instructions.md, with the password redacted. It is
+// Vars lists the effective configuration in the order of the Environment
+// table in README.md (listen address first, then storage, access, limits,
+// and the two app-frame prefixes; TestVarsFollowTheREADMETable pins it),
+// with the passwords redacted. It is
 // the single source of the names shown by String and by GET /settings
 // (§15), so the page can never drift from what Load actually reads.
 func (c Config) Vars() []Var {

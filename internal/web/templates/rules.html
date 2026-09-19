@@ -6,6 +6,7 @@
     <button class="btn btn-primary" type="button" hx-get="/rules?edit=new" hx-target="#rules-pane" hx-swap="outerHTML"><svg class="icon"><use href="#i-plus"/></svg>New rule</button>
   </div>
 </div>
+{{template "rescan-warning"}}
 {{template "rules-pane" .Pane}}
 {{/* Rescan (§8.4) answers 202 with the polling fragment, which lands here. */}}
 <div id="jobs"></div>

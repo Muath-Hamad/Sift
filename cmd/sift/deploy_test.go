@@ -1,0 +1,149 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// composeService returns the lines of docker-compose.yml's sift service,
+// trimmed, without comments. compose itself cannot run under `make test`
+// and the repo takes no YAML dependency, so the checks are on lines.
+func composeService(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile("../../docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	in := false
+	for _, raw := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+		line := raw
+		if i := strings.Index(line, "#"); i >= 0 {
+			line = line[:i]
+		}
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		switch {
+		case indent == 2 && strings.TrimSpace(line) == "sift:":
+			in = true
+			continue
+		case indent <= 2:
+			in = false
+		}
+		if in {
+			out = append(out, strings.TrimSpace(line))
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("docker-compose.yml has no sift service")
+	}
+	return out
+}
+
+// TestComposeListensOn8080WhateverEnvSays pins 8.5 (SIF-81): SIFT_PORT in
+// .env picks the host port only. The container side of the mapping is
+// 8080, and an `environment` entry (which wins over env_file) keeps Sift
+// listening on 8080 inside, so the mapping and the listener always agree.
+func TestComposeListensOn8080WhateverEnvSays(t *testing.T) {
+	lines := composeService(t)
+	var ports, envFile bool
+	envOverride := false
+	for i, l := range lines {
+		switch {
+		case strings.HasPrefix(l, "ports:"):
+			ports = true
+			if !strings.Contains(l, `"${SIFT_PORT:-8080}:8080"`) {
+				t.Errorf("ports = %q, want the host port from SIFT_PORT mapped to 8080 in the container", l)
+			}
+		case strings.HasPrefix(l, "env_file:"):
+			envFile = true
+		case l == "environment:":
+			for _, e := range lines[i+1:] {
+				if e == `SIFT_PORT: "8080"` || e == `- SIFT_PORT=8080` {
+					envOverride = true
+				}
+				if strings.HasSuffix(e, ":") && !strings.Contains(e, " ") {
+					break // the next key of the service
+				}
+			}
+		}
+	}
+	if !ports {
+		t.Error("the sift service publishes no port")
+	}
+	if !envFile {
+		t.Error("the sift service no longer reads .env")
+	}
+	if !envOverride {
+		t.Error(`the sift service must set SIFT_PORT: "8080" under environment, so a SIFT_PORT in .env cannot move the listener`)
+	}
+}
+
+// TestEnvExampleQuotesBcryptHashes pins 8.6 (SIF-82): an unquoted
+// bcrypt:$2a$… value is mangled by compose's $-interpolation and by
+// `make run`'s `. ./.env`, so every bcrypt example value in .env.example
+// is in single quotes (comments may mention the prefix freely).
+func TestEnvExampleQuotesBcryptHashes(t *testing.T) {
+	b, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	examples := 0
+	for _, line := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "#"))
+		name, value, ok := strings.Cut(line, "=")
+		if !ok || !strings.HasPrefix(name, "SIFT_") || strings.ContainsAny(name, " \t") {
+			continue
+		}
+		if !strings.Contains(value, "bcrypt:$") {
+			continue
+		}
+		examples++
+		if !strings.HasPrefix(value, "'bcrypt:$") {
+			t.Errorf("%s: a bcrypt hash must be single-quoted, got %q", name, value)
+		}
+	}
+	if examples == 0 {
+		t.Error(".env.example should show the quoted bcrypt form")
+	}
+}
+
+// TestBuildsStampTheCommit pins 8.9 (n25): both the Makefile and the
+// Dockerfile hand the commit and its time to internal/web through
+// -ldflags, because the image's build context has no .git; and `make
+// size` prints decimal megabytes, never MiB labelled "MB".
+func TestBuildsStampTheCommit(t *testing.T) {
+	for _, f := range []string{"../../Makefile", "../../Dockerfile"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"github.com/Muath-Hamad/sift/internal/web", ".buildCommit=", ".buildCommitTime="} {
+			if !strings.Contains(string(b), want) {
+				t.Errorf("%s does not stamp %s…", f, want)
+			}
+		}
+	}
+	mk, _ := os.ReadFile("../../Makefile")
+	if strings.Contains(string(mk), "1048576") || !strings.Contains(string(mk), "1 MB = 1000000 bytes") {
+		t.Error("make size should print decimal MB (1 MB = 1000000 bytes) and say so")
+	}
+	if !strings.Contains(string(mk), "--build-arg COMMIT=$(COMMIT) --build-arg COMMIT_TIME=$(COMMIT_TIME)") {
+		t.Error("make image should pass the commit and its time to the Dockerfile")
+	}
+}
+
+// TestDockerfileExposesTheComposePort keeps the image and compose on one
+// container port.
+func TestDockerfileExposesTheComposePort(t *testing.T) {
+	b, err := os.ReadFile("../../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "\nEXPOSE 8080") {
+		t.Error("the Dockerfile should EXPOSE 8080, the port compose maps to")
+	}
+}

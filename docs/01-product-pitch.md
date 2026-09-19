@@ -33,11 +33,11 @@ Sift is a self-hosted workbench for debug logs. You drop reports in; it reads th
 
 **Read logs like a developer, not like a hostage.** Open any report and the log is colored the way engineers already read logs in their tools: warnings in amber, errors in red, timestamps dimmed out of the way. Filter by severity. Search inside the file. Jump straight to the next problem.
 
-**Problems find you.** Crashes, unhandled exceptions, freezes, and errors are detected automatically and flagged in every report. You start from the list of what went wrong, not from line one.
+**Problems find you.** Crashes, unhandled exceptions, freezes (on Android, where the log records them; an iOS hang leaves nothing in the log), and errors are detected automatically and flagged in every report. You start from the list of what went wrong, not from line one.
 
 **Understand the whole picture.** Across all reports, Sift shows which errors recur most, how many devices they affect, and how that changes across app versions. The question "is this new?" gets answered in one click.
 
-**You stay in control.** Mark a known error as noise and it stops shouting. Add your own detection patterns for the things only your team knows to look for. Dismiss a false alarm once and it stays dismissed.
+**You stay in control.** Mark a known error as noise and it stops shouting. Add your own detection patterns for the things only your team knows to look for. Dismiss a false alarm with a note and it drops out of the report's list — until that report is rescanned with changed rules, which re-creates its events; a muted error stays muted through every rescan.
 
 ## Why it fits this app specifically
 
@@ -50,7 +50,7 @@ Sift is a self-hosted workbench for debug logs. You drop reports in; it reads th
 
 - **Whoever handles support** gets from "a user sent a log" to "here's the cause" in minutes instead of a coffee-break of scrolling.
 - **Whoever ships releases** sees within days whether a release made things better or worse, with numbers.
-- **Whoever prioritizes the backlog** gets a ranked list of real problems by how many users they touch, instead of gut feeling and the loudest complaint.
+- **Whoever prioritizes the backlog** gets a list of real problems ranked by how many reports carry them and how often they occur, with the devices each one hits beside it, instead of gut feeling and the loudest complaint.
 
 ## What it is not
 

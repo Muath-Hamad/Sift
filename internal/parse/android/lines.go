@@ -20,7 +20,9 @@ var (
 	// whole and leaves "V...@..." (docs/reference/signal-debuglog-anatomy.md
 	// §8). The first token is the tag and the rest the message, so the line
 	// keeps its own time, pid, tid and level instead of hanging off the entry
-	// before it; 56 of the oracle's 200 LOGCAT lines are of this kind.
+	// before it; 56 of the oracle's 200 LOGCAT lines are of this kind. Two
+	// more (L553, L638) carry a scrubbed tag but a ": " later in the
+	// message, so logcatRe takes them: 58 scrubbed tags in all.
 	logcatScrubbedRe = regexp.MustCompile(`^(\d\d-\d\d) (\d\d:\d\d:\d\d\.\d{3}) +(\d+) +(\d+) ([VDIWEF]) (\S+) ?(.*)$`)
 )
 

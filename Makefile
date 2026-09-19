@@ -5,7 +5,12 @@ PKG     := ./cmd/sift
 EXE     := $(if $(filter Windows_NT,$(OS)),.exe,)
 BIN     := bin/sift$(EXE)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -X main.version=$(VERSION)
+# The commit and its time, for Settings › About › Build. Stamped rather than
+# left to Go's vcs.* settings because the image's build context has no .git.
+COMMIT      ?= $(shell git rev-parse HEAD 2>/dev/null)
+COMMIT_TIME ?= $(shell git log -1 --format=%cI 2>/dev/null)
+WEBPKG  := github.com/Muath-Hamad/sift/internal/web
+LDFLAGS := -s -w -X main.version=$(VERSION) -X $(WEBPKG).buildCommit=$(COMMIT) -X $(WEBPKG).buildCommitTime=$(COMMIT_TIME)
 
 .PHONY: build test lint run image size clean css e2e shot
 
@@ -47,13 +52,15 @@ run:
 	@set -a; [ -f .env ] && . ./.env; set +a; $(GO) run $(PKG)
 
 image:
-	docker build --build-arg VERSION=$(VERSION) -t sift:dev -t sift:latest .
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg COMMIT_TIME=$(COMMIT_TIME) -t sift:dev -t sift:latest .
 
-# Prints binary size, and image size if `make image` has been run.
+# Prints binary size, and image size if `make image` has been run, in
+# bytes and in decimal megabytes (1 MB = 1 000 000 bytes, the unit of the
+# ≤ 20 MB image budget and of docs/PERF.md) — never MiB labelled MB.
 size: build
-	@ls -l $(BIN) | awk '{printf "binary: %.1f MB\n", $$5/1048576}'
+	@ls -l $(BIN) | awk '{printf "binary: %d bytes = %.2f MB (1 MB = 1000000 bytes)\n", $$5, $$5/1000000}'
 	@sz=$$(docker image inspect sift:dev --format '{{.Size}}' 2>/dev/null); \
-	 if [ -n "$$sz" ]; then echo "$$sz" | awk '{printf "image:  %.1f MB\n", $$1/1048576}'; else echo "image:  not built yet (make image)"; fi
+	 if [ -n "$$sz" ]; then echo "$$sz" | awk '{printf "image:  %d bytes = %.2f MB (1 MB = 1000000 bytes)\n", $$1, $$1/1000000}'; else echo "image:  not built yet (make image)"; fi
 
 # Drives the real UI in a headless Chrome/Edge against an in-process
 # server. Skips itself with one sentence when no browser is installed;

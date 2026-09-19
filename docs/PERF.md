@@ -13,8 +13,22 @@ Measured 2026-09-08 on the owner's development Mac (Apple silicon, macOS 26.6, G
 | Timeline (1 000 submissions) | ≤ 50 ms | **1 ms** median in every shape: upload and content mode, all time, 90 days, 7 days by hour | `TestAnalysisPageBudget` on the `testdata/gen` dataset (1 000 submissions, 189 162 signatures, 198 537 occurrences) |
 | Analysis page | ≤ 300 ms | **138 ms** default (last 30 days), 189 ms all time, 191 ms by occurrences, 213 ms with muted shown, 98 ms filtered by version, 128 ms by device; signature page 4 ms | `TestAnalysisPageBudget` |
 | Idle RSS after 10 minutes | ≤ 30 MB | **21.8 MB** after 11 minutes serving nothing (fresh data dir, two workers) | `ps -o rss` on the running binary |
-| Image size | ≤ 20 MB | binary **13.6 MB** (static, `-s -w`); image **not measured here** — the base layers (`golang:1-alpine`, `gcr.io/distroless/static:nonroot`) could not be pulled from this machine's network, so `make image` timed out twice. The image is the binary plus distroless static (~2 MB), so it lands near 16 MB; to be confirmed with `make image && make size` on a machine that reaches the registries | `make size` |
+| Image size | ≤ 20 MB | binary **13.6 MB** (static, `-s -w`) on the Mac. Measured 2026-09-19 (below): Linux binary **14,680,224 B**, image **17,051,862 B** (17.05 MB) — inside the budget | `make size` |
 | Upload of 100 × 3 MB zips | no per-file failure due to memory | not a timed budget; each upload streams to a temp file under the size cap and parses on the worker pool, and the 15 MB runs above show the per-file cost | — |
+
+## Re-measured 2026-09-19 (v1 acceptance: the container, and Windows)
+
+The acceptance screening ran the release image under Docker Desktop and the binary on Windows 11, and measured again:
+
+| Operation | Budget (§17) | Measured 2026-09-19 |
+|---|---|---|
+| Image size | ≤ 20 MB | **17,051,862 B** (17.05 MB, decimal); the Linux binary inside it **14,680,224 B** |
+| Idle RSS | ≤ 30 MB | **18.1 MB** |
+| Ingest a 15 MB log, upload → ready | ≤ 3 s | **1.5–1.8 s** |
+| Analysis page, 1,000 submissions | ≤ 300 ms | **191 ms** p95 |
+| In-file regex search, pathological pattern | ≤ 150 ms | **366 ms** worst case — a documented miss: Go's regexp is linear-time, so it never hangs, and ordinary queries stay ≤ 12 ms (`docs/DECISIONS.md`, 2026-09-19) |
+
+`make size` prints bytes and decimal megabytes (1 MB = 1,000,000 bytes), the unit of the image budget; before 2026-09-19 it printed MiB labelled "MB".
 
 ## Reading the memory numbers
 

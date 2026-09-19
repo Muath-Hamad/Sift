@@ -146,3 +146,30 @@ func TestRunRefusesAnAddressItCannotBind(t *testing.T) {
 		t.Errorf("run = %v, want the listen sentence", err)
 	}
 }
+
+// TestRunRefusesADataDirectoryItCannotWrite pins 8.6 (SIF-82): a database
+// restored read-only (another owner in the container) stops startup with
+// the sentence naming the file and the fix, before SQLite ever sees it.
+func TestRunRefusesADataDirectoryItCannotWrite(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(dir, "app.db")
+	if err := os.WriteFile(db, nil, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(db, 0o600) }()
+	if f, err := os.OpenFile(db, os.O_WRONLY, 0); err == nil {
+		_ = f.Close()
+		t.Skip("this user can write a read-only file (root?), so the case cannot be expressed here")
+	}
+	cfg := config.Defaults
+	cfg.DataDir = dir
+	cfg.Bind, cfg.Port = "127.0.0.1", 0
+	cfg.AdminPassword = "smoke-test"
+	err := run(context.Background(), cfg, nil)
+	if err == nil || !strings.Contains(err.Error(), "the data directory is not writable: the file "+db) {
+		t.Errorf("run = %v, want the not-writable sentence naming %s", err, db)
+	}
+}

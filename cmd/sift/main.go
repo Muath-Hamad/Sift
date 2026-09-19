@@ -66,6 +66,11 @@ func run(ctx context.Context, cfg config.Config, ready func(addr string)) error 
 	if err != nil {
 		return err
 	}
+	// A restored data directory owned by another user must stop here with
+	// the fix in one sentence, not as SQLite's readonly error later (8.6).
+	if err := dataDir.CheckWritable(); err != nil {
+		return err
+	}
 	// Housekeeping (7.3): DATA_DIR/tmp is upload staging and nothing in it
 	// outlives the process that wrote it (§4), so startup empties it. It
 	// belongs here rather than in files.New or ingest.Start because only

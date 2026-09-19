@@ -17,7 +17,7 @@ These are product requirements, not preferences.
 3. **No build step for the frontend.** htmx + hand-written vanilla JS + hand-written CSS. No npm, no bundler, no TypeScript, no framework. htmx is vendored as a single file in the repo.
 4. **Offline.** The service must work with no network access. No CDN links, no font services, no external API calls, no telemetry. Fonts are system fonts.
 5. **SQLite only.** `modernc.org/sqlite` (pure Go). One database file. No second datastore, no second container.
-6. **Single admin.** One password from an environment variable. Session cookie. No user table, no registration, no roles.
+6. **Single admin, optional read-only viewers.** One admin password from an environment variable; the admin alone adds, changes and deletes. `SIFT_VIEWER_ACCESS` may open reading to viewers — anyone on the network (`open`) or whoever knows `SIFT_VIEWER_PASSWORD` (`password`) — who read everything and change nothing (task 1.2, SIF-74; README "Who can see what"). Session cookie that records which of the two it is. No user table, no registration, no roles beyond admin and viewer.
 7. **Raw logs are never mutated.** The uploaded file is stored byte-for-byte. Everything derived from it lives in the database or in sidecar index files and can be regenerated from the raw file.
 8. **Privacy shapes are respected.** Logs arrive pre-scrubbed (`+*********65`, `j...@...`, `***.com`, `********-****-****-****-**********7c`). Never attempt to reconstruct, guess, or "clean up" scrubbed values.
 

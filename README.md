@@ -9,6 +9,8 @@ cp .env.example .env        # set SIFT_ADMIN_PASSWORD
 docker compose up           # then open http://localhost:8080
 ```
 
+To publish on another host port, set `SIFT_PORT` in `.env` (say `9401`, then open `http://localhost:9401`); compose maps it to 8080 inside the container, where Sift always listens.
+
 From source: `make build && SIFT_ADMIN_PASSWORD=… ./bin/sift` (or `make run` with a `.env`). The service refuses to start without a password and says so. Data lives under `SIFT_DATA_DIR` (`/data` in the container, a named volume in compose): `app.db` and one directory per submission under `files/`.
 
 ## What you upload
@@ -28,13 +30,15 @@ Two fixtures show the shape of each: `testdata/android/mock-submission.zip` and 
 
 Every entry gets a signature (its message with ids, numbers and scrubbed values replaced by tokens), so the analysis page can say how often a problem recurs, on how many devices, and from which version. On top of that, built-in rules turn the shapes that matter into events with a severity: crashes, ANRs and blocked threads on Android; uncaught exceptions, assertion failures, decryption and message-processing failures and websocket storms on iOS; exceptions with a stack and error lines on both. Each rule only ever runs on its own platform's logs. The Rules page lets you switch a built-in off, clone it, or add your own; *Apply to existing submissions* rescans.
 
+A rescan — *Apply to existing submissions* on the Rules page, *Rescan all* on Settings, or *Rescan* on one submission — re-creates that submission's events: dismissals and their notes are cleared, so a dismissed event comes back undismissed. Mutes stay, because a mute belongs to the signature, not the event. Each of the three buttons says so beside it.
+
 ## Environment
 
 One binary, one container, one database, whichever platforms the reports come from.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SIFT_PORT` | `8080` | Listen port |
+| `SIFT_PORT` | `8080` | Run directly: the listen port. Under compose: the port on the host; inside the container Sift always listens on 8080, whatever `.env` says |
 | `SIFT_BIND` | `0.0.0.0` | Listen address |
 | `SIFT_DATA_DIR` | `/data` | Database + files |
 | `SIFT_ADMIN_PASSWORD` | *(required)* | Plain password or `bcrypt:` prefixed hash |
@@ -50,17 +54,70 @@ One binary, one container, one database, whichever platforms the reports come fr
 
 ## Who can see what
 
-There are two kinds of visitor. The **admin** signs in with `SIFT_ADMIN_PASSWORD` and can do everything: upload, delete, rescan, dismiss events, mute signatures, edit rules, read the settings. A **viewer** can read everything a report has to say — the list, the timeline, every submission page and tab, the search, the download, the analysis and signature pages — and change nothing; the page shows no upload box, no Delete, no Rescan, no Rules or Settings, and a *Sign in* link for the admin. `SIFT_VIEWER_ACCESS` decides who counts as a viewer: nobody (`admin`, the default: every page needs the admin login), anyone who reaches the service (`open`, for a trusted network), or whoever knows `SIFT_VIEWER_PASSWORD` (`password`; the admin password works on the same sign-in page and opens everything). Whatever the mode, a write without the admin's session is refused.
+There are two kinds of visitor. The **admin** signs in with `SIFT_ADMIN_PASSWORD` and can do everything: upload, delete, rescan, dismiss events, mute signatures, edit rules, read the settings. A **viewer** can read everything a report has to say — the list, the timeline, every submission page and tab, the search, the download, the analysis and signature pages — and change nothing; the page shows no upload box, no Delete, no Rescan, no Rules or Settings, and a *Sign in* link for the admin. `SIFT_VIEWER_ACCESS` decides who counts as a viewer: nobody (`admin`, the default: every page needs the admin login), anyone who reaches the service (`open`, for a trusted network), or whoever knows `SIFT_VIEWER_PASSWORD` (`password`; the admin password works on the same sign-in page and opens everything). Whatever the mode, a write without the admin's session is refused. For a team, `password` is the recommended mode: the logs still carry internal host names and key ids, which `open` shows to anyone on the network.
 
 Sign-in attempts are limited per client address: five wrong passwords lock that address out for 15 minutes. Sift sees the address the connection comes from and deliberately ignores `X-Forwarded-For`, so behind NAT, a reverse proxy or Docker Desktop's port forwarding every visitor arrives from one address and shares one allowance — five wrong passwords from anyone lock everyone, the admin included, out for 15 minutes. Wait it out, or restart the service to clear it.
 
 ## Operating it
 
-- **Back up**: stop the service and copy `SIFT_DATA_DIR` whole — `app.db` with its `-wal` and `-shm` files, and `files/`. That is everything.
-- **Restore**: put the copy back under the same path and start. Nothing else is configured anywhere.
-- **Delete**: a submission from its page (*Delete* removes its rows and its files), or everything by removing the data directory.
-- **Upgrade**: pull or rebuild the image and restart. Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once. *Rebuild missing indexes* there repairs a submission whose sidecar index went missing.
-- **Watch**: the Settings page shows the configuration the service is running with, the storage it uses and the version.
+Everything Sift keeps is in `SIFT_DATA_DIR`: `app.db` with its `-wal` and `-shm` files, and `files/`. Nothing else is configured anywhere. Sift must be able to write all of it; if it cannot, it refuses to start with a sentence naming the path and the fix.
+
+### With compose
+
+The data lives in the named volume `sift-data` (compose calls it `<project>_sift-data`, where the project is the directory name — `docker volume ls` shows it). The container runs as uid 65532, so every file in the volume must belong to that user.
+
+- **Back up**: stop, copy the volume out, start again.
+  ```sh
+  docker compose stop
+  docker compose cp sift:/data ./sift-backup
+  docker compose start
+  ```
+- **Restore**: stop, copy the backup into the volume *and give it to uid 65532* in one one-shot container (the Sift image has no shell, so a small one does it), then start. Skipping the `chown` leaves the files to root: Sift then cannot write its database and says so at start, and `restart: unless-stopped` retries forever.
+  ```sh
+  docker compose stop
+  docker run --rm -v <project>_sift-data:/data -v "$PWD/sift-backup:/backup:ro" alpine \
+    sh -c 'cp -a /backup/. /data/ && chown -R 65532:65532 /data'
+  docker compose start
+  ```
+- **Delete**: one submission from its page (*Delete* removes its rows and its files); everything with `docker compose down -v`, which removes the container and the volume.
+- **Upgrade**: `git pull`, then `make image && docker compose up -d` (`docker compose up -d --build` works too, but its image cannot name the commit on the Settings page). Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once (it clears dismissals, as above). A rescan re-reads events, not the header: if a release changed how the header card is parsed (device, OS, app version, feedback), those values stay as the older release read them until the report is uploaded again — delete it and upload it anew. *Rebuild missing indexes* repairs a submission whose sidecar index went missing.
+- **Keep the named volume.** Bind-mounting a host folder at `/data` works, but on Docker Desktop (Windows, macOS) it makes SQLite 20–40 times slower: the analysis page took 3.8–7.3 s on a bind mount against 123–181 ms on the named volume.
+- **Behind a TLS-inspecting proxy**: the first `docker compose up` builds the image and needs Docker Hub, `gcr.io` and `proxy.golang.org`. A proxy that re-signs TLS makes the builder's `go mod download` fail with `x509: certificate signed by unknown authority`. Build the binary on the host instead, whose Go trusts the machine's certificates, and put it in the release Dockerfile's final stage:
+  ```sh
+  mkdir -p dist/data
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/sift ./cmd/sift
+  docker build -t sift:latest -f- dist <<'EOF'
+  FROM gcr.io/distroless/static:nonroot
+  COPY sift /sift
+  COPY --chown=65532:65532 data /data
+  VOLUME ["/data"]
+  EXPOSE 8080
+  USER nonroot
+  ENTRYPOINT ["/sift"]
+  EOF
+  docker compose up -d --no-build
+  ```
+
+### Run directly
+
+- **Back up**: stop the service and copy `SIFT_DATA_DIR` whole.
+- **Restore**: put the copy back under the same path, owned by the user that runs Sift, and start.
+- **Delete**: a submission from its page, or everything by removing the data directory.
+- **Upgrade**: rebuild and restart; the same notes as under compose apply.
+
+### Password hashes in `.env`
+
+A `bcrypt:` hash is full of `$`, which compose and `make run` (`. ./.env`) both treat as the start of a variable. Put the value in single quotes and both pass it through untouched:
+
+```sh
+SIFT_ADMIN_PASSWORD='bcrypt:$2a$10$…'
+```
+
+Unquoted, the hash arrives mangled and Sift refuses to start.
+
+### Watch
+
+The Settings page shows the configuration the service is running with, the storage it uses and the version. Its *Build* row names the commit, the commit's time and the Go toolchain when the binary was built with `make build` or the image with `make image`, which stamp them; an image built by `docker compose up --build` has no `.git` to read and shows the toolchain alone.
 
 ## Working on it
 
