@@ -1,0 +1,95 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// composeService returns the lines of docker-compose.yml's sift service,
+// trimmed, without comments. compose itself cannot run under `make test`
+// and the repo takes no YAML dependency, so the checks are on lines.
+func composeService(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile("../../docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	in := false
+	for _, raw := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+		line := raw
+		if i := strings.Index(line, "#"); i >= 0 {
+			line = line[:i]
+		}
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		switch {
+		case indent == 2 && strings.TrimSpace(line) == "sift:":
+			in = true
+			continue
+		case indent <= 2:
+			in = false
+		}
+		if in {
+			out = append(out, strings.TrimSpace(line))
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("docker-compose.yml has no sift service")
+	}
+	return out
+}
+
+// TestComposeListensOn8080WhateverEnvSays pins 8.5 (SIF-81): SIFT_PORT in
+// .env picks the host port only. The container side of the mapping is
+// 8080, and an `environment` entry (which wins over env_file) keeps Sift
+// listening on 8080 inside, so the mapping and the listener always agree.
+func TestComposeListensOn8080WhateverEnvSays(t *testing.T) {
+	lines := composeService(t)
+	var ports, envFile bool
+	envOverride := false
+	for i, l := range lines {
+		switch {
+		case strings.HasPrefix(l, "ports:"):
+			ports = true
+			if !strings.Contains(l, `"${SIFT_PORT:-8080}:8080"`) {
+				t.Errorf("ports = %q, want the host port from SIFT_PORT mapped to 8080 in the container", l)
+			}
+		case strings.HasPrefix(l, "env_file:"):
+			envFile = true
+		case l == "environment:":
+			for _, e := range lines[i+1:] {
+				if e == `SIFT_PORT: "8080"` || e == `- SIFT_PORT=8080` {
+					envOverride = true
+				}
+				if strings.HasSuffix(e, ":") && !strings.Contains(e, " ") {
+					break // the next key of the service
+				}
+			}
+		}
+	}
+	if !ports {
+		t.Error("the sift service publishes no port")
+	}
+	if !envFile {
+		t.Error("the sift service no longer reads .env")
+	}
+	if !envOverride {
+		t.Error(`the sift service must set SIFT_PORT: "8080" under environment, so a SIFT_PORT in .env cannot move the listener`)
+	}
+}
+
+// TestDockerfileExposesTheComposePort keeps the image and compose on one
+// container port.
+func TestDockerfileExposesTheComposePort(t *testing.T) {
+	b, err := os.ReadFile("../../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "\nEXPOSE 8080") {
+		t.Error("the Dockerfile should EXPOSE 8080, the port compose maps to")
+	}
+}

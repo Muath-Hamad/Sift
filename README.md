@@ -9,6 +9,8 @@ cp .env.example .env        # set SIFT_ADMIN_PASSWORD
 docker compose up           # then open http://localhost:8080
 ```
 
+To publish on another host port, set `SIFT_PORT` in `.env` (say `9401`, then open `http://localhost:9401`); compose maps it to 8080 inside the container, where Sift always listens.
+
 From source: `make build && SIFT_ADMIN_PASSWORD=… ./bin/sift` (or `make run` with a `.env`). The service refuses to start without a password and says so. Data lives under `SIFT_DATA_DIR` (`/data` in the container, a named volume in compose): `app.db` and one directory per submission under `files/`.
 
 ## What you upload
@@ -34,7 +36,7 @@ One binary, one container, one database, whichever platforms the reports come fr
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SIFT_PORT` | `8080` | Listen port |
+| `SIFT_PORT` | `8080` | Run directly: the listen port. Under compose: the port on the host; inside the container Sift always listens on 8080, whatever `.env` says |
 | `SIFT_BIND` | `0.0.0.0` | Listen address |
 | `SIFT_DATA_DIR` | `/data` | Database + files |
 | `SIFT_ADMIN_PASSWORD` | *(required)* | Plain password or `bcrypt:` prefixed hash |
