@@ -111,6 +111,31 @@ func TestEnvExampleQuotesBcryptHashes(t *testing.T) {
 	}
 }
 
+// TestBuildsStampTheCommit pins 8.9 (n25): both the Makefile and the
+// Dockerfile hand the commit and its time to internal/web through
+// -ldflags, because the image's build context has no .git; and `make
+// size` prints decimal megabytes, never MiB labelled "MB".
+func TestBuildsStampTheCommit(t *testing.T) {
+	for _, f := range []string{"../../Makefile", "../../Dockerfile"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"github.com/Muath-Hamad/sift/internal/web", ".buildCommit=", ".buildCommitTime="} {
+			if !strings.Contains(string(b), want) {
+				t.Errorf("%s does not stamp %s…", f, want)
+			}
+		}
+	}
+	mk, _ := os.ReadFile("../../Makefile")
+	if strings.Contains(string(mk), "1048576") || !strings.Contains(string(mk), "1 MB = 1000000 bytes") {
+		t.Error("make size should print decimal MB (1 MB = 1000000 bytes) and say so")
+	}
+	if !strings.Contains(string(mk), "--build-arg COMMIT=$(COMMIT) --build-arg COMMIT_TIME=$(COMMIT_TIME)") {
+		t.Error("make image should pass the commit and its time to the Dockerfile")
+	}
+}
+
 // TestDockerfileExposesTheComposePort keeps the image and compose on one
 // container port.
 func TestDockerfileExposesTheComposePort(t *testing.T) {

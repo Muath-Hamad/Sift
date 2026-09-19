@@ -424,6 +424,21 @@ func TestFoldLogcatMarkersAndContinuations(t *testing.T) {
 	if scrubbed != 56 {
 		t.Errorf("entries under the scrubbed ViewRootImpl tag = %d, want 56", scrubbed)
 	}
+	// 58 lines carry the scrubbed tag (anatomy §4, recounted 2026-09-19):
+	// the other 2 keep a ": " in the message and the ordinary grammar
+	// takes the text before it as their tag
+	var relayout []int
+	for _, e := range lc {
+		if strings.HasPrefix(e.Tag, "V...@...") && e.Tag != "V...@..." {
+			relayout = append(relayout, e.LineStart())
+			if e.Tag != "V...@... Relayout returned" || !strings.HasPrefix(e.Msg, "old=(0,0,1080,2400)") {
+				t.Errorf("scrubbed-tag line with a colon = tag %q msg %q", e.Tag, e.Msg)
+			}
+		}
+	}
+	if len(relayout) != 2 || relayout[0] != 553 || relayout[1] != 638 {
+		t.Errorf("scrubbed-tag lines the ordinary grammar takes = %v, want [553 638]", relayout)
+	}
 	if lc[0].Level != parse.LevelMarker || lc[0].Msg != "--------- beginning of main" || lc[0].LineStart() != 465 {
 		t.Errorf("first logcat entry = %+v", lc[0])
 	}

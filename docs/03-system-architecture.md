@@ -198,7 +198,7 @@ Signal does not control this section; it is `logcat -d` output, usually threadti
 - Year is absent: take from the SYSINFO anchor; if the resulting date is later than the anchor by more than a day, subtract one year (year rollover).
 - `F` level (fatal) is accepted and mapped to `E` with `fatal=1`.
 - Non-matching lines are continuations (native crash dumps, `chatty` collapses, arbitrary system output).
-- A threadtime head with no `: ` after the level is a line whose tag the app's scrubber ate (`ViewRootImpl@1a2b3c[MainActivity]:` → `V...@...`, anatomy §4, §8): its first token is the tag and the rest the message, so it keeps its own time and level instead of continuing the entry before it. 56 of the mock's 200 LOGCAT lines.
+- A threadtime head with no `: ` after the level is a line whose tag the app's scrubber ate (`ViewRootImpl@1a2b3c[MainActivity]:` → `V...@...`, anatomy §4, §8): its first token is the tag and the rest the message, so it keeps its own time and level instead of continuing the entry before it. 56 of the mock's 200 LOGCAT lines; 2 more carry a scrubbed tag but a `: ` later in the message, and the ordinary grammar takes them (anatomy §4) — 58 scrubbed tags in all.
 - Fallback section text `Failed to retrieve` → flag `logcat_missing`.
 
 ### 6.6 Entry folding
@@ -535,7 +535,7 @@ Not stored in SQLite: log lines, entries. They live in `log.txt` + `log.idx`.
 
 ## 10. HTTP surface
 
-All routes require a session except `GET /login`, `POST /login`, `GET /static/*`, `GET /healthz`. htmx requests are detected by `HX-Request: true` and receive fragments; the same URL without the header returns the full page. JSON endpoints live under `/api/`.
+Every route except `GET /login`, `POST /login`, `GET /static/*` and `GET /healthz` needs a session, and which session depends on the route (§11, task 1.2): a read — the pages, fragments and `/api/` reads a viewer is shown — passes with the admin's or a viewer's session, or with none at all when `SIFT_VIEWER_ACCESS=open`; every state-changing request, the Rules and Settings pages, the index rebuild and a delete confirmation need the admin's session. With the default `SIFT_VIEWER_ACCESS=admin` every route needs the admin's. htmx requests are detected by `HX-Request: true` and receive fragments; the same URL without the header returns the full page. JSON endpoints live under `/api/`.
 
 ### Pages and fragments
 

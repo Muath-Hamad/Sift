@@ -127,24 +127,34 @@ func (s *Server) rebuildIndexes(w http.ResponseWriter, r *http.Request) {
 	s.renderFragment(w, "rebuild-result", map[string]any{"Kind": kind, "Text": text})
 }
 
-// buildLine is the About table's build row: the day the binary was built,
-// the Go toolchain that built it, and the commit — as much of that as the
-// build actually stamped. `go run` stamps none of it and says so.
+// buildCommit and buildCommitTime are stamped at link time by `make build`
+// and the Dockerfile (-X …/internal/web.buildCommit=…, 8.9 n25): the
+// image's build context has no .git (.dockerignore), so Go's own vcs.*
+// stamp is empty there and the About row showed only the toolchain. The
+// time is the commit's (git log -1 --format=%cI), not the build's.
+var buildCommit, buildCommitTime string
+
+// buildLine is the About table's build row: the commit's date and time
+// (UTC), the Go toolchain that built the binary, and the commit's short
+// hash — as much of that as the build stamped. The -ldflags stamp wins;
+// without it Go's vcs.* build settings stand in (a plain `go build` in a
+// checkout); `go run` and `go test` stamp neither and show only the
+// toolchain.
 func buildLine() string {
-	var rev, when string
-	if info, ok := debug.ReadBuildInfo(); ok {
+	rev, when := buildCommit, buildCommitTime
+	if info, ok := debug.ReadBuildInfo(); ok && (rev == "" || when == "") {
 		for _, set := range info.Settings {
-			switch set.Key {
-			case "vcs.revision":
+			switch {
+			case set.Key == "vcs.revision" && rev == "":
 				rev = set.Value
-			case "vcs.time":
+			case set.Key == "vcs.time" && when == "":
 				when = set.Value
 			}
 		}
 	}
 	var parts []string
 	if t, err := time.Parse(time.RFC3339, when); err == nil {
-		parts = append(parts, t.UTC().Format("2006-01-02"))
+		parts = append(parts, t.UTC().Format("2006-01-02 15:04 UTC"))
 	}
 	parts = append(parts, runtime.Version())
 	if len(rev) > 7 {
