@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"regexp"
 	"strconv"
 	"testing"
 	"time"
@@ -62,15 +63,26 @@ func TestTimeline(t *testing.T) {
 	}
 
 	// hover the last column (today) → tooltip names a submission
+	// … but only after 300 ms (design spec §6): hidden at once and at 150 ms
+	var hiddenEarly bool
 	s.run(t, "hovering the last column", chromedp.Evaluate(`(() => {
 		const cols = document.querySelectorAll('#timeline .tl-col');
 		const c = cols[cols.length - 1];
 		const r = c.getBoundingClientRect();
 		c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width/2, clientY: r.top + 10 }));
-	})()`, nil))
+		const tt = document.querySelector('#timeline .tooltip');
+		const now = tt.hidden;
+		return new Promise((res) => setTimeout(() => res(now && tt.hidden), 150));
+	})()`, &hiddenEarly, awaitPromise))
+	if !hiddenEarly {
+		t.Error("the tooltip showed before 300 ms; design spec §6 delays it")
+	}
 	s.waitFor(t, "the tooltip", `(() => { const tt = document.querySelector('#timeline .tooltip'); return tt && !tt.hidden && /submission/.test(tt.textContent); })()`)
 
-	// click the last column: it selects that day and filters the list
+	// click the last column: it selects that day and filters the list,
+	// and the canvas keeps its day columns with a band over the day — it
+	// is not redrawn as that one day's hours (§7.2)
+	cols := s.num(t, `document.querySelectorAll('#timeline .tl-col').length`)
 	s.run(t, "clicking the last column", chromedp.Evaluate(`(() => {
 		const cols = document.querySelectorAll('#timeline .tl-col');
 		const c = cols[cols.length - 1];
@@ -85,6 +97,26 @@ func TestTimeline(t *testing.T) {
 	stage(t, s.tab, "selected")
 	// today's submission is clean (offset 0, severity index 0) and stays in the list
 	s.waitFor(t, "the list narrowed to the selected day", `document.querySelectorAll('#submissions-list tr[data-id]').length === 1`)
+	sameCanvas := `document.querySelectorAll('#timeline .tl-col').length === ` + strconv.Itoa(cols) +
+		` && document.querySelectorAll('#timeline .tl-col.sel').length === 1`
+	s.waitFor(t, "the canvas still draws the same day columns, one selected", sameCanvas)
+
+	// Shift+← extends the selection a day back (§11), Shift+→ shrinks it again
+	q := func(k string) string { return `new URLSearchParams(location.search).get('` + k + `')` }
+	day0From, day0To := s.str(t, q("from")), s.str(t, q("to"))
+	shiftKey := func(key string) chromedp.Action {
+		return chromedp.Evaluate(`document.querySelector('#timeline').dispatchEvent(new KeyboardEvent('keydown', { key: '`+key+`', shiftKey: true, bubbles: true }))`, nil)
+	}
+	s.run(t, "Shift+ArrowLeft", chromedp.Focus(`#timeline`, chromedp.ByQuery), shiftKey("ArrowLeft"))
+	s.waitFor(t, "the selection grew a day to the left",
+		`Number(`+q("from")+`) < `+day0From+` && `+q("to")+` === `+quote(day0To))
+	s.waitFor(t, "two day columns selected, same canvas",
+		`document.querySelectorAll('#timeline .tl-col').length === `+strconv.Itoa(cols)+
+			` && document.querySelectorAll('#timeline .tl-col.sel').length === 2`)
+	s.waitFor(t, "the list shows both days", `document.querySelectorAll('#submissions-list tr[data-id]').length === 2`)
+	s.run(t, "Shift+ArrowRight", shiftKey("ArrowRight"))
+	s.waitFor(t, "the selection shrank back to the day",
+		q("from")+` === `+quote(day0From)+` && `+q("to")+` === `+quote(day0To))
 
 	// keyboard: ArrowLeft on the focused canvas moves the selection a day back
 	fromBefore := s.str(t, `new URLSearchParams(location.search).get('from')`)
@@ -142,5 +174,33 @@ func TestTimelineLongRange(t *testing.T) {
 	s.run(t, "narrowing to a phone", chromedp.EmulateViewport(390, 800))
 	s.waitFor(t, "the canvas narrowed", `document.querySelector('#timeline').clientWidth < `+strconv.Itoa(before))
 	s.waitFor(t, "the newest column is still drawn at phone width", newestVisible)
+	s.waitFor(t, "no two axis labels overlap", `(() => {
+		const rs = Array.from(document.querySelectorAll('#timeline .tl-col .x')).filter((x) => !x.hidden).map((x) => x.getBoundingClientRect());
+		return rs.length >= 2 && rs.every((r, i) => i === 0 || r.left >= rs[i-1].right);
+	})()`)
 	stage(t, s.tab, "long-range-phone")
+}
+
+// TestTimelineSingleDay: "All" when every upload shares one day draws a
+// dated week of day columns with the busy day at the right edge, not one
+// hour-wide slab across the panel labelled "1" (8.21, n16).
+func TestTimelineSingleDay(t *testing.T) {
+	s := newSession(t)
+	s.login(t)
+	seedTimeline(t, s, 0, 0)
+
+	s.run(t, "opening All", chromedp.Navigate(s.URL+"/"))
+	s.waitFor(t, "seven day columns, the last one holding both uploads", `(() => {
+		const root = document.querySelector('#timeline');
+		const cols = root.querySelectorAll('.tl-col');
+		if (cols.length !== 7) return false;
+		const last = cols[cols.length - 1];
+		return last.querySelectorAll('i').length > 0 && last.getBoundingClientRect().width < root.clientWidth / 3;
+	})()`)
+	// the axis is dated: its first label names a month and a day
+	label := s.str(t, `document.querySelector('#timeline .tl-col .x').textContent`)
+	if !regexp.MustCompile(`\p{L}`).MatchString(label) || !regexp.MustCompile(`\d`).MatchString(label) {
+		t.Errorf("first axis label = %q, want a date such as \"Sep 13\"", label)
+	}
+	stage(t, s.tab, "single-day")
 }
