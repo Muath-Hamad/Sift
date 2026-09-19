@@ -174,3 +174,64 @@ func TestFindLogBySHA256(t *testing.T) {
 		t.Errorf("logs = %+v", logs)
 	}
 }
+
+// TestInterruptedAttemptsAreCounted is task 8.11's store half: every claim
+// counts, a finished parse or a retry resets the count, and a submission
+// left parsing after MaxAttempts claims is failed instead of requeued.
+func TestInterruptedAttemptsAreCounted(t *testing.T) {
+	ctx := context.Background()
+	db := openTemp(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"01A", "01B"} {
+		if err := db.InsertSubmission(ctx, NewSubmission{ID: id, UploadedAt: 1, OriginalName: id, ContainerType: "text", SHA256: "sha-" + id, Platform: "android"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	claim := func(id string) {
+		t.Helper()
+		if ok, err := db.Claim(ctx, id); err != nil || !ok {
+			t.Fatalf("claim %s = %v %v", id, ok, err)
+		}
+	}
+	attempts := func(id string) int {
+		t.Helper()
+		var n int
+		if err := db.r.QueryRowContext(ctx, `SELECT parse_attempts FROM submissions WHERE id = ?`, id).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// 01A is killed twice; 01B once
+	claim("01A")
+	claim("01B")
+	if ids, err := db.FailInterrupted(ctx, 2, "gave up."); err != nil || len(ids) != 0 {
+		t.Fatalf("FailInterrupted after one attempt = %v %v", ids, err)
+	}
+	if n, err := db.RequeueInterrupted(ctx); err != nil || n != 2 {
+		t.Fatalf("RequeueInterrupted = %d %v", n, err)
+	}
+	claim("01A")
+	if attempts("01A") != 2 {
+		t.Errorf("01A attempts = %d, want 2", attempts("01A"))
+	}
+	ids, err := db.FailInterrupted(ctx, 2, "gave up.")
+	if err != nil || len(ids) != 1 || ids[0] != "01A" {
+		t.Fatalf("FailInterrupted = %v %v", ids, err)
+	}
+	s, _ := db.GetSubmission(ctx, "01A")
+	if s.ParseStatus != "failed" || s.ParseError != "gave up." || attempts("01A") != 0 {
+		t.Errorf("01A = %q %q, %d attempts", s.ParseStatus, s.ParseError, attempts("01A"))
+	}
+
+	// a finished parse starts the count again
+	claim("01B")
+	if err := db.SetParseStatus(ctx, "01B", "ready", ""); err != nil {
+		t.Fatal(err)
+	}
+	if attempts("01B") != 0 {
+		t.Errorf("01B attempts after ready = %d", attempts("01B"))
+	}
+}

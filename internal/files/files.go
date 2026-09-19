@@ -174,7 +174,7 @@ func WriteAtomic(path string, r io.Reader) (n int64, err error) {
 		_ = os.Remove(tmpName)
 		return n, fmt.Errorf("close %s: %w", path, err)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := Rename(tmpName, path); err != nil {
 		_ = os.Remove(tmpName)
 		return n, fmt.Errorf("rename into %s: %w", path, err)
 	}

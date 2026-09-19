@@ -129,9 +129,12 @@ func (d *DB) FindBySHA256(ctx context.Context, sha string) (id string, uploadedA
 }
 
 // SetParseStatus moves a submission between queued, parsing, ready and
-// failed. parseError is stored for failed and cleared otherwise.
+// failed. parseError is stored for failed and cleared otherwise. Every
+// status but parsing ends the run of attempts (task 8.11): a parse that
+// finished, or a retry the admin asked for, starts the count again.
 func (d *DB) SetParseStatus(ctx context.Context, id, status, parseError string) error {
-	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = ?, parse_error = NULLIF(?, '') WHERE id = ?`, status, parseError, id)
+	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = ?, parse_error = NULLIF(?, ''),
+		parse_attempts = CASE WHEN ? = 'parsing' THEN parse_attempts ELSE 0 END WHERE id = ?`, status, parseError, status, id)
 	if err != nil {
 		return err
 	}
@@ -141,10 +144,35 @@ func (d *DB) SetParseStatus(ctx context.Context, id, status, parseError string) 
 	return nil
 }
 
-// Claim marks a queued submission as parsing. It returns false when the
-// row is not queued (someone else took it, or it does not exist).
+// ErrNotFailed is RequeueFailed's answer for a submission that exists but
+// is not failed: queued, parsing and ready ones have nothing to retry.
+var ErrNotFailed = errors.New("submission is not failed")
+
+// RequeueFailed puts a failed submission back in the queue with a fresh
+// count of attempts (task 8.12, n4). Only failed may be retried: a retry
+// of one mid-parse would start a second, concurrent parse of it. It
+// returns ErrNotFound or ErrNotFailed when nothing was requeued.
+func (d *DB) RequeueFailed(ctx context.Context, id string) error {
+	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = 'queued', parse_error = NULL, parse_attempts = 0
+		WHERE id = ? AND parse_status = 'failed'`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 1 {
+		return nil
+	}
+	if _, _, err := d.SubmissionStatus(ctx, id); err != nil {
+		return err
+	}
+	return ErrNotFailed
+}
+
+// Claim marks a queued submission as parsing and counts the attempt. It
+// returns false when the row is not queued (someone else took it, or it
+// does not exist).
 func (d *DB) Claim(ctx context.Context, id string) (bool, error) {
-	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = 'parsing', parse_error = NULL WHERE id = ? AND parse_status = 'queued'`, id)
+	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = 'parsing', parse_error = NULL, parse_attempts = parse_attempts + 1
+		WHERE id = ? AND parse_status = 'queued'`, id)
 	if err != nil {
 		return false, err
 	}
@@ -155,6 +183,29 @@ func (d *DB) Claim(ctx context.Context, id string) (bool, error) {
 // QueuedIDs lists submissions waiting to be parsed, oldest first.
 func (d *DB) QueuedIDs(ctx context.Context) ([]string, error) {
 	rows, err := d.r.QueryContext(ctx, `SELECT id FROM submissions WHERE parse_status = 'queued' ORDER BY uploaded_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// FailInterrupted marks failed, with sentence, every submission left
+// parsing by a stopped process that has already been attempted maxAttempts
+// times (task 8.11): a file that kills the process on every parse must not
+// be requeued forever. It returns the ids it failed; RequeueInterrupted
+// then requeues the rest.
+func (d *DB) FailInterrupted(ctx context.Context, maxAttempts int, sentence string) ([]string, error) {
+	rows, err := d.w.QueryContext(ctx, `UPDATE submissions SET parse_status = 'failed', parse_error = ?, parse_attempts = 0
+		WHERE parse_status = 'parsing' AND parse_attempts >= ? RETURNING id`, sentence, maxAttempts)
 	if err != nil {
 		return nil, err
 	}

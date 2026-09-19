@@ -1,7 +1,6 @@
 package android
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -32,7 +31,7 @@ func NewParser(opts Options) *Parser {
 }
 
 // ErrNoLogger is returned for a file with no LOGGER section.
-var ErrNoLogger = errors.New("The log has no LOGGER section.")
+var ErrNoLogger error = parse.Sentence("The log has no LOGGER section.")
 
 // Parse reads r once: prefix sections into the Report, LOGCAT and LOGGER
 // bodies through the folder to sink. Timestamps reach the sink naive (see
@@ -92,7 +91,7 @@ func (p *Parser) Parse(r io.Reader, sink parse.EntrySink) (*parse.Report, error)
 
 	lines, err := split(r, splitEvents{Section: st.section, Body: body})
 	if err != nil {
-		return nil, fmt.Errorf("Could not read the log: %v", err)
+		return nil, fmt.Errorf("read the log: %w", err)
 	}
 	if err := logcat.flush(); err != nil {
 		return nil, err
@@ -106,11 +105,17 @@ func (p *Parser) Parse(r io.Reader, sink parse.EntrySink) (*parse.Report, error)
 
 	// §6.7: the offset from the anchor and the last LOGGER line, else from
 	// the zone token, else UTC with a flag.
+	// An anchor offset outside every real zone (a log that ends long before
+	// or after its export) is no offset at all (task 8.12, n23): the zone
+	// token decides, or the time stays unresolved.
 	offset := 0
-	switch {
-	case rep.Fields.SysinfoTime != 0 && last != 0:
-		offset = resolveOffset(rep.Fields.SysinfoTime, last)
-	default:
+	anchored := false
+	if rep.Fields.SysinfoTime != 0 && last != 0 {
+		if off := resolveOffset(rep.Fields.SysinfoTime, last); plausibleOffset(off) {
+			offset, anchored = off, true
+		}
+	}
+	if !anchored {
 		if off, ok := abbrevOffset(zoneAbbrev(lastTS)); ok {
 			offset = off
 		} else {

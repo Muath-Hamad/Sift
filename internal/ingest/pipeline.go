@@ -60,6 +60,20 @@ func New(db *store.DB, dir *files.Dir, reg *parse.Registry, workers int, maxUplo
 // the workers until Stop.
 func (p *Pipeline) Start(ctx context.Context) error {
 	ctx, p.stop = context.WithCancel(ctx)
+	// a submission a stopped process was parsing is requeued — unless it
+	// has stopped the process every time it was tried (task 8.11)
+	failed, err := p.DB.FailInterrupted(ctx, MaxParseAttempts, msgCrashLoop)
+	if err != nil {
+		return fmt.Errorf("fail repeatedly interrupted submissions: %w", err)
+	}
+	for _, id := range failed {
+		slog.Error("gave up on a submission that interrupted every parse", "id", id, "attempts", MaxParseAttempts)
+	}
+	if n, err := p.SweepOrphans(ctx); err != nil {
+		slog.Warn("could not sweep submission directories without a row", "err", err)
+	} else if n > 0 {
+		slog.Info("removed submission directories without a row", "count", n)
+	}
 	if n, err := p.DB.RequeueInterrupted(ctx); err != nil {
 		return fmt.Errorf("requeue interrupted submissions: %w", err)
 	} else if n > 0 {
@@ -91,6 +105,40 @@ func (p *Pipeline) Start(ctx context.Context) error {
 
 	p.Wake()
 	return nil
+}
+
+// SweepOrphans removes every files/<id>/ directory the database has no
+// row for (task 8.12, n37): Receive files the log before it inserts the
+// row, and deletion removes the row before the files, so a process killed
+// between the two leaves a directory nothing will ever show or delete. It
+// runs from Start, before the listener takes uploads, and logs each one.
+func (p *Pipeline) SweepOrphans(ctx context.Context) (int, error) {
+	entries, err := os.ReadDir(p.Files.FilesDir())
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	var errs []error
+	for _, e := range entries {
+		id := e.Name()
+		if !e.IsDir() || !files.ValidULID(id) {
+			continue // not ours to judge
+		}
+		_, _, serr := p.DB.SubmissionStatus(ctx, id)
+		if !errors.Is(serr, store.ErrNotFound) {
+			if serr != nil {
+				errs = append(errs, serr)
+			}
+			continue
+		}
+		if rerr := p.Files.Remove(id); rerr != nil {
+			errs = append(errs, rerr)
+			continue
+		}
+		slog.Warn("removed a submission directory with no database row", "id", id)
+		removed++
+	}
+	return removed, errors.Join(errs...)
 }
 
 // VerifyIndexes checks every ready submission's sidecar and rebuilds the
@@ -138,6 +186,14 @@ func (p *Pipeline) VerifyIndexes(ctx context.Context) (checked, rebuilt int, err
 	return checked, rebuilt, err
 }
 
+// MaxParseAttempts is how many times a submission may be found mid-parse
+// at startup before it is marked failed instead of requeued (task 8.11).
+const MaxParseAttempts = 2
+
+// msgCrashLoop is the sentence a submission gets when it was being parsed
+// every time the service stopped.
+const msgCrashLoop = "Parsing this log stopped the service twice, so Sift gave up on it. The file may be malformed or too large to parse; the server log has the details. Retry to try once more."
+
 // Stop lets running jobs finish (bounded by ctx) and returns.
 func (p *Pipeline) Stop(ctx context.Context) {
 	if p.stop != nil {
@@ -184,6 +240,7 @@ type SkippedLog struct {
 // on any failure the staging files are removed and Err says why.
 func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receipt {
 	rc := Receipt{Name: name}
+	defer logReceipt(&rc)
 	tmpUpload := filepath.Join(p.Files.TmpDir(), files.NewULID()+"-upload")
 	defer os.Remove(tmpUpload)
 
@@ -191,9 +248,9 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	if limit <= 0 {
 		limit = 64 << 20
 	}
-	n, err := files.WriteAtomic(tmpUpload, io.LimitReader(r, limit+1))
+	n, err := files.WriteAtomic(tmpUpload, tagReads{io.LimitReader(r, limit+1)})
 	if err != nil {
-		rc.Err = fmt.Errorf("Could not store the upload: %v", err)
+		rc.Err = copyError(err, msgUploadCut, msgUploadDisk)
 		return rc
 	}
 	if n > limit {
@@ -203,7 +260,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 
 	res, err := Extract(tmpUpload, p.Registry, p.Limits)
 	if err != nil {
-		rc.Err = err
+		rc.Err = explain(err, msgUnreadable)
 		return rc
 	}
 	defer res.Close()
@@ -215,14 +272,14 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	// member by member first, so the file holds only the new ones; a lone
 	// log is hashed while it is written, as before, and checked after.
 	kept := res.Members
-	skipped := map[string]store.NewLog{} // by member name
+	skipped := map[string]store.NewLog{} // by member path: two folders may hold the same name (n2)
 	if len(res.Members) > 1 {
 		kept = kept[:0:0]
 		seen := map[string]bool{}
 		for _, m := range res.Members {
 			sha, size, err := hashMember(m)
 			if err != nil {
-				rc.Err = fmt.Errorf("Could not read %s: %v", m.Name, err)
+				rc.Err = explain(err, fmt.Sprintf("Could not read %s inside the zip; it is damaged or incomplete. Export the report again and upload it.", m.Name))
 				return rc
 			}
 			var holder store.LogHolder
@@ -231,12 +288,12 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 			} else if h, err := p.DB.FindLogBySHA256(ctx, sha); err == nil {
 				holder = h
 			} else if !errors.Is(err, store.ErrNotFound) {
-				rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+				rc.Err = sentence(msgDupCheck, err)
 				return rc
 			}
 			seen[sha] = true
 			if holder.SubmissionID != "" {
-				skipped[m.Name] = store.NewLog{Name: m.Name, SHA256: sha, SizeBytes: size, DuplicateOf: holder.SubmissionID}
+				skipped[m.Path] = store.NewLog{Name: m.Name, SHA256: sha, SizeBytes: size, DuplicateOf: holder.SubmissionID}
 				rc.Skipped = append(rc.Skipped, SkippedLog{Name: m.Name, Of: holder.SubmissionID, At: holder.UploadedAt})
 				continue
 			}
@@ -255,13 +312,10 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	defer os.Remove(tmpLog)
 	h := sha256.New()
 	cat := newConcat(kept, filepath.Base(name), len(res.Members) > 1)
-	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(cat, h))
+	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(tagReads{cat}, h))
 	_ = cat.Close()
 	if err != nil {
-		rc.Err = errors.New(strings.TrimSpace(err.Error()))
-		if !strings.HasPrefix(rc.Err.Error(), "The ") {
-			rc.Err = fmt.Errorf("Could not extract the log: %v", err)
-		}
+		rc.Err = copyError(err, msgDamaged, msgLogDisk)
 		return rc
 	}
 	sha := hex.EncodeToString(h.Sum(nil))
@@ -271,7 +325,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 			rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, holder.SubmissionID, holder.UploadedAt
 			return rc
 		} else if !errors.Is(err, store.ErrNotFound) {
-			rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+			rc.Err = sentence(msgDupCheck, err)
 			return rc
 		}
 	}
@@ -279,7 +333,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, dupID, at
 		return rc
 	} else if !errors.Is(err, store.ErrNotFound) {
-		rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+		rc.Err = sentence(msgDupCheck, err)
 		return rc
 	}
 
@@ -288,7 +342,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	var logs []store.NewLog
 	written := cat.Logs()
 	for _, m := range res.Members {
-		if l, ok := skipped[m.Name]; ok {
+		if l, ok := skipped[m.Path]; ok {
 			logs = append(logs, l)
 			continue
 		}
@@ -296,29 +350,29 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	}
 	dir, err := p.Files.SubmissionDir(id)
 	if err != nil {
-		rc.Err = err
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		rc.Err = fmt.Errorf("Could not create the submission directory: %v", err)
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	cleanup := func() { _ = p.Files.Remove(id) }
 
-	if err := os.Rename(tmpLog, filepath.Join(dir, "log.txt")); err != nil {
+	if err := files.Rename(tmpLog, filepath.Join(dir, "log.txt")); err != nil {
 		cleanup()
-		rc.Err = fmt.Errorf("Could not file the log: %v", err)
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	if err := fileUpload(res, tmpUpload, filepath.Join(dir, "original."+originalExt(res.Container))); err != nil {
 		cleanup()
-		rc.Err = fmt.Errorf("Could not file the upload: %v", err)
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	if res.Message != "" {
 		if _, err := files.WriteAtomic(filepath.Join(dir, "message.txt"), strings.NewReader(res.Message)); err != nil {
 			cleanup()
-			rc.Err = fmt.Errorf("Could not file the message: %v", err)
+			rc.Err = sentence(msgFileDisk, err)
 			return rc
 		}
 	}
@@ -345,7 +399,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 				return rc
 			}
 		}
-		rc.Err = fmt.Errorf("Could not record the submission: %v", err)
+		rc.Err = sentence("Could not record the submission in the database. Try the upload again; the server log has the details.", err)
 		return rc
 	}
 	rc.ID = id
@@ -359,7 +413,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 // still open, so the extractor's hold is released first (task 8.1).
 func fileUpload(res *Result, staged, dest string) error {
 	_ = res.Close()
-	return os.Rename(staged, dest)
+	return files.Rename(staged, dest)
 }
 
 func originalExt(c Container) string {
@@ -373,9 +427,10 @@ func originalExt(c Container) string {
 	}
 }
 
-// Retry requeues a failed submission.
+// Retry requeues a failed submission; any other status is
+// store.ErrNotFailed (task 8.12, n4).
 func (p *Pipeline) Retry(ctx context.Context, id string) error {
-	if err := p.DB.SetParseStatus(ctx, id, "queued", ""); err != nil {
+	if err := p.DB.RequeueFailed(ctx, id); err != nil {
 		return err
 	}
 	p.enqueue(id)
@@ -438,7 +493,6 @@ func (p *Pipeline) tryProcess(ctx context.Context, id string) bool {
 	status := "ready"
 	if err := p.process(ctx, id); err != nil {
 		status = "failed"
-		slog.Warn("parse failed", "id", id, "err", err)
 		if serr := p.DB.SetParseStatus(context.WithoutCancel(ctx), id, "failed", err.Error()); serr != nil {
 			slog.Error("record failure", "id", id, "err", serr)
 		}
@@ -452,56 +506,113 @@ func (p *Pipeline) tryProcess(ctx context.Context, id string) bool {
 // process parses files/<id>/log.txt into log.idx and the database. Any
 // error is a sentence for the admin; the raw files stay where they are.
 func (p *Pipeline) process(ctx context.Context, id string) (err error) {
+	var name string
 	defer func() {
 		if r := recover(); r != nil {
 			slog.Error("parser panic", "id", id, "panic", r, "stack", string(debug.Stack()))
-			err = fmt.Errorf("The parser crashed on this file: %v", r)
+			err = sentence("The parser crashed on this file. The server log has the details; please report it.", fmt.Errorf("panic: %v", r))
+		}
+		if err != nil {
+			// one line per failed parse: the sentence the admin reads and
+			// the raw error behind it (task 8.10)
+			slog.Warn("parse failed", "id", id, "name", name, "reason", err.Error(), "err", Cause(err))
 		}
 	}()
 	sub, err := p.DB.GetSubmission(ctx, id)
 	if err != nil {
-		return fmt.Errorf("Could not load the submission: %v", err)
+		return sentence("Could not load the submission from the database. Retry it; the server log has the details.", err)
 	}
+	name = sub.OriginalName
 	parser, ok := p.Registry.Parser(parse.Platform(sub.Platform))
 	if !ok {
 		return fmt.Errorf("No parser is registered for platform %q.", sub.Platform)
 	}
 	dir, err := p.Files.SubmissionDir(id)
 	if err != nil {
-		return err
+		return sentence("The submission id is not valid, so its files cannot be found.", err)
 	}
 	f, err := os.Open(filepath.Join(dir, "log.txt"))
 	if err != nil {
-		return fmt.Errorf("The log file is missing from disk: %v", err)
+		return sentence("The log file is missing from the data directory. Delete this submission and upload the report again.", err)
 	}
 	defer f.Close()
 
 	start := time.Now()
 	w, err := files.NewIndexWriter(filepath.Join(dir, "log.idx"))
 	if err != nil {
-		return fmt.Errorf("Could not create the index: %v", err)
+		return sentence(msgIndexDisk, err)
 	}
 	rep, err := parser.Parse(f, w)
 	if err != nil {
 		w.Abort()
-		return err
+		return parseError(err)
+	}
+	if err := p.inheritHeader(ctx, id, rep); err != nil {
+		w.Abort()
+		return sentence("Could not read the earlier submission this report shares a log with. Retry it; the server log has the details.", err)
 	}
 	if err := w.Finish(rep.UTCOffsetMin); err != nil {
-		return fmt.Errorf("Could not write the index: %v", err)
+		return sentence(msgIndexDisk, err)
 	}
 	if err := p.DB.StoreReport(ctx, id, rep); err != nil {
-		return fmt.Errorf("Could not store the parsed report: %v", err)
+		return sentence("Could not store the parsed report in the database. Retry it; the server log has the details.", err)
 	}
 	if p.Analyzer != nil {
 		if err := p.Analyzer.Analyze(ctx, id); err != nil {
-			return fmt.Errorf("The log parsed, but analysis failed: %v", err)
+			return sentence("The log parsed, but analysis failed. Retry it; the server log has the details.", err)
 		}
 	}
 	// ready only now: a reader that sees ready must also see the events
 	if err := p.DB.SetParseStatus(ctx, id, "ready", ""); err != nil {
-		return fmt.Errorf("Could not mark the submission ready: %v", err)
+		return sentence("Could not mark the submission ready in the database. Retry it; the server log has the details.", err)
 	}
 	slog.Info("parsed", "id", id, "lines", rep.LineCount, "entries", rep.EntryCount, "warnings", len(rep.Warnings), "offset_min", rep.UTCOffsetMin, "took", time.Since(start).Round(time.Millisecond))
+	return nil
+}
+
+// inheritHeader fills the device and app fields a parse found nothing for
+// from the submission that holds one of this report's skipped logs (task
+// 8.12, n20). A report whose already-stored member carried the launch
+// block — the only header an iOS log has — would otherwise list as
+// "Unknown device": its header is in the log that was left out. Members
+// are tried in upload order and only empty fields are filled.
+func (p *Pipeline) inheritHeader(ctx context.Context, id string, rep *parse.Report) error {
+	f := &rep.Fields
+	if f.Model != "" || f.OSVersion != "" {
+		return nil
+	}
+	logs, err := p.DB.LogsFor(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, l := range logs {
+		if l.DuplicateOf == "" || l.DuplicateOf == id {
+			continue
+		}
+		h, err := p.DB.GetSubmission(ctx, l.DuplicateOf)
+		if errors.Is(err, store.ErrNotFound) {
+			continue // deleted since
+		}
+		if err != nil {
+			return err
+		}
+		if h.Model == "" && h.OSVersion == "" {
+			continue
+		}
+		fill := func(dst *string, src string) {
+			if *dst == "" {
+				*dst = src
+			}
+		}
+		fill(&f.Manufacturer, h.Manufacturer)
+		fill(&f.Model, h.Model)
+		fill(&f.Product, h.Product)
+		fill(&f.OSVersion, h.OSVersion)
+		fill(&f.OSBuild, h.OSBuild)
+		fill(&f.AppVersion, h.AppVersion)
+		fill(&f.Locale, h.Locale)
+		return nil
+	}
 	return nil
 }
 

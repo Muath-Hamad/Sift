@@ -161,6 +161,36 @@ func (d *DB) DeleteSubmission(ctx context.Context, id string) error {
 	return tx.Commit()
 }
 
+// ReclaimSpace gives the disk back after large deletes (task 8.12, c11).
+// SQLite keeps the pages a delete frees for its own reuse, so the file
+// never shrinks; when more than a quarter of it (and at least 4 MB) is
+// free pages, VACUUM rewrites it compactly. It needs up to the database's
+// size again in free disk while it runs, and it runs at startup only,
+// before anything else holds the database. It reports whether it ran.
+func (d *DB) ReclaimSpace(ctx context.Context) (bool, error) {
+	var pages, free, pageSize int64
+	if err := d.w.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages); err != nil {
+		return false, err
+	}
+	if err := d.w.QueryRowContext(ctx, `PRAGMA freelist_count`).Scan(&free); err != nil {
+		return false, err
+	}
+	if err := d.w.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&pageSize); err != nil {
+		return false, err
+	}
+	if free*4 < pages || free*pageSize < reclaimMinBytes {
+		return false, nil
+	}
+	if _, err := d.w.ExecContext(ctx, `VACUUM`); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// reclaimMinBytes is the least free space worth a VACUUM; a variable so a
+// test can reclaim a small database.
+var reclaimMinBytes int64 = 4 << 20
+
 // SubmissionStatus is the cheap read the polling fragment uses.
 func (d *DB) SubmissionStatus(ctx context.Context, id string) (status, parseError string, err error) {
 	err = d.r.QueryRowContext(ctx, `SELECT parse_status, COALESCE(parse_error,'') FROM submissions WHERE id = ?`, id).Scan(&status, &parseError)
