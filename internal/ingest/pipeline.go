@@ -310,7 +310,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		rc.Err = fmt.Errorf("Could not file the log: %v", err)
 		return rc
 	}
-	if err := os.Rename(tmpUpload, filepath.Join(dir, "original."+originalExt(res.Container))); err != nil {
+	if err := fileUpload(res, tmpUpload, filepath.Join(dir, "original."+originalExt(res.Container))); err != nil {
 		cleanup()
 		rc.Err = fmt.Errorf("Could not file the upload: %v", err)
 		return rc
@@ -352,6 +352,14 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	slog.Info("submission received", "id", id, "name", rc.Name, "container", res.Container, "platform", res.Platform, "logs", len(res.Members), "skipped", len(rc.Skipped), "bytes", logSize)
 	p.enqueue(id)
 	return rc
+}
+
+// fileUpload moves the staged upload into its submission's directory. A zip
+// is read through an open file, and Windows refuses to rename a file that is
+// still open, so the extractor's hold is released first (task 8.1).
+func fileUpload(res *Result, staged, dest string) error {
+	_ = res.Close()
+	return os.Rename(staged, dest)
 }
 
 func originalExt(c Container) string {
