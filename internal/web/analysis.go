@@ -399,6 +399,20 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
 		},
 		F: v,
 	}
+	// The tags panel aggregates every occurrence in the window, the one
+	// query that scans them all (~220 ms at 1 000 submissions). It runs on
+	// its own reader connection while the rest of the page is read, so the
+	// page costs about the slowest query rather than their sum (task 8.24).
+	type tagsResult struct {
+		tags []store.TagStat
+		err  error
+	}
+	tagsCh := make(chan tagsResult, 1)
+	go func() {
+		t, err := db.TopTags(ctx, f, tagLimit)
+		tagsCh <- tagsResult{t, err}
+	}()
+
 	var err error
 	if p.Summary, err = db.Summary(ctx, f); err != nil {
 		s.fail(w, "Could not count the submissions in this range.", err)
@@ -426,10 +440,12 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
 		p.Exceptions = append(p.Exceptions, v.excRow(st))
 	}
 
-	if p.Tags, err = db.TopTags(ctx, f, tagLimit); err != nil {
-		s.fail(w, "Could not load the tags.", err)
+	tags := <-tagsCh
+	if tags.err != nil {
+		s.fail(w, "Could not load the tags.", tags.err)
 		return
 	}
+	p.Tags = tags.tags
 	versions, err := db.VersionTable(ctx, f)
 	if err != nil {
 		s.fail(w, "Could not load the version table.", err)
