@@ -6,6 +6,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -154,13 +155,44 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// safeNext keeps redirects on this site: a relative path only, never a
-// scheme or a protocol-relative URL.
+// safeNext keeps redirects on this site: a path that starts with exactly
+// one "/", with no scheme, no host, no control character anywhere and no
+// backslash in the path. Browsers turn "\" into "/" and drop TAB, so
+// "/\host" and "/<TAB>/host" would otherwise leave the site; the path is
+// checked again percent-decoded for the same reason. The query and the
+// fragment may hold a backslash (a regex search), never a control character.
 func safeNext(next string) string {
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\r\n") {
+	for _, r := range next {
+		if r < 0x20 || r == 0x7f {
+			return ""
+		}
+	}
+	path := next
+	if i := strings.IndexAny(path, "?#"); i >= 0 {
+		path = path[:i]
+	}
+	decoded, err := url.PathUnescape(path)
+	if err != nil || !sameSitePath(path) || !sameSitePath(decoded) {
+		return ""
+	}
+	u, err := url.Parse(next)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil {
 		return ""
 	}
 	return next
+}
+
+// sameSitePath reports whether path can only name a page on this site.
+func sameSitePath(path string) bool {
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.Contains(path, `\`) {
+		return false
+	}
+	for _, r := range path {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // clientIP is the peer address; there is no proxy in the expected deployment.
