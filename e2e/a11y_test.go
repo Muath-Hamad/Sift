@@ -25,7 +25,10 @@ func TestKeyboardReachesEverything(t *testing.T) {
 	} {
 		s.run(t, "opening "+page.name, chromedp.Navigate(s.URL+page.path))
 		s.waitSelector(t, page.name, "main, #viewer, table.table")
-		if page.path != "/" {
+		if page.path == "/" {
+			// the timeline draws after its fetch; list the controls once it has
+			s.waitFor(t, "the timeline to draw", `document.querySelector("#timeline .tl-col, #timeline .tl-empty") !== null`)
+		} else {
 			s.waitFor(t, "the viewer to render its rows", `document.querySelectorAll("#viewer .rows .row").length > 0`)
 		}
 		var want []string
@@ -107,8 +110,11 @@ func TestReducedMotionIsHonoured(t *testing.T) {
 	}
 }
 
-// controlKey names a control the way a person would find it again.
-const controlKey = `((a) => (a.tagName + "#" + (a.id || "") + "." + String(a.className || "").replace(/\s+/g, ".") + "[" + (a.getAttribute("aria-label") || a.name || "") + "]:" + (a.textContent || "").trim().slice(0, 24)))`
+// controlKey names a control the way a person would find it again. A
+// control with an id is named by it alone: its text can change while the
+// walk runs (the timeline draws its axis after a fetch), and a key that
+// includes live text never matches the one listed before (task 8.2).
+const controlKey = `((a) => a.id ? (a.tagName + "#" + a.id) : (a.tagName + "." + String(a.className || "").replace(/\s+/g, ".") + "[" + (a.getAttribute("aria-label") || a.name || "") + "]:" + (a.textContent || "").trim().slice(0, 24)))`
 
 // controlsExpr lists the visible controls in DOM order: links, buttons,
 // inputs, selects and anything with a tab stop, none disabled, none
