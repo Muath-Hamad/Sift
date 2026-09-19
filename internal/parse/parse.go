@@ -18,6 +18,15 @@ const (
 // ErrUnknownFormat is the sentence shown when no platform claims a file.
 var ErrUnknownFormat = errors.New("This file does not look like an Android or iOS debug log.")
 
+// Sentence is a parse failure already worded for the admin ("The log has
+// no LOGGER section."). A parser returns one for what is wrong with the
+// file itself; any other error it returns — a read failure, a sink that
+// could not write — is raw, and ingest words it before the admin sees it
+// (task 8.10).
+type Sentence string
+
+func (s Sentence) Error() string { return string(s) }
+
 // Parser turns one decompressed log into a Report plus a stream of
 // entries delivered to sink. It reads line by line and never holds the
 // whole file; the sink receives each entry exactly once, in file order.

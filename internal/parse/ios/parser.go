@@ -1,7 +1,6 @@
 package ios
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"path"
@@ -27,7 +26,7 @@ import (
 // and fall back to the submission's.
 
 // ErrNoEntries is the sentence for a file with no entry line at all.
-var ErrNoEntries = errors.New("The log has no entries.")
+var ErrNoEntries error = parse.Sentence("The log has no entries.")
 
 // versionKey is the launch-block row that names the running version.
 const versionKey = "currentAppReleaseVersion: "
@@ -76,7 +75,7 @@ func (p *Parser) Parse(r io.Reader, sink parse.EntrySink) (*parse.Report, error)
 	}
 	lines, err := split(r, splitEvents{Section: st.section, Body: body, File: file})
 	if err != nil {
-		return nil, fmt.Errorf("Could not read the log: %v", err)
+		return nil, fmt.Errorf("read the log: %w", err)
 	}
 	if err := f.flush(); err != nil {
 		return nil, err

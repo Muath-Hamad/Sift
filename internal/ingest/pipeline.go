@@ -184,6 +184,7 @@ type SkippedLog struct {
 // on any failure the staging files are removed and Err says why.
 func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receipt {
 	rc := Receipt{Name: name}
+	defer logReceipt(&rc)
 	tmpUpload := filepath.Join(p.Files.TmpDir(), files.NewULID()+"-upload")
 	defer os.Remove(tmpUpload)
 
@@ -191,9 +192,9 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	if limit <= 0 {
 		limit = 64 << 20
 	}
-	n, err := files.WriteAtomic(tmpUpload, io.LimitReader(r, limit+1))
+	n, err := files.WriteAtomic(tmpUpload, tagReads{io.LimitReader(r, limit+1)})
 	if err != nil {
-		rc.Err = fmt.Errorf("Could not store the upload: %v", err)
+		rc.Err = copyError(err, msgUploadCut, msgUploadDisk)
 		return rc
 	}
 	if n > limit {
@@ -203,7 +204,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 
 	res, err := Extract(tmpUpload, p.Registry, p.Limits)
 	if err != nil {
-		rc.Err = err
+		rc.Err = explain(err, msgUnreadable)
 		return rc
 	}
 	defer res.Close()
@@ -222,7 +223,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		for _, m := range res.Members {
 			sha, size, err := hashMember(m)
 			if err != nil {
-				rc.Err = fmt.Errorf("Could not read %s: %v", m.Name, err)
+				rc.Err = explain(err, fmt.Sprintf("Could not read %s inside the zip; it is damaged or incomplete. Export the report again and upload it.", m.Name))
 				return rc
 			}
 			var holder store.LogHolder
@@ -231,7 +232,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 			} else if h, err := p.DB.FindLogBySHA256(ctx, sha); err == nil {
 				holder = h
 			} else if !errors.Is(err, store.ErrNotFound) {
-				rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+				rc.Err = sentence(msgDupCheck, err)
 				return rc
 			}
 			seen[sha] = true
@@ -255,13 +256,10 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	defer os.Remove(tmpLog)
 	h := sha256.New()
 	cat := newConcat(kept, filepath.Base(name), len(res.Members) > 1)
-	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(cat, h))
+	logSize, err := files.WriteAtomic(tmpLog, io.TeeReader(tagReads{cat}, h))
 	_ = cat.Close()
 	if err != nil {
-		rc.Err = errors.New(strings.TrimSpace(err.Error()))
-		if !strings.HasPrefix(rc.Err.Error(), "The ") {
-			rc.Err = fmt.Errorf("Could not extract the log: %v", err)
-		}
+		rc.Err = copyError(err, msgDamaged, msgLogDisk)
 		return rc
 	}
 	sha := hex.EncodeToString(h.Sum(nil))
@@ -271,7 +269,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 			rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, holder.SubmissionID, holder.UploadedAt
 			return rc
 		} else if !errors.Is(err, store.ErrNotFound) {
-			rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+			rc.Err = sentence(msgDupCheck, err)
 			return rc
 		}
 	}
@@ -279,7 +277,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 		rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, dupID, at
 		return rc
 	} else if !errors.Is(err, store.ErrNotFound) {
-		rc.Err = fmt.Errorf("Could not check for duplicates: %v", err)
+		rc.Err = sentence(msgDupCheck, err)
 		return rc
 	}
 
@@ -296,29 +294,29 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	}
 	dir, err := p.Files.SubmissionDir(id)
 	if err != nil {
-		rc.Err = err
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		rc.Err = fmt.Errorf("Could not create the submission directory: %v", err)
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	cleanup := func() { _ = p.Files.Remove(id) }
 
-	if err := os.Rename(tmpLog, filepath.Join(dir, "log.txt")); err != nil {
+	if err := files.Rename(tmpLog, filepath.Join(dir, "log.txt")); err != nil {
 		cleanup()
-		rc.Err = fmt.Errorf("Could not file the log: %v", err)
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	if err := fileUpload(res, tmpUpload, filepath.Join(dir, "original."+originalExt(res.Container))); err != nil {
 		cleanup()
-		rc.Err = fmt.Errorf("Could not file the upload: %v", err)
+		rc.Err = sentence(msgFileDisk, err)
 		return rc
 	}
 	if res.Message != "" {
 		if _, err := files.WriteAtomic(filepath.Join(dir, "message.txt"), strings.NewReader(res.Message)); err != nil {
 			cleanup()
-			rc.Err = fmt.Errorf("Could not file the message: %v", err)
+			rc.Err = sentence(msgFileDisk, err)
 			return rc
 		}
 	}
@@ -345,7 +343,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 				return rc
 			}
 		}
-		rc.Err = fmt.Errorf("Could not record the submission: %v", err)
+		rc.Err = sentence("Could not record the submission in the database. Try the upload again; the server log has the details.", err)
 		return rc
 	}
 	rc.ID = id
@@ -359,7 +357,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 // still open, so the extractor's hold is released first (task 8.1).
 func fileUpload(res *Result, staged, dest string) error {
 	_ = res.Close()
-	return os.Rename(staged, dest)
+	return files.Rename(staged, dest)
 }
 
 func originalExt(c Container) string {
@@ -438,7 +436,6 @@ func (p *Pipeline) tryProcess(ctx context.Context, id string) bool {
 	status := "ready"
 	if err := p.process(ctx, id); err != nil {
 		status = "failed"
-		slog.Warn("parse failed", "id", id, "err", err)
 		if serr := p.DB.SetParseStatus(context.WithoutCancel(ctx), id, "failed", err.Error()); serr != nil {
 			slog.Error("record failure", "id", id, "err", serr)
 		}
@@ -452,54 +449,61 @@ func (p *Pipeline) tryProcess(ctx context.Context, id string) bool {
 // process parses files/<id>/log.txt into log.idx and the database. Any
 // error is a sentence for the admin; the raw files stay where they are.
 func (p *Pipeline) process(ctx context.Context, id string) (err error) {
+	var name string
 	defer func() {
 		if r := recover(); r != nil {
 			slog.Error("parser panic", "id", id, "panic", r, "stack", string(debug.Stack()))
-			err = fmt.Errorf("The parser crashed on this file: %v", r)
+			err = sentence("The parser crashed on this file. The server log has the details; please report it.", fmt.Errorf("panic: %v", r))
+		}
+		if err != nil {
+			// one line per failed parse: the sentence the admin reads and
+			// the raw error behind it (task 8.10)
+			slog.Warn("parse failed", "id", id, "name", name, "reason", err.Error(), "err", Cause(err))
 		}
 	}()
 	sub, err := p.DB.GetSubmission(ctx, id)
 	if err != nil {
-		return fmt.Errorf("Could not load the submission: %v", err)
+		return sentence("Could not load the submission from the database. Retry it; the server log has the details.", err)
 	}
+	name = sub.OriginalName
 	parser, ok := p.Registry.Parser(parse.Platform(sub.Platform))
 	if !ok {
 		return fmt.Errorf("No parser is registered for platform %q.", sub.Platform)
 	}
 	dir, err := p.Files.SubmissionDir(id)
 	if err != nil {
-		return err
+		return sentence("The submission id is not valid, so its files cannot be found.", err)
 	}
 	f, err := os.Open(filepath.Join(dir, "log.txt"))
 	if err != nil {
-		return fmt.Errorf("The log file is missing from disk: %v", err)
+		return sentence("The log file is missing from the data directory. Delete this submission and upload the report again.", err)
 	}
 	defer f.Close()
 
 	start := time.Now()
 	w, err := files.NewIndexWriter(filepath.Join(dir, "log.idx"))
 	if err != nil {
-		return fmt.Errorf("Could not create the index: %v", err)
+		return sentence(msgIndexDisk, err)
 	}
 	rep, err := parser.Parse(f, w)
 	if err != nil {
 		w.Abort()
-		return err
+		return parseError(err)
 	}
 	if err := w.Finish(rep.UTCOffsetMin); err != nil {
-		return fmt.Errorf("Could not write the index: %v", err)
+		return sentence(msgIndexDisk, err)
 	}
 	if err := p.DB.StoreReport(ctx, id, rep); err != nil {
-		return fmt.Errorf("Could not store the parsed report: %v", err)
+		return sentence("Could not store the parsed report in the database. Retry it; the server log has the details.", err)
 	}
 	if p.Analyzer != nil {
 		if err := p.Analyzer.Analyze(ctx, id); err != nil {
-			return fmt.Errorf("The log parsed, but analysis failed: %v", err)
+			return sentence("The log parsed, but analysis failed. Retry it; the server log has the details.", err)
 		}
 	}
 	// ready only now: a reader that sees ready must also see the events
 	if err := p.DB.SetParseStatus(ctx, id, "ready", ""); err != nil {
-		return fmt.Errorf("Could not mark the submission ready: %v", err)
+		return sentence("Could not mark the submission ready in the database. Retry it; the server log has the details.", err)
 	}
 	slog.Info("parsed", "id", id, "lines", rep.LineCount, "entries", rep.EntryCount, "warnings", len(rep.Warnings), "offset_min", rep.UTCOffsetMin, "took", time.Since(start).Round(time.Millisecond))
 	return nil

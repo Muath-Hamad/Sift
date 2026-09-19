@@ -392,10 +392,10 @@ func (g *guard) Read(p []byte) (int, error) {
 	n, err := g.r.Read(p)
 	g.n += int64(n)
 	if g.n > g.lim.MaxDecompressed {
-		return n, fmt.Errorf("The report expands to more than %d MB; that is not a debug log.", g.lim.MaxDecompressed>>20)
+		return n, &UserError{Sentence: fmt.Sprintf("The report expands to more than %d MB; that is not a debug log.", g.lim.MaxDecompressed>>20)}
 	}
 	if g.compressed > 0 && g.n > g.lim.RatioFloor && g.n > g.lim.MaxRatio*g.compressed {
-		return n, fmt.Errorf("The report expands to more than %d× its size; that is not a debug log.", g.lim.MaxRatio)
+		return n, &UserError{Sentence: fmt.Sprintf("The report expands to more than %d× its size; that is not a debug log.", g.lim.MaxRatio)}
 	}
 	return n, err
 }
