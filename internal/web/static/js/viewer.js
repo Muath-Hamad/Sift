@@ -490,6 +490,10 @@ export class Viewer {
 
     const msg = el("span", "msg " + lc);
     this.renderMessage(msg, it.msg, it.n);
+    r.appendChild(msg);
+    // The fold control is the row's last cell, outside .msg: inside it,
+    // a long message's ellipsis clipped it out of sight (8.16). The
+    // message truncates before it instead.
     if (!isFrame && it.stack > 0) {
       const open = this.expanded.has(entryIndex);
       const fold = el("button", "fold");
@@ -498,9 +502,8 @@ export class Viewer {
       fold.dataset.fold = String(entryIndex);
       fold.appendChild(svgIcon(open ? "i-chevron-down" : "i-chevron-right"));
       fold.appendChild(document.createTextNode(open ? `${it.stack} frames` : `+${it.stack} frames`));
-      msg.appendChild(fold);
+      r.appendChild(fold);
     }
-    r.appendChild(msg);
     return r;
   }
 

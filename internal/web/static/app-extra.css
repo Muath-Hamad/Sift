@@ -143,3 +143,8 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
 .table .row-actions .btn { visibility: visible; opacity: 0; }
 .table tr:hover .row-actions .btn, .table tr.sel .row-actions .btn, .table tr.show-actions .row-actions .btn,
 .table .row-actions .btn:focus-visible, .table tr:focus-within .row-actions .btn { opacity: 1; }
+/* 8.16: the fold control sits after .msg in the row, never inside it, so
+   the message's ellipsis cannot clip it; it keeps its width and the
+   message (and, on a narrow viewer, a long tag) gives way */
+.row > .fold { flex: none; margin-right: var(--s-2); }
+.row .tag { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

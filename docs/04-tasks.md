@@ -496,7 +496,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [x] The Thread option's value matches what the lines API filters on.
 
 ### 8.16 Viewer: the fold control is always visible (M10 · SIF-92)
-- [ ] "+N frames" is never clipped by the message.
+- [x] "+N frames" is never clipped by the message.
 
 ### 8.17 Viewer: filters keep the reader's place (M11 · SIF-93)
 - [ ] A filter change keeps the top entry in view where possible.
