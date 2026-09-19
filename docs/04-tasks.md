@@ -454,7 +454,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [x] Release the extractor's hold on the upload before filing it; `Result.Close` is idempotent.
 
 ### 8.2 Test defects: keyboard e2e race, search budget query (t1, t2 · SIF-78)
-- [ ] The keyboard walk waits for the timeline and keys controls on stable attributes; the search budget test's plain and case-insensitive queries match.
+- [x] The keyboard walk waits for the timeline and keys controls on stable attributes; the search budget test's plain and case-insensitive queries match.
 
 ### 8.3 Sign-in: open redirect through `next` (M2 · SIF-79)
 - [ ] `safeNext` accepts only a same-site path.

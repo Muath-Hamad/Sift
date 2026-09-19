@@ -204,7 +204,20 @@ func TestSearchLargeFileLatency(t *testing.T) {
 		t.Fatal(sub.ParseError)
 	}
 
-	for _, q := range []string{"q=Disconnected", "q=disconnected", "regex=1&q=" + url.QueryEscape(`Job (failed|finished)`), "q=" + url.QueryEscape("no such text anywhere")} {
+	// plain (case-sensitive), case-insensitive, regex, no match. The first
+	// three must find something: a query that matches nothing measures a
+	// no-match scan, not a search (task 8.2 — "Disconnected" stopped
+	// matching when the SIF-76 oracle replaced the 2021 mock).
+	for _, tc := range []struct {
+		q    string
+		hits bool
+	}{
+		{"case=1&q=JobRunner", true},
+		{"q=jobrunner", true},
+		{"regex=1&q=" + url.QueryEscape(`Job (failed|finished)`), true},
+		{"q=" + url.QueryEscape("no such text anywhere"), false},
+	} {
+		q := tc.q
 		best := time.Hour
 		var total int
 		for k := 0; k < 3; k++ {
@@ -219,6 +232,12 @@ func TestSearchLargeFileLatency(t *testing.T) {
 			}
 		}
 		t.Logf("%-45s %6d matches, best of 3 = %s", q, total, best.Round(time.Millisecond))
+		if tc.hits && total == 0 {
+			t.Errorf("%s matched nothing; the budget must be measured on a query that finds lines", q)
+		}
+		if !tc.hits && total != 0 {
+			t.Errorf("%s matched %d lines, want none", q, total)
+		}
 		if best > 150*time.Millisecond {
 			t.Errorf("%s took %s, budget 150 ms", q, best)
 		}
