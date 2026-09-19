@@ -103,7 +103,7 @@ time[data-local] { cursor: default; }
 .filter-bar.js .apply { display: none; }
 
 /* dimmed zeroes in the stats panel and the numeric table cells */
-.stats .stat .n.dim { color: var(--fg-3); }
+.stats .stat .n.dim { color: var(--fg-2); }
 
 /* level and mute badges: the mockup wrote these as inline styles */
 .badge-lvl-V { color: var(--lvl-v); }
@@ -111,7 +111,7 @@ time[data-local] { cursor: default; }
 .badge-lvl-I { color: var(--lvl-i); }
 .badge-lvl-W { color: var(--lvl-w); }
 .badge-lvl-E, .badge-lvl-F { color: var(--lvl-e); }
-.badge-muted { color: var(--fg-3); }
+.badge-muted { color: var(--fg-2); }
 
 /* signature page: the panel stacks, the sample wraps, the mute row */
 .panel-stack { display: flex; flex-direction: column; gap: var(--s-3); }
@@ -141,3 +141,19 @@ time[data-local] { cursor: default; }
 .table .row-actions .btn { visibility: visible; opacity: 0; }
 .table tr:hover .row-actions .btn, .table tr.sel .row-actions .btn, .table tr.show-actions .row-actions .btn,
 .table .row-actions .btn:focus-visible, .table tr:focus-within .row-actions .btn { opacity: 1; }
+
+/* ---- pages and copy (task 8.22) ---- */
+/* native widgets — scrollbars, selects, date pickers, checkboxes — draw dark */
+:root { color-scheme: dark; }
+/* a phone-width nav wraps onto a second line instead of running off the page */
+@media (max-width: 640px) {
+  .nav { height: auto; min-height: var(--nav-h); flex-wrap: wrap; row-gap: 0; column-gap: var(--s-4); padding: var(--s-1) var(--s-3); }
+  .nav a.nav-item, .nav .wordmark { min-height: 32px; }
+  .nav .nav-end { margin-left: 0; }
+}
+/* a whole list row opens its submission (§7.2); the Device link stays the keyboard's way in */
+#submissions-list tr[data-href] { cursor: pointer; }
+/* the Exceptions panel: the class chain and the frame each take the column's width and wrap */
+.exceptions-table td.exc-cell { width: 100%; max-width: 0; white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 4px; }
+.exceptions-table td.exc-cell a { display: block; }
+.exceptions-table .exc-frame { display: block; color: var(--fg-2); font: var(--t-xs) var(--font-mono); }

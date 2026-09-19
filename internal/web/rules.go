@@ -329,6 +329,27 @@ func (s *Server) ruleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ruleDeleteConfirm handles GET /rules/{id}/delete-confirm: the inline
+// question a rule's Delete asks first, a table row under the rule's own —
+// the same shape a submission's delete takes (§10, task 8.22).
+func (s *Server) ruleDeleteConfirm(w http.ResponseWriter, r *http.Request) {
+	id, ok := s.ruleID(w, r)
+	if !ok {
+		return
+	}
+	rule, err := s.deps.DB.GetRule(r.Context(), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		s.notFound(w, "There is no rule with that id.")
+	case err != nil:
+		s.fail(w, "Could not load the rule.", err)
+	case rule.Builtin:
+		s.ruleConflict(w, "Built-in rules cannot be deleted. Turn this one off instead.")
+	default:
+		s.renderFragment(w, "rule-delete-confirm", rule)
+	}
+}
+
 // ruleClone handles POST /rules/{id}/clone and opens the editor on the
 // copy: cloning is what you do when you want to change something.
 func (s *Server) ruleClone(w http.ResponseWriter, r *http.Request) {

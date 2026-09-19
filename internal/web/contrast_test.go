@@ -33,6 +33,9 @@ func TestTokensMeetContrast(t *testing.T) {
 		{"--lvl-v", "--bg-0", 4.5}, {"--lvl-d", "--bg-0", 4.5}, {"--lvl-i", "--bg-0", 4.5}, {"--lvl-w", "--bg-0", 4.5}, {"--lvl-e", "--bg-0", 4.5},
 		{"--lvl-v", "--bg-1", 4.5}, {"--lvl-w", "--bg-1", 4.5}, {"--lvl-e", "--bg-1", 4.5},
 		{"--focus", "--bg-0", 3}, {"--focus", "--bg-2", 3},
+		// severity badges and danger text sit on panels and table rows (8.22)
+		{"--sev-critical", "--bg-0", 4.5}, {"--sev-critical", "--bg-1", 4.5}, {"--danger", "--bg-0", 4.5}, {"--danger", "--bg-1", 4.5},
+		{"--sev-high", "--bg-1", 4.5}, {"--sev-medium", "--bg-1", 4.5}, {"--sev-low", "--bg-1", 4.5},
 	}
 	for _, p := range pairs {
 		fg, bg := tokens[p.fg], tokens[p.bg]

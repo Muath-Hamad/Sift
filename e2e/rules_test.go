@@ -43,7 +43,7 @@ func TestRules(t *testing.T) {
 	s.waitSelector(t, "the regex error", "#rule-editor .notice-error")
 
 	msg := strings.TrimSpace(s.str(t, `document.querySelector("#rule-editor .notice-error").textContent`))
-	if !strings.Contains(msg, "error parsing regexp: missing closing )") {
+	if !strings.Contains(msg, "Message pattern: missing closing ) in") || strings.Contains(msg, "error parsing regexp") {
 		t.Errorf("the regex error reads %q, want the compiler's message", msg)
 	}
 	if got := s.str(t, `document.querySelector("#r-msg").getAttribute("aria-invalid")`); got != "true" {

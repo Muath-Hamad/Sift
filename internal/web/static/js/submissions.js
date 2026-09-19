@@ -1,9 +1,10 @@
 // submissions.js — the home page: the upload section toggle, the
 // segmented timeline controls that feed the filter form, inline confirm
-// rows, and local time rendering. No framework; htmx does the fetching.
+// rows, and rows that open their submission. Local times are time.js's.
+// No framework; htmx does the fetching.
 
+import "./time.js";
 const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 // ---- upload section ----
 const upload = $("#upload");
@@ -35,23 +36,23 @@ filters?.addEventListener("click", (e) => {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 });
 
-// ---- rows: confirm rows and local times, on every swap ----
+// ---- rows: confirm rows ----
 document.addEventListener("click", (e) => {
   const keep = e.target.closest("[data-row-dismiss]");
   if (keep) keep.closest("tr")?.remove();
 });
 
-function localize(root) {
-  for (const t of $$("time[data-local]", root)) {
-    const ms = Number(t.dateTime);
-    if (!ms) continue;
-    const d = new Date(ms);
-    t.textContent = d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-    t.title = d.toString();
-  }
-}
-localize(document);
-document.body.addEventListener("htmx:afterSwap", (e) => localize(e.target));
+// ---- a whole row opens its submission (§7.2, task 8.22) ----
+// The Device cell's link stays the keyboard's way in; a click anywhere
+// else on the row that is not a control, and not the end of a text
+// selection, follows it.
+document.addEventListener("click", (e) => {
+  const row = e.target.closest("#submissions-list tr[data-href]");
+  if (!row || e.button !== 0 || e.target.closest("a, button, input, select, label, [data-confirm]")) return;
+  if (String(window.getSelection?.() ?? "") !== "") return;
+  if (e.ctrlKey || e.metaKey) window.open(row.dataset.href, "_blank", "noopener");
+  else location.assign(row.dataset.href);
+});
 
 // a re-fetched list keeps the count in the filter bar current
 document.body.addEventListener("htmx:afterSwap", (e) => {

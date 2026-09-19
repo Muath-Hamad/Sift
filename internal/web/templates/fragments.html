@@ -10,8 +10,8 @@
   <span class="size"></span>
   <span class="progress"><i class="full"></i></span>
   {{if .Err}}<span class="result reject">{{.Err}}</span>
-  {{else if .Duplicate}}<span class="result">Already uploaded on {{utc .DuplicateAt}} — <a href="/submissions/{{.DuplicateOf}}">Open</a></span>
-  {{else}}<span class="result">Queued — <a href="/submissions/{{.ID}}">Open</a>{{if .Skipped}} · {{len .Skipped}} of {{.Logs}} logs {{if eq (len .Skipped) 1}}was{{else}}were{{end}} already in <a href="/submissions/{{(index .Skipped 0).Of}}">an earlier submission</a> and skipped{{end}}</span>{{end}}
+  {{else if .Duplicate}}<span class="result">Already uploaded on <time datetime="{{.DuplicateAt}}" data-local>{{utc .DuplicateAt}}</time> — <a href="/submissions/{{.DuplicateOf}}">Open</a></span>
+  {{else}}{{$sk := skips .}}<span class="result">Queued — <a href="/submissions/{{.ID}}">Open</a>{{if $sk.Copies}} · {{$sk.Copies}} of {{.Logs}} logs {{if eq $sk.Copies 1}}was a copy{{else}}were copies{{end}} of another log in this upload and skipped{{end}}{{if $sk.Earlier}} · {{len $sk.Earlier}} of {{.Logs}} logs {{if eq (len $sk.Earlier) 1}}was{{else}}were{{end}} already in <a href="/submissions/{{(index $sk.Earlier 0).Of}}">an earlier submission</a> and skipped{{end}}</span>{{end}}
 </div>{{end}}
 </div>{{end}}
 
@@ -23,12 +23,14 @@
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
 
 {{define "submissions-list"}}<div id="submissions-list" data-fragment="submissions-list" hx-get="{{.RefreshURL}}" hx-trigger="submission-updated from:body{{if .Poll}}, every 3s{{end}}" hx-swap="outerHTML">
-{{if not .List.Rows}}{{if .Any}}<div class="empty">No submissions match these filters.<a class="btn" href="/">Clear filters</a></div>{{else}}{{if .Manage}}<div class="empty">No reports yet. Drop a zip to get started.<button class="btn" type="button" data-upload-toggle><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{else}}<div class="empty">No reports yet.</div>{{end}}{{end}}{{else}}
+{{/* first run: the upload section is already open above and the title row
+     has its Upload button, so the empty state is only the sentence (8.22) */}}
+{{if not .List.Rows}}{{if .Any}}<div class="empty">No submissions match these filters.<a class="btn" href="/">Clear filters</a></div>{{else}}{{if .Manage}}<div class="empty">No reports yet. Drop a zip to get started.</div>{{else}}<div class="empty">No reports yet.</div>{{end}}{{end}}{{else}}
 <div class="table-wrap"><table class="table"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
 <tbody>
-{{range .List.Rows}}{{$failed := eq .ParseStatus "failed"}}{{$pending := or (eq .ParseStatus "queued") (eq .ParseStatus "parsing")}}<tr data-id="{{.ID}}">
+{{range .List.Rows}}{{$failed := eq .ParseStatus "failed"}}{{$pending := or (eq .ParseStatus "queued") (eq .ParseStatus "parsing")}}<tr data-id="{{.ID}}" data-href="/submissions/{{.ID}}">
   <td class="mono"><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
-  <td>{{if $failed}}—{{else}}<a href="/submissions/{{.ID}}">{{with device .}}{{.}}{{else}}{{if $pending}}{{.OriginalName}}{{else}}Unknown device{{end}}{{end}}</a>{{end}}</td>
+  <td><a href="/submissions/{{.ID}}">{{if $failed}}{{.OriginalName}}{{else}}{{with device .}}{{.}}{{else}}{{if $pending}}{{.OriginalName}}{{else}}Unknown device{{end}}{{end}}{{end}}</a></td>
   <td>{{if $failed}}—{{else}}{{osname .}}{{end}}</td>
   <td class="mono">{{if .AppVersion}}{{.AppVersion}}{{else}}—{{end}}</td>
   <td class="mono">{{spanshort .}}</td>
@@ -106,7 +108,12 @@
 {{if not .Custom}}<div class="empty">No custom rules. Clone a built-in or add a new one.<button class="btn" type="button" hx-get="/rules?edit=new" hx-target="#rules-pane" hx-swap="outerHTML"><svg class="icon"><use href="#i-plus"/></svg>New rule</button></div>{{end}}
 {{end}}
 
-{{define "rule-row"}}<tr id="rule-{{.ID}}" class="{{if .Editing}}editing {{end}}{{if not .Enabled}}muted-row{{end}}"><td><button class="switch" type="button" role="switch" aria-checked="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enabled" hx-post="/rules/{{.ID}}/toggle" hx-target="closest tr" hx-swap="outerHTML"></button></td><td><span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span></td><td>{{.Name}}</td><td>{{.Kind}}</td><td>{{.Scope}}</td><td class="mono trunc">{{.Match}}</td><td class="row-actions">{{if .Builtin}}<span class="muted">built-in</span><button class="btn btn-quiet btn-sm" type="button" hx-post="/rules/{{.ID}}/clone" hx-target="#rules-pane" hx-swap="outerHTML">Clone</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" aria-pressed="{{if .Editing}}true{{else}}false{{end}}" hx-get="/rules?edit={{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Edit</button><button class="btn btn-quiet btn-sm" type="button" hx-delete="/rules/{{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Delete</button>{{end}}</td></tr>{{end}}
+{{define "rule-row"}}<tr id="rule-{{.ID}}" class="{{if .Editing}}editing {{end}}{{if not .Enabled}}muted-row{{end}}"><td><button class="switch" type="button" role="switch" aria-checked="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enabled" hx-post="/rules/{{.ID}}/toggle" hx-target="closest tr" hx-swap="outerHTML"></button></td><td>{{if eq .Kind "exception"}}<span class="badge badge-sev-clean" data-severity="by-level" title="The line's level decides: E is high, W medium, anything else low.">by level</span>{{else}}<span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{end}}</td><td>{{.Name}}</td><td>{{.Kind}}</td><td>{{.Scope}}</td><td class="mono trunc">{{.Match}}</td><td class="row-actions">{{if .Builtin}}<span class="muted">built-in</span><button class="btn btn-quiet btn-sm" type="button" hx-post="/rules/{{.ID}}/clone" hx-target="#rules-pane" hx-swap="outerHTML">Clone</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" aria-pressed="{{if .Editing}}true{{else}}false{{end}}" hx-get="/rules?edit={{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Edit</button><button class="btn btn-quiet btn-sm" type="button" hx-get="/rules/{{.ID}}/delete-confirm" hx-target="closest tr" hx-swap="afterend">Delete</button>{{end}}</td></tr>{{end}}
+
+{{/* A rule's Delete asks first, in a row under the rule, as a submission's
+     does (8.22). Keep redraws the pane, which drops the question: the
+     rules page runs no script of its own. */}}
+{{define "rule-delete-confirm"}}<tr class="sub wide" data-confirm><td colspan="7"><div class="notice notice-error" role="alertdialog">Delete the rule “{{.Name}}”? Events it already found stay until the rules are applied to existing submissions.<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/rules/{{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Delete</button><button class="btn btn-sm" type="button" hx-get="/rules" hx-target="#rules-pane" hx-swap="outerHTML">Keep</button></span></div></td></tr>{{end}}
 
 {{/* The slot carries the re-validation trigger only while the form is
      invalid: keyup bubbles out of the fields, so fixing the regex
@@ -156,31 +163,47 @@
   <td class="num">{{n .Total}}</td>
   <td class="lvl-cell lvl-{{.Level}}">{{.Level}}</td>
   <td class="nowrap">{{.Tag}}</td>
-  <td class="trunc mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{.Text}}</a></td>
-  <td class="row-actions">{{if .Admin}}{{if .Muted}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.UnmuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.MuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Mute</button>{{end}}{{end}}</td>
+  <td class="trunc mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{if .Text}}{{.Text}}{{else}}<span class="dim">(empty message)</span>{{end}}</a></td>
+  <td class="row-actions">{{template "signature-mute" .}}</td>
+</tr>{{end}}
+
+{{define "signature-mute"}}{{if .Admin}}{{if .Muted}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.UnmuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" hx-post="{{.MuteURL}}" hx-target="closest tr" hx-swap="outerHTML">Mute</button>{{end}}{{end}}{{end}}
+
+{{/* The analysis page's Exceptions panel (8.22): the class chain and the
+     frame each get a line of the column's width instead of sharing one
+     truncated cell with the tag. The tag rides in the frame line. */}}
+{{define "exception-row"}}<tr{{if .Muted}} class="muted-row show-actions"{{end}} data-signature="{{.ID}}">
+  <td class="num">{{n .Files}}</td>
+  <td class="num">{{n .Total}}</td>
+  <td class="lvl-cell lvl-{{.Level}}">{{.Level}}</td>
+  <td class="exc-cell mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{with .Exc.Chain}}{{.}}{{else}}{{.Text}}{{end}}</a>{{if or .Exc.Frame .Tag}}<span class="exc-frame">{{if .Exc.Frame}}at {{.Exc.Frame}}{{end}}{{if and .Exc.Frame .Tag}} · {{end}}{{.Tag}}</span>{{end}}</td>
+  <td class="row-actions">{{template "signature-mute" .}}</td>
 </tr>{{end}}
 
 {{define "signature-head"}}<div id="signature-head" data-fragment="signature-head">
 <div class="title-row">
   <a class="back" href="{{.F.Analysis}}"><svg class="icon"><use href="#i-chevron-left"/></svg>Analysis</a>
-  <h1{{if .Sig.Muted}} class="dim"{{end}}>{{if .Sig.Tag}}{{.Sig.Tag}}{{else}}Signature{{end}}</h1>
+  <h1{{if .Sig.Muted}} class="dim"{{end}}>{{.Name}}</h1>
   {{if .Severity}}<span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{end}}
   <span class="badge badge-lvl-{{.Sig.Level}}">{{.Sig.Level}}</span>
   {{if .Sig.Muted}}<span class="badge badge-muted">muted</span>{{end}}
-  {{if .Admin}}<div class="actions">{{if .Sig.Muted}}<button class="btn" type="button" hx-post="{{.UnmuteURL}}" hx-target="#signature-head" hx-swap="outerHTML">Unmute</button>{{else}}<button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button>{{end}}</div>{{end}}
+  {{/* one Mute: the form in the panel carries the note; the title row only
+       holds the way back (8.22) */}}
+  {{if and .Admin .Sig.Muted}}<div class="actions"><button class="btn" type="button" hx-post="{{.UnmuteURL}}" hx-target="#signature-head" hx-swap="outerHTML">Unmute</button></div>{{end}}
 </div>
 {{if .Sig.Muted}}<div class="notice notice-info">Muted{{if .Sig.MutedNote}}: “{{.Sig.MutedNote}}”{{else}}. Its events are hidden until it is unmuted.{{end}}</div>{{end}}
 <section class="panel panel-stack">
   <dl class="kv kv-sig">
     <dt>Sample</dt><dd class="pre-wrap lvl-{{.Sig.Level}}">{{.Sig.Sample}}</dd>
     <dt>Normalized</dt><dd>{{.Sig.Full}}</dd>
+    <dt>Tag</dt><dd class="mono">{{if .Sig.Tag}}{{.Sig.Tag}}{{else}}none{{end}}</dd>
     <dt>Kind</dt><dd>{{.Kind}}</dd>
   </dl>
   <div class="meta">
     <div><span class="k">Total</span><span class="v{{if eq .Sig.Total 0}} zero{{end}}">{{n .Sig.Total}}</span></div>
     <div><span class="k">Files</span><span class="v{{if eq .Sig.Files 0}} zero{{end}}">{{n .Sig.Files}}</span></div>
-    <div><span class="k">First seen</span><span class="v">{{utc .Sig.FirstSeen}}</span></div>
-    <div><span class="k">Last seen</span><span class="v">{{utc .Sig.LastSeen}}</span></div>
+    <div><span class="k">First seen</span><span class="v"><time datetime="{{.Sig.FirstSeen}}" data-local>{{utc .Sig.FirstSeen}}</time></span></div>
+    <div><span class="k">Last seen</span><span class="v"><time datetime="{{.Sig.LastSeen}}" data-local>{{utc .Sig.LastSeen}}</time></span></div>
   </div>
   {{if and .Admin (not .Sig.Muted)}}<div class="mute-form"><input class="input" id="mute-note" type="text" name="note" placeholder="Note (why muted)" aria-label="Mute note" value=""><button class="btn" type="button" hx-post="{{.MuteURL}}" hx-include="#mute-note" hx-target="#signature-head" hx-swap="outerHTML">Mute</button></div>{{end}}
 </section>

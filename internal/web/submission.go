@@ -81,7 +81,7 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	sub, err := s.deps.DB.GetSubmission(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
-		s.notFound(w, "There is no submission with that id.")
+		s.errorPage(w, r, http.StatusNotFound, "There is no submission with that id.")
 		return
 	}
 	if err != nil {
@@ -321,7 +321,7 @@ func (s *Server) submissionDownload(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	sub, err := s.deps.DB.GetSubmission(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
-		s.notFound(w, "There is no submission with that id.")
+		s.errorPage(w, r, http.StatusNotFound, "There is no submission with that id.")
 		return
 	}
 	if err != nil {
@@ -330,12 +330,12 @@ func (s *Server) submissionDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	dir, err := s.deps.Files.SubmissionDir(id)
 	if err != nil {
-		s.notFound(w, "There is no submission with that id.")
+		s.errorPage(w, r, http.StatusNotFound, "There is no submission with that id.")
 		return
 	}
 	f, err := os.Open(filepath.Join(dir, "log.txt"))
 	if err != nil {
-		s.notFound(w, "The log file for this submission is not on disk.")
+		s.errorPage(w, r, http.StatusNotFound, "The log file for this submission is not on disk.")
 		return
 	}
 	defer f.Close()

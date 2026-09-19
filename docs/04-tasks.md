@@ -514,7 +514,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [ ] Shift+arrow extends, a click selects the day, the tooltip waits 300 ms.
 
 ### 8.22 Pages and copy (n6, n12–n15, n17–n19, n27–n33, c2–c4, c6, c9 · SIF-98)
-- [ ] Each page and copy fix pinned by a test.
+- [x] Each page and copy fix pinned by a test.
 
 ### 8.23 (post-v1) Prune signatures nothing references (SIF-99)
 - [ ] Owner decision: after v1.0.0 — do not start before the tag.

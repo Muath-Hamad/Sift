@@ -78,7 +78,7 @@ Base — a cool, slightly blue dark gray, close to what IDE dark themes use. Not
   --fg-0: #e6e8eb;   /* primary */
   --fg-1: #aeb4bd;   /* secondary */
   --fg-2: #8f969f;   /* muted: timestamps, hints — raised from #7a828c by the design pass for 4.5:1 on --bg-2 */
-  --fg-3: #545b64;   /* disabled */
+  --fg-3: #545b64;   /* disabled controls only — never text a person has to read (2.2:1); readable muted text is --fg-2 */
 
   /* log levels (viewer text colors) */
   --lvl-v: #9aa3ad;  /* verbose */
@@ -88,7 +88,7 @@ Base — a cool, slightly blue dark gray, close to what IDE dark themes use. Not
   --lvl-e: #f0736e;  /* error / fatal */
 
   /* severities (badges, timeline bars, gutter dots) */
-  --sev-critical: #e5534b;
+  --sev-critical: #ec655d;   /* raised from #e5534b for 4.5:1 as badge text on --bg-1 (task 8.22) */
   --sev-high:     #e8873a;
   --sev-medium:   #d9b94a;
   --sev-low:      #6f8fb0;
@@ -99,12 +99,12 @@ Base — a cool, slightly blue dark gray, close to what IDE dark themes use. Not
   --selection: #2f4a6b;      /* text/row selection */
   --match: #7a6a2a;          /* search match background */
   --match-current: #b39a3a;  /* current match background */
-  --danger: #e5534b;         /* destructive buttons/text */
+  --danger: #ec655d;         /* destructive buttons/text; raised with --sev-critical */
   --ok: #8fbf7f;
 }
 ```
 
-Contrast: every `--fg-*` on `--bg-0..2` and every `--lvl-*` on `--bg-0` must be ≥ 4.5:1 except `--fg-3` (disabled). Check and adjust hex values if needed, keeping hue.
+Contrast: every `--fg-*` on `--bg-0..2` and every `--lvl-*` on `--bg-0` must be ≥ 4.5:1 except `--fg-3` (disabled). The severity and `--danger` colours are text in badges and buttons, so they meet 4.5:1 on `--bg-1` as well. Check and adjust hex values if needed, keeping hue. `--fg-3` never carries text a person has to read: line numbers, axis labels, empty-state sentences, section counts and zero counts are `--fg-2`.
 
 ### 4.2 Type
 
@@ -182,7 +182,7 @@ Class names are contractual.
 ### Badges `.badge`
 - `.badge-sev-critical|high|medium|low|clean`: 1 px border in the severity color, text in the severity color, transparent background, `--t-xs`, height 18 px. Never filled.
 - `.badge-status-queued|parsing|ready|failed`: same shape; `ready` uses `--fg-2`, `failed` uses `--danger`, `parsing` shows a 12 px spinner.
-- `.badge-count`: number in `--fg-1`, e.g. "3 crashes". Zero is rendered as `--fg-3` "0", never hidden, so columns align.
+- `.badge-count`: number in `--fg-1`, e.g. "3 crashes". Zero is rendered as `--fg-2` "0" (dimmer than `--fg-1`, still readable), never hidden, so columns align.
 
 ### Tables `.table`
 - Full width, `--t-sm`, header `--fg-2` 600, row height 32 px, hairline `--line-0` between rows, hover `--bg-2`, selected `--bg-3`. Numeric columns right-aligned in `--font-mono`. No zebra striping. No outer border.
@@ -263,7 +263,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 - Clicking a bar selects that day; dragging selects a range; the selection is drawn as a translucent `--selection` band on the canvas and echoed in the "Selected:" line.
 - Severity badge column shows `worst_severity`. Counts columns use `--font-mono`, right-aligned.
 - Row click opens the submission. A `.btn-quiet` trash icon at row end deletes after a confirm notice inline ("Delete this submission and its files? [Delete] [Keep]").
-- Empty state (no submissions): "No reports yet. Drop a zip to get started." + Upload button. Timeline shows an empty axis, not hidden.
+- Empty state (no submissions): "No reports yet. Drop a zip to get started." The upload section is already open on first run and the title row has its Upload button, so the empty state carries no third one (task 8.22). Timeline shows an empty axis, not hidden.
 - Error state: a `failed` row shows `failed` badge and, below it, "Could not parse LOGGER section: line 4021 did not match grammar" with `[Retry]`.
 
 ### 7.3 Submission (`submission.html`) — the viewer
@@ -329,7 +329,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 
 ### 7.5 Signature (`signature.html`)
 
-Title = tag + level badge. Panel: sample raw line (mono, wrapped), normalized form, total/files/first/last seen, mute button with note field. Two small tables: by version, by device. Then the submission list (same columns as §7.2) where each row has "Open at line 4020".
+Title = the exception's class, else the normalized message's first literal words, else the tag (a ProGuard build's tag is "p") + level badge; the tag is a row of the panel (task 8.22). Panel: sample raw line (mono, wrapped), normalized form, tag, total/files/first/last seen, one mute button with its note field (the title row holds only Unmute). Two small tables: by line version (the version written on each occurring line, named apart from the report's own Version filter), by device. Then the submission list (same columns as §7.2) where each row has "Open at line 4020".
 
 ### 7.6 Rules (`rules.html`)
 
@@ -362,7 +362,7 @@ This is the part that must be pixel-careful.
 .row               display:flex; height:20px; white-space:pre; align-items:center
 .row.sel           background: var(--selection)
 .row:hover         background: var(--bg-1)
-.n                 width: var(--gutter-w); text-align:right; padding-right:8px; color: var(--fg-3); user-select:none
+.n                 width: var(--gutter-w); text-align:right; padding-right:8px; color: var(--fg-2); user-select:none
 .n .dot            6px circle before the number, color = severity; absent when no event
 .ts                color: var(--fg-2); margin-right:8px         /* time only by default: 13:12:44.517; full date on hover title */
 .thr               color: var(--fg-2); width: 6ch; margin-right:8px   /* [25] or [main]; 6ch so [main] stays pre-aligned */
@@ -388,12 +388,12 @@ Keyboard: `j`/`k` or arrows move the cursor row; `]`/`[` next/previous event; `E
 
 - Canvas, 160 px tall, full width, `--bg-1` field with a 1 px `--line-0` border, no rounded corners.
 - Each bucket is a column; bars are stacked bottom-up in order clean → low → medium → high → critical using `--sev-*`. Bar width fills the column minus a 2 px gap; minimum bar width 3 px; when buckets exceed width/4 the axis switches to weeks (client-side aggregation is not allowed — request `bucket=week` is *open*; for v1 the server offers day/hour only and the client clamps the range instead).
-- Y axis: no ticks; a single faint line at the max value with the number at its right end in `--t-xs` `--fg-3`.
+- Y axis: no ticks; a single faint line at the max value with the number at its right end in `--t-xs` `--fg-2`. Date labels are `--fg-2` too.
 - X axis: date labels every k-th bucket so labels never overlap; month boundaries get a slightly stronger tick.
 - Hover: column highlights with `--bg-2`; tooltip shows "Sep 14 · 6 submissions · 1 critical, 2 high, 3 clean".
 - Selection band: `--selection` at 50% alpha across selected columns.
 - Mode toggle "By upload date | By log date" is a two-segment control (`.seg`), left of the range buttons.
-- Empty: the axis and field render with "No submissions in this range" centered in `--fg-3`.
+- Empty: the axis and field render with "No submissions in this range" centered in `--fg-2`.
 - Reduced motion: no transitions at all on the canvas.
 
 ---
@@ -404,7 +404,7 @@ Keyboard: `j`/`k` or arrows move the cursor row; `]`/`[` next/previous event; `E
 |---|---|
 | Upload in progress | "Uploading 12 of 20…" per-row bars |
 | Upload rejected (dup) | "Already uploaded on Sep 12 — Open" |
-| Upload rejected (type) | "Not a debug log. Expected a zip, gzip, or text report." |
+| Upload rejected (type) | "This file does not look like an Android or iOS debug log." |
 | Parsing | badge `parsing`, row says "Parsing…" |
 | Parse failed | "Could not parse LOGGER section: line 4021 did not match grammar" + Retry |
 | No events | "No problems detected." (viewer events panel) |

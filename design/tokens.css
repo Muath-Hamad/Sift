@@ -5,6 +5,7 @@
    Contrast adjustments (WCAG 4.5:1, hue kept):
    --fg-2  #7a828c → #8f969f   spec value was 3.5:1 on --bg-2 and 4.3:1 on --bg-0;
                                 new value is 4.57:1 on --bg-2, 5.65:1 on --bg-0.
+   --sev-critical, --danger  #e5534b → #ec655d  badge text was 4.15:1 on --bg-1; now 4.82:1 (task 8.22).
    All other --fg-* and every --lvl-* on --bg-0 pass unchanged
    (--lvl-w on --bg-0 = 8.8:1, --lvl-e = 5.9:1, --lvl-v = 6.6:1).
    ============================================================ */
@@ -31,7 +32,7 @@
   --lvl-e: #f0736e;
 
   /* severities */
-  --sev-critical: #e5534b;
+  --sev-critical: #ec655d;
   --sev-high:     #e8873a;
   --sev-medium:   #d9b94a;
   --sev-low:      #6f8fb0;
@@ -42,7 +43,7 @@
   --selection: #2f4a6b;
   --match: #7a6a2a;
   --match-current: #b39a3a;
-  --danger: #e5534b;
+  --danger: #ec655d;
   --ok: #8fbf7f;
 
   /* type */

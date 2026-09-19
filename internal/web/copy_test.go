@@ -20,7 +20,10 @@ func TestErrorSurfacesAreSentences(t *testing.T) {
 	}
 	// a literal followed by "+" is the head of a longer sentence built at
 	// run time; its tail is checked by the reader, not here
-	call := regexp.MustCompile(`(?:apiError|s\.notice|s\.fail|s\.notFound)\(\s*\w+,\s*(?:http\.\w+,\s*)?"((?:[^"\\]|\\.)*)"(\s*\+)?`)
+	call := regexp.MustCompile(`(?:apiError|s\.notice|s\.fail|s\.notFound|s\.errorPage)\(\s*\w+,\s*(?:r,\s*)?(?:http\.\w+,\s*)?"((?:[^"\\]|\\.)*)"(\s*\+)?`)
+	// a sentence starts with a capital (task 8.22: "section must be …" read
+	// as a fragment of Go, not as something said to a person)
+	capital := regexp.MustCompile(`^[A-Z]`)
 	n := 0
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
@@ -35,6 +38,9 @@ func TestErrorSurfacesAreSentences(t *testing.T) {
 			msg := m[1]
 			if m[2] == "" && !strings.HasSuffix(msg, ".") && !strings.HasSuffix(msg, "?") && !strings.HasSuffix(msg, "…") {
 				t.Errorf("%s: %q is not a sentence", f, msg)
+			}
+			if !capital.MatchString(msg) {
+				t.Errorf("%s: %q does not start a sentence", f, msg)
 			}
 			if strings.Contains(msg, "%v") || strings.Contains(msg, "%s") || strings.Contains(msg, "%w") {
 				t.Errorf("%s: %q interpolates an error into what the admin sees", f, msg)

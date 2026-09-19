@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"regexp/syntax"
 	"strings"
 	"unicode/utf8"
 
@@ -53,7 +54,7 @@ func searchMatcher(q string, regex, caseSensitive bool) (func([]byte) bool, erro
 		}
 		re, err := regexp.Compile(flags + q)
 		if err != nil {
-			return nil, errors.New("Invalid regular expression: " + strings.TrimPrefix(err.Error(), "error parsing regexp: "))
+			return nil, regexpSentence(err, flags)
 		}
 		return re.Match, nil
 	}
@@ -70,6 +71,23 @@ func searchMatcher(q string, regex, caseSensitive bool) (func([]byte) bool, erro
 		return nil, err
 	}
 	return re.Match, nil
+}
+
+// regexpSentence turns the compiler's error into what the admin reads:
+// no "error parsing regexp:" prefix, none of the flags the search added
+// itself, and a full stop — "The regular expression is not valid:
+// missing closing ) in `(abc`."
+func regexpSentence(err error, flags string) error {
+	var se *syntax.Error
+	if !errors.As(err, &se) {
+		return errors.New("The regular expression is not valid.")
+	}
+	expr := strings.TrimPrefix(se.Expr, flags)
+	msg := "The regular expression is not valid: " + se.Code.String()
+	if expr != "" {
+		msg += " in `" + expr + "`"
+	}
+	return errors.New(msg + ".")
 }
 
 func isASCII(s string) bool {
@@ -134,7 +152,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	section, ok := sectionParam(q.Get("section"))
 	if !ok {
-		apiError(w, http.StatusBadRequest, "section must be logger or logcat.")
+		apiError(w, http.StatusBadRequest, "The section must be logger or logcat.")
 		return
 	}
 	match, err := searchMatcher(query, q.Get("regex") == "1", q.Get("case") == "1")
@@ -183,7 +201,7 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	section, ok := sectionParam(q.Get("section"))
 	if !ok {
-		apiError(w, http.StatusBadRequest, "section must be logger or logcat.")
+		apiError(w, http.StatusBadRequest, "The section must be logger or logcat.")
 		return
 	}
 	var match func([]byte) bool
@@ -192,14 +210,14 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case job != "":
 		if !strings.HasPrefix(job, "JOB::") || len(job) > 64 {
-			apiError(w, http.StatusBadRequest, "job must be a JOB:: id.")
+			apiError(w, http.StatusBadRequest, "The job must be a JOB:: id.")
 			return
 		}
 		needle := []byte(job)
 		match = func(l []byte) bool { return bytes.Contains(l, needle) }
 	case recipient != "":
 		if !regexp.MustCompile(`^\d{1,12}$`).MatchString(recipient) {
-			apiError(w, http.StatusBadRequest, "recipient must be a number.")
+			apiError(w, http.StatusBadRequest, "The recipient must be a number.")
 			return
 		}
 		re := regexp.MustCompile(`RecipientId::` + recipient + `\b`)
