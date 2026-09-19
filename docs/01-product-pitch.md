@@ -37,7 +37,7 @@ Sift is a self-hosted workbench for debug logs. You drop reports in; it reads th
 
 **Understand the whole picture.** Across all reports, Sift shows which errors recur most, how many devices they affect, and how that changes across app versions. The question "is this new?" gets answered in one click.
 
-**You stay in control.** Mark a known error as noise and it stops shouting. Add your own detection patterns for the things only your team knows to look for. Dismiss a false alarm once and it stays dismissed.
+**You stay in control.** Mark a known error as noise and it stops shouting. Add your own detection patterns for the things only your team knows to look for. Dismiss a false alarm with a note and it drops out of the report's list — until that report is rescanned with changed rules, which re-creates its events; a muted error stays muted through every rescan.
 
 ## Why it fits this app specifically
 

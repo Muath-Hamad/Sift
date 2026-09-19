@@ -6,6 +6,7 @@
     <button class="btn" id="rebuild-indexes" type="button" hx-post="/rebuild-indexes" hx-target="#rebuild-notice" hx-swap="innerHTML">Rebuild missing indexes</button>
   </div>{{end}}
 </div>
+{{if .CanAct}}{{template "rescan-warning"}}{{end}}
 <p class="muted">Configuration is read from environment variables at start; there is nothing to edit here.</p>
 
 {{if .Jobs.Busy}}{{template "jobs" .Jobs}}{{else}}<div id="jobs"></div>{{end}}

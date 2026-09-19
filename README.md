@@ -30,6 +30,8 @@ Two fixtures show the shape of each: `testdata/android/mock-submission.zip` and 
 
 Every entry gets a signature (its message with ids, numbers and scrubbed values replaced by tokens), so the analysis page can say how often a problem recurs, on how many devices, and from which version. On top of that, built-in rules turn the shapes that matter into events with a severity: crashes, ANRs and blocked threads on Android; uncaught exceptions, assertion failures, decryption and message-processing failures and websocket storms on iOS; exceptions with a stack and error lines on both. Each rule only ever runs on its own platform's logs. The Rules page lets you switch a built-in off, clone it, or add your own; *Apply to existing submissions* rescans.
 
+A rescan — *Apply to existing submissions* on the Rules page, *Rescan all* on Settings, or *Rescan* on one submission — re-creates that submission's events: dismissals and their notes are cleared, so a dismissed event comes back undismissed. Mutes stay, because a mute belongs to the signature, not the event. Each of the three buttons says so beside it.
+
 ## Environment
 
 One binary, one container, one database, whichever platforms the reports come from.
@@ -76,7 +78,7 @@ The data lives in the named volume `sift-data` (compose calls it `<project>_sift
   docker compose start
   ```
 - **Delete**: one submission from its page (*Delete* removes its rows and its files); everything with `docker compose down -v`, which removes the container and the volume.
-- **Upgrade**: `git pull`, then `docker compose up -d --build`. Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once. A rescan re-reads events, not the header: if a release changed how the header card is parsed (device, OS, app version, feedback), those values stay as the older release read them until the report is uploaded again — delete it and upload it anew. *Rebuild missing indexes* repairs a submission whose sidecar index went missing.
+- **Upgrade**: `git pull`, then `docker compose up -d --build`. Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once (it clears dismissals, as above). A rescan re-reads events, not the header: if a release changed how the header card is parsed (device, OS, app version, feedback), those values stay as the older release read them until the report is uploaded again — delete it and upload it anew. *Rebuild missing indexes* repairs a submission whose sidecar index went missing.
 - **Keep the named volume.** Bind-mounting a host folder at `/data` works, but on Docker Desktop (Windows, macOS) it makes SQLite 20–40 times slower: the analysis page took 3.8–7.3 s on a bind mount against 123–181 ms on the named volume.
 - **Behind a TLS-inspecting proxy**: the first `docker compose up` builds the image and needs Docker Hub, `gcr.io` and `proxy.golang.org`. A proxy that re-signs TLS makes the builder's `go mod download` fail with `x509: certificate signed by unknown authority`. Build the binary on the host instead, whose Go trusts the machine's certificates, and put it in the release Dockerfile's final stage:
   ```sh
