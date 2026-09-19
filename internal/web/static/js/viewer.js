@@ -53,8 +53,10 @@ export class Viewer {
     this.id = opts.submission;
     this.threads = opts.threads;
     this.eventsBySection = { logger: new Map(), logcat: new Map() };
+    this.eventList = { logger: [], logcat: [] }; // every event, for ] and [
     for (const ev of opts.events) {
       if (ev.dismissed) continue;
+      this.eventList[ev.section === 1 ? "logcat" : "logger"].push(ev);
       const m = this.eventsBySection[ev.section === 1 ? "logcat" : "logger"];
       for (let n = ev.line_start; n <= ev.line_end; n++) if (!m.has(n)) m.set(n, ev);
     }
@@ -664,14 +666,18 @@ export class Viewer {
     return !this.hiddenEvents || !this.hiddenEvents.has(String(ev.id));
   }
 
-  // Events: gutter dots are drawn in row(); ] and [ move between event lines.
+  // Events: gutter dots are drawn in row(); ] and [ move between events.
+  // They step over distinct events by line_start, never over the lines of
+  // one event's range: the cursor sits on a whole entry, and every line of
+  // a multi-line event folds back into that same entry (8.14).
   jumpEvent(dir) {
-    const m = this.eventsBySection[this.state.section];
-    const lines = [...m.keys()].filter((n) => this.shows(m.get(n))).sort((a, b) => a - b);
-    if (!lines.length) return;
-    const curLine = this.cursor >= 0 ? Number(this.item(this.cursor)?.n ?? -1) : -1;
-    let target = dir > 0 ? lines.find((n) => n > curLine) : [...lines].reverse().find((n) => n < curLine);
-    if (target === undefined) target = dir > 0 ? lines[0] : lines[lines.length - 1];
+    const starts = eventStarts(this.eventList[this.state.section], (ev) => this.shows(ev));
+    if (!starts.length) return;
+    const it = this.cursor >= 0 ? this.item(this.cursor) : undefined;
+    const curLine = it ? Number(it.n) : -1;
+    // the cursor's entry covers its first line and its folded continuations
+    const curEnd = it ? curLine + (Number(it.stack) || 0) : -1;
+    const target = nextEventStart(starts, curLine, curEnd, dir);
     this.jumpToLine(target, this.state.section);
   }
 
@@ -941,6 +947,22 @@ export class Viewer {
     });
     document.body.appendChild(ov);
   }
+}
+
+// eventStarts lists the distinct first lines of the events that pass
+// keep, ascending.
+function eventStarts(events, keep) {
+  const s = new Set();
+  for (const ev of events) if (keep(ev)) s.add(Number(ev.line_start));
+  return [...s].sort((a, b) => a - b);
+}
+
+// nextEventStart picks the event after (dir > 0) or before the cursor's
+// entry, which spans lines curLine..curEnd, wrapping at either end.
+function nextEventStart(starts, curLine, curEnd, dir) {
+  if (dir > 0) return starts.find((n) => n > curEnd) ?? starts[0];
+  for (let i = starts.length - 1; i >= 0; i--) if (starts[i] < curLine) return starts[i];
+  return starts[starts.length - 1];
 }
 
 function timeOnly(ts) {

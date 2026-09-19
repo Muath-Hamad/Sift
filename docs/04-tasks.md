@@ -490,7 +490,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [x] The rule editor's chip rule no longer matches the viewer's chips.
 
 ### 8.14 Viewer: `]` steps over multi-line events (M8 · SIF-90)
-- [ ] `]` and `[` move between distinct events.
+- [x] `]` and `[` move between distinct events.
 
 ### 8.15 Viewer: Android thread filter (M9 · SIF-91)
 - [ ] The Thread option's value matches what the lines API filters on.
