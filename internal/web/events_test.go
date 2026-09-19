@@ -2,6 +2,8 @@ package web
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -11,10 +13,12 @@ import (
 )
 
 // TestEventsTabDismissAndMute is 5.6's acceptance over the real pipeline:
-// the mock uploads to three events; dismissing one hides it from the tab,
-// from the viewer's data block and from the tab strip's count until
+// the mock uploads to six events; dismissing one hides it from the tab,
+// from the viewer's gutter and from the tab strip's count until
 // show_dismissed=1; muting a signature hides its event the same way; both
-// are reversible and the events table never changes size (§8.5).
+// are reversible and the events table never changes size (§8.5). Since
+// 8.19 a dismiss or restore answers with its own row only, plus the
+// counts out of band.
 func TestEventsTabDismissAndMute(t *testing.T) {
 	s, c := newPipelineServer(t)
 	ctx := context.Background()
@@ -45,6 +49,23 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 		return readBody(do(t, s, "GET", "/submissions/"+id+query, opts{cookie: c}))
 	}
 	countRows := func(body string) int { return strings.Count(body, `data-event-row=`) }
+	// gutter is what the lines API marks on line n: the viewer's gutter
+	gutter := func(n int) string {
+		t.Helper()
+		res := do(t, s, "GET", "/api/submissions/"+id+"/lines?section=logger&limit=1&line="+strconv.Itoa(n), opts{cookie: c})
+		var got linesResponse
+		if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		for _, it := range got.Lines {
+			if it.N == n {
+				return fmt.Sprint(it.Ev)
+			}
+		}
+		t.Fatalf("line %d is not in its own window", n)
+		return ""
+	}
 
 	const events = 6
 	if n := rows(); n != events {
@@ -85,6 +106,10 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	}
 	dismiss := "/events/" + itoa(jobFailed) + "/dismiss"
 
+	if g := gutter(935); g != fmt.Sprintf("[%d]", jobFailed) {
+		t.Fatalf("the gutter on line 935 = %s, want the Job failed event", g)
+	}
+
 	// Dismissing it with a note takes it off the tab and out of the count.
 	res := do(t, s, "POST", dismiss, opts{cookie: c, htmx: true, form: url.Values{"note": {"known flake"}}})
 	body := readBody(res)
@@ -93,10 +118,21 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	}
 	if trig := res.Header.Get("HX-Trigger"); !strings.Contains(trig, "submission-updated") {
 		t.Errorf("HX-Trigger = %q, want submission-updated", trig)
-	} else if !strings.Contains(trig, `"hidden_dismissed":1`) {
-		t.Errorf("HX-Trigger = %q, want the default view's hidden count", trig)
+	} else {
+		for _, want := range []string{`"hidden_dismissed":1`, `"default_count":5`, `"shown":false`, fmt.Sprintf(`"event":%d`, jobFailed)} {
+			if !strings.Contains(trig, want) {
+				t.Errorf("HX-Trigger = %q, want %s", trig, want)
+			}
+		}
 	}
-	if got := countRows(body); got != events-1 {
+	// the answer replaces the row with nothing: the default view hides it
+	if got := countRows(body); got != 0 {
+		t.Errorf("after dismissing, the answer holds %d rows, want none", got)
+	}
+	if !strings.Contains(body, `id="events-tab-total" hx-swap-oob="true">5<`) {
+		t.Errorf("the list's own count was not refreshed to 5:\n%s", body)
+	}
+	if got := countRows(tab("")); got != events-1 {
 		t.Errorf("after dismissing, the tab lists %d events, want %d", got, events-1)
 	}
 	if !strings.Contains(body, "1 dismissed event hidden") || !strings.Contains(body, ">Show</button>") {
@@ -109,10 +145,10 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 		t.Error("the tab strip's count was not refreshed to 5")
 	}
 
-	// It is gone from the viewer's gutter data and from the tab strip too.
+	// It is gone from the viewer's gutter and from the tab strip too.
 	p := page("")
-	if strings.Contains(p, `"line_start":935`) {
-		t.Error("the dismissed event leaked into the viewer data block")
+	if g := gutter(935); g != "[]" {
+		t.Errorf("the dismissed event is still in the gutter: %s", g)
 	}
 	if !strings.Contains(p, `Events <span class="count">5</span>`) {
 		t.Error("the tab strip still counts the dismissed event")
@@ -136,17 +172,20 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if !strings.Contains(pd, ">Restore</button>") {
 		t.Error("?show_dismissed=1 on the page did not open the tab with dismissed events")
 	}
-	if strings.Contains(pd, `"line_start":935`) {
-		t.Error("?show_dismissed=1 also unhid the event in the viewer data block")
+	if strings.Count(pd, `data-event="`+itoa(jobFailed)+`" data-line="935" data-section="0">`) != 0 {
+		t.Error("?show_dismissed=1 also unhid the event in the docked panel")
 	}
 
-	// Restoring puts it back everywhere.
-	body = readBody(do(t, s, "POST", "/events/"+itoa(jobFailed)+"/undismiss", opts{cookie: c, htmx: true}))
-	if got := countRows(body); got != events || strings.Contains(body, "dismissed event hidden") {
-		t.Errorf("after restoring, the tab lists %d events:\n%s", countRows(body), body)
+	// Restoring from the show_dismissed view keeps the row, now plain.
+	body = readBody(do(t, s, "POST", "/events/"+itoa(jobFailed)+"/undismiss?show_dismissed=1", opts{cookie: c, htmx: true}))
+	if got := countRows(body); got != 1 || strings.Contains(body, "event-row dismissed") || strings.Contains(body, "dismissed event hidden") {
+		t.Errorf("after restoring, the answer is:\n%s", body)
 	}
-	if strings.Contains(page(""), `"line_start":935`) == false {
-		t.Error("the restored event did not come back to the viewer data block")
+	if countRows(tab("")) != events {
+		t.Error("the restored event is not back in the tab")
+	}
+	if g := gutter(935); g != fmt.Sprintf("[%d]", jobFailed) {
+		t.Errorf("the restored event did not come back to the gutter: %s", g)
 	}
 
 	// Muting its signature hides the same event, without dismissing it.
@@ -160,8 +199,8 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if !strings.Contains(muted, "1 event on muted signatures hidden") {
 		t.Errorf("the tab does not say why the event is missing:\n%s", muted)
 	}
-	if strings.Contains(page(""), `"line_start":935`) {
-		t.Error("a muted signature's event stayed in the viewer data block")
+	if g := gutter(935); g != "[]" {
+		t.Errorf("a muted signature's event stayed in the gutter: %s", g)
 	}
 	if s := tab("?show_muted=1"); countRows(s) != events || !strings.Contains(s, "muted signature") {
 		t.Errorf("show_muted did not reveal the muted event:\n%s", s)

@@ -221,7 +221,11 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	split := s.deps.Pipeline.Registry.Split(parse.Platform(sub.Platform))
-	events := s.eventsByLine(r, sub.ID, int(section))
+	spans := make([]lineSpan, 0, len(found))
+	for _, m := range found {
+		spans = append(spans, lineSpan{From: int64(m.N), To: int64(m.N)})
+	}
+	events := s.gutterFor(r, sub.ID, int(section), spans)
 	lines := make([]lineItem, 0, len(found))
 	for _, m := range found {
 		it, err := s.lineItemAt(ix, logf, split, events, m.N)
@@ -278,7 +282,7 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 }
 
 // lineItemAt renders one physical line as an item.
-func (s *Server) lineItemAt(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events map[int][]int64, n int) (lineItem, error) {
+func (s *Server) lineItemAt(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events lineEvents, n int) (lineItem, error) {
 	i, ok := ix.EntryAt(n)
 	if !ok {
 		return lineItem{}, errors.New("line is not in the index")
@@ -295,12 +299,10 @@ func (s *Server) lineItemAt(ix *files.Index, logf *os.File, split func(parse.Sec
 	parts := split(parse.Section(rec.Section), raws[0])
 	it := lineItem{
 		N: n, E: i, Lvl: parse.Level(rec.Level).String(), Tag: parts.Tag, Thr: parts.Thread,
-		Ver: ix.Version(rec.VersionID), TS: parts.TS, TSMs: rec.TSMs, Msg: parts.Msg, Raw: raws[0], Ev: events[n],
+		Ver: ix.Version(rec.VersionID), TS: parts.TS, TSMs: rec.TSMs, Msg: parts.Msg, Raw: raws[0],
 		Frame: n != int(rec.LineStart),
 	}
-	if it.Ev == nil {
-		it.Ev = []int64{}
-	}
+	events.mark(&it)
 	if parts.Marker {
 		it.Lvl = "M"
 	}

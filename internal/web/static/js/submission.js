@@ -86,7 +86,6 @@ if (viewerEl) {
     submission: viewerEl.dataset.submission,
     section: viewerEl.dataset.section,
     threads: data.threads || {},
-    events: data.events || [],
     appVersion: data.appVersion || "",
   });
   // events in the docked panel and the Events tab both jump the viewer
@@ -116,30 +115,27 @@ document.addEventListener("click", (e) => {
 });
 
 // A dismiss or restore answers with HX-Trigger: submission-updated and a
-// payload naming the events the default view now shows. The gutter and
-// the docked panel were rendered from the page's data block, so they are
-// brought up to date here rather than by reloading the page.
+// payload naming the one event that changed, whether the default view now
+// shows it, and that view's counts. The gutter and the docked panel were
+// rendered before the change, so they are brought up to date here rather
+// than by reloading the page (8.19: the payload no longer lists every
+// shown event, which grew with the log).
 document.body.addEventListener("submission-updated", (e) => {
   const d = e.detail || {};
-  if (!Array.isArray(d.shown)) return;
-  const shown = new Set(d.shown.map(String));
-  const hidden = new Set((data.events || []).map((ev) => String(ev.id)).filter((id) => !shown.has(id)));
-  viewer?.setHiddenEvents(hidden);
-  updateEventsPanel(shown, d);
+  if (d.event === undefined) return;
+  viewer?.setEventShown(String(d.event), !!d.shown);
+  updateEventsPanel(String(d.event), !!d.shown, d);
 });
 
-// updateEventsPanel re-states the docked list beside the viewer: rows the
-// default view no longer shows are hidden, and the head count and foot
-// sentence are rewritten from the server's numbers.
-function updateEventsPanel(shown, d) {
+// updateEventsPanel re-states the docked list beside the viewer: the row
+// of the event that changed is hidden or shown, and the head count and
+// foot sentence are rewritten from the server's numbers.
+function updateEventsPanel(id, shown, d) {
   const panel = $("#viewer-wrap .events");
   if (!panel) return;
-  let n = 0;
-  for (const row of $$(".event[data-event]", panel)) {
-    const on = shown.has(row.dataset.event);
-    row.hidden = !on;
-    if (on) n++;
-  }
+  const row = $(`.event[data-event="${CSS.escape(id)}"]`, panel);
+  if (row) row.hidden = !shown;
+  const n = Number(d.default_count) || 0;
   const count = $(".events-head .mono", panel);
   if (count) {
     count.textContent = String(n);

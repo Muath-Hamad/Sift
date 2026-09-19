@@ -33,19 +33,19 @@ type submissionPage struct {
 	Metrics  []store.Metric
 	Warnings []store.Warning
 
-	// Events is what the viewer's gutter and docked panel show: never a
-	// dismissed event, never one on a muted signature (§8.5). EventsTab
-	// is the same list under the tab's own toggles, which may reveal them.
-	Events    []store.Event
-	Counts    store.EventCounts
+	// Panel is the docked list beside the viewer: never a dismissed event,
+	// never one on a muted signature (§8.5). EventsTab is the same list
+	// under the tab's own toggles, which may reveal them. Both hold one
+	// page; the viewer's gutter reads its events from the lines API, a
+	// window at a time (task 8.19).
+	Panel     eventsView
 	Tab       string // initial tab
 	EventsTab eventsView
 
-	// Data blocks for viewer.js: thread id → name, and events for the gutter.
+	// Data block for viewer.js: thread id → name.
 	Threads       map[string]string
 	ThreadOptions []threadOption // the Thread filter's choices; none hides the filter (task 4.5)
 	Logs          []logRow       // only when the upload held several logs
-	EventsJSON    []eventJSON
 	MetricEvents  int
 }
 
@@ -60,18 +60,6 @@ type sectionView struct {
 type kvGroup struct {
 	Sub  string // "" for the section itself, else the subsection (e.g. Memory)
 	Rows []store.KV
-}
-
-type eventJSON struct {
-	ID        int64  `json:"id"`
-	LineStart int64  `json:"line_start"`
-	LineEnd   int64  `json:"line_end"`
-	Section   int    `json:"section"`
-	Severity  string `json:"severity"`
-	Kind      string `json:"kind"`
-	Summary   string `json:"summary"`
-	Rule      string `json:"rule,omitempty"`
-	Dismissed bool   `json:"dismissed"`
 }
 
 var validTabs = map[string]bool{"log": true, "logcat": true, "events": true, "sections": true, "jobs": true, "metrics": true}
@@ -148,13 +136,10 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 	if err != nil {
 		return err
 	}
-	if p.Events, p.Counts, err = db.EventsFor(ctx, id, store.EventFilter{}); err != nil {
+	if p.Panel, err = s.eventsView(ctx, id, store.EventFilter{}); err != nil {
 		return err
 	}
-	p.EventsTab = eventsView{
-		Admin: auth.IsAdmin(ctx),
-		ID:    id, Events: p.Events, Counts: p.Counts, DefaultCount: len(p.Events),
-	}
+	p.EventsTab = p.Panel
 	if p.Warnings, err = db.WarningsFor(ctx, id); err != nil {
 		return err
 	}
@@ -179,12 +164,6 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 		for _, l := range logs {
 			p.Logs = append(p.Logs, logRow{N: l.Ordinal + 1, Name: l.Name, LineStart: l.LineStart, LineEnd: l.LineStart + l.LineCount - 1, DuplicateOf: l.DuplicateOf})
 		}
-	}
-	for _, e := range p.Events {
-		p.EventsJSON = append(p.EventsJSON, eventJSON{
-			ID: e.ID, LineStart: e.LineStart, LineEnd: e.LineEnd, Section: e.Section,
-			Severity: e.Severity, Kind: e.Kind, Summary: e.Summary, Rule: e.RuleName, Dismissed: e.Dismissed,
-		})
 	}
 	for _, m := range p.Metrics {
 		if m.Split == "" {

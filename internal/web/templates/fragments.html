@@ -52,12 +52,26 @@
      viewer is "events-panel" in submission.html. */}}
 {{define "events-list"}}{{if .OOB}}<span hx-swap-oob="innerHTML:#events-tab-button .count">{{.DefaultCount}}</span>{{end}}<div class="events events-tab" id="events-tab" data-fragment="events-list" data-submission="{{.ID}}">
   <div class="events-head">
-    <span>Events <span class="mono{{if not .Events}} dim{{end}}">{{len .Events}}</span></span>
+    <span>Events <span class="mono{{if not .Total}} dim{{end}}" id="events-tab-total">{{.Total}}</span></span>
   </div>
   {{if .Events}}
   <div class="events-list">
-    {{range .Events}}
-    <div class="event event-row{{if .Dismissed}} dismissed{{end}}{{if .Muted}} muted-row{{end}}" data-event-row="{{.ID}}"{{if .LineStart}} data-line="{{.LineStart}}"{{end}}>
+    {{template "event-rows" .}}
+  </div>
+  {{else}}
+  <div class="empty pad">No problems detected.</div>
+  {{end}}
+  <div id="events-tab-foot"{{if or .Counts.HiddenDismissed .Counts.HiddenMuted .ShownDismissed .ShownMuted}} class="foot"{{end}}>{{template "events-tab-foot" .}}</div>
+</div>{{end}}
+
+{{/* One page of the Events tab's rows (8.19); the last row of a page that
+     has a next one is the "Show more" that fetches it in its own place. */}}
+{{define "event-rows"}}{{$v := .}}{{range .Events}}{{template "event-row" (dict "E" . "V" $v)}}
+{{end}}{{if .Next}}<div class="events-more"><button class="btn btn-quiet btn-sm" type="button" hx-get="{{.MoreURL}}" hx-target="closest .events-more" hx-swap="outerHTML">Show more events</button></div>{{end}}{{end}}
+
+{{/* A dismiss or restore swaps only its own row, so a row on a later page
+     keeps its place; the counts around the list follow out of band. */}}
+{{define "event-row"}}{{$v := .V}}{{with .E}}<div class="event event-row{{if .Dismissed}} dismissed{{end}}{{if .Muted}} muted-row{{end}}" data-event-row="{{.ID}}"{{if .LineStart}} data-line="{{.LineStart}}"{{end}}>
       <span class="kind">
         <span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>
         {{if eq .Kind "rule"}}rule “{{.RuleName}}”{{else}}{{.Kind}}{{if .RuleName}} <span class="dim">· {{.RuleName}}</span>{{end}}{{end}}
@@ -65,30 +79,38 @@
       </span>
       {{if .LineStart}}<button class="line" type="button" data-event="{{.ID}}" data-line="{{.LineStart}}" data-section="{{.Section}}" title="Open the log at line {{.LineStart}}">line {{.LineStart}}</button>{{else}}<span class="line dim">whole section</span>{{end}}
       <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
-      {{if $.Admin}}<span class="event-actions">
+      {{if $v.Admin}}<span class="event-actions">
         {{if .Dismissed}}
         {{if .DismissNote}}<span class="note">“{{.DismissNote}}”</span>{{end}}
-        <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/undismiss{{$.Query}}" hx-target="#events-tab" hx-swap="outerHTML">Restore</button>
+        <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/undismiss{{$v.Query}}" hx-target="closest .event-row" hx-swap="outerHTML">Restore</button>
         {{else}}
         <input class="input note-input" type="text" name="note" maxlength="200" placeholder="Note (optional)" aria-label="Why this event is dismissed">
-        <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/dismiss{{$.Query}}" hx-include="closest .event" hx-target="#events-tab" hx-swap="outerHTML">Dismiss</button>
+        <button class="btn btn-quiet btn-sm" type="button" hx-post="/events/{{.ID}}/dismiss{{$v.Query}}" hx-include="closest .event" hx-target="closest .event-row" hx-swap="outerHTML">Dismiss</button>
         {{end}}
       </span>{{end}}
-    </div>
-    {{end}}
-  </div>
-  {{else}}
-  <div class="empty pad">No problems detected.</div>
-  {{end}}
-  {{if or .Counts.HiddenDismissed .Counts.HiddenMuted .ShownDismissed .ShownMuted}}
-  <div class="foot">
+    </div>{{end}}{{end}}
+
+{{define "events-tab-foot"}}
     {{if .Counts.HiddenDismissed}}<span>{{.Counts.HiddenDismissed}} dismissed {{plural .Counts.HiddenDismissed "event" "events"}} hidden — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL true .ShowMuted}}" hx-target="#events-tab" hx-swap="outerHTML">Show</button></span>
     {{else if .ShownDismissed}}<span>{{.ShownDismissed}} dismissed {{plural .ShownDismissed "event" "events"}} shown — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL false .ShowMuted}}" hx-target="#events-tab" hx-swap="outerHTML">Hide</button></span>{{end}}
     {{if .Counts.HiddenMuted}}<span>{{.Counts.HiddenMuted}} {{plural .Counts.HiddenMuted "event" "events"}} on muted signatures hidden — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL .ShowDismissed true}}" hx-target="#events-tab" hx-swap="outerHTML">Show</button></span>
     {{else if .ShownMuted}}<span>{{.ShownMuted}} {{plural .ShownMuted "event" "events"}} on muted signatures shown — <button class="btn btn-quiet btn-sm" type="button" hx-get="{{.EventsURL .ShowDismissed false}}" hx-target="#events-tab" hx-swap="outerHTML">Hide</button></span>{{end}}
-  </div>
-  {{end}}
-</div>{{end}}
+{{end}}
+
+{{/* The answer to a dismiss or restore: the row, when the admin's view
+     still shows it, and the three counts around the list. */}}
+{{define "event-row-update"}}{{with .Row}}{{template "event-row" (dict "E" . "V" $.View)}}{{end}}{{with .View}}
+<span hx-swap-oob="innerHTML:#events-tab-button .count">{{.DefaultCount}}</span>
+<span class="mono{{if not .Total}} dim{{end}}" id="events-tab-total" hx-swap-oob="true">{{.Total}}</span>
+<div id="events-tab-foot"{{if or .Counts.HiddenDismissed .Counts.HiddenMuted .ShownDismissed .ShownMuted}} class="foot"{{end}} hx-swap-oob="true">{{template "events-tab-foot" .}}</div>{{end}}{{end}}
+
+{{/* One page of the docked panel's rows (8.19), with its own "Show more". */}}
+{{define "events-panel-rows"}}{{range .Events}}<button class="event" type="button" data-event="{{.ID}}"{{if .LineStart}} data-line="{{.LineStart}}"{{end}} data-section="{{.Section}}">
+      <span class="kind"><span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{if eq .Kind "rule"}}rule “{{.RuleName}}”{{else}}{{.Kind}}{{end}}</span>
+      <span class="line">{{if .LineStart}}line {{.LineStart}}{{else}}whole section{{end}}</span>
+      <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
+    </button>
+{{end}}{{if .Next}}<div class="events-more"><button class="btn btn-quiet btn-sm" type="button" hx-get="{{.PanelMoreURL}}" hx-target="closest .events-more" hx-swap="outerHTML">Show more events</button></div>{{end}}{{end}}
 {{/* ---- rules page (5.5) ---- */}}
 
 {{/* The whole pane is one swap target, so the notice, the row highlight
