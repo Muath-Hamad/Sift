@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -101,4 +102,45 @@ func TestTimeline(t *testing.T) {
 	// the mode toggle re-fetches without error
 	s.click(t, "By log date", `.timeline-toolbar .seg button[value="content"]`)
 	s.waitFor(t, "content mode active", `document.querySelector('.timeline-toolbar .seg button[value="content"]').getAttribute('aria-pressed') === 'true'`)
+}
+
+// newestVisible is true when the timeline draws its last column, with
+// bars, inside the canvas, and nothing overflows sideways (8.20).
+const newestVisible = `(() => {
+	const root = document.querySelector('#timeline');
+	const cols = root ? root.querySelectorAll('.tl-col') : [];
+	if (!cols.length) return false;
+	const last = cols[cols.length - 1];
+	const r = root.getBoundingClientRect(), c = last.getBoundingClientRect();
+	return root.scrollWidth <= root.clientWidth && c.width >= 3 && c.right <= r.right + 0.5 &&
+		last.querySelectorAll('i').length > 0;
+})()`
+
+// TestTimelineLongRange is the 8.20 acceptance: "All" over two years of
+// uploads switches to week buckets, so the newest submission's column is
+// drawn inside the canvas with no sideways scroll — at desktop width and
+// at phone width — and the tooltip names the week.
+func TestTimelineLongRange(t *testing.T) {
+	s := newSession(t)
+	s.login(t)
+	seedTimeline(t, s, 0, -200, -400, -730)
+
+	s.run(t, "opening All", chromedp.Navigate(s.URL+"/"))
+	s.waitFor(t, "the newest column is drawn inside the canvas", newestVisible)
+	stage(t, s.tab, "long-range")
+
+	s.run(t, "hovering the newest column", chromedp.Evaluate(`(() => {
+		const cols = document.querySelectorAll('#timeline .tl-col');
+		const c = cols[cols.length - 1];
+		const r = c.getBoundingClientRect();
+		c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width/2, clientY: r.top + 10 }));
+	})()`, nil))
+	s.waitFor(t, "a week tooltip", `(() => { const tt = document.querySelector('#timeline .tooltip'); return tt && !tt.hidden && /^Week of .* · 1 submission/.test(tt.textContent); })()`)
+
+	// phone width: the canvas narrows, the timeline refetches for it
+	before := s.num(t, `document.querySelector('#timeline').clientWidth`)
+	s.run(t, "narrowing to a phone", chromedp.EmulateViewport(390, 800))
+	s.waitFor(t, "the canvas narrowed", `document.querySelector('#timeline').clientWidth < `+strconv.Itoa(before))
+	s.waitFor(t, "the newest column is still drawn at phone width", newestVisible)
+	stage(t, s.tab, "long-range-phone")
 }

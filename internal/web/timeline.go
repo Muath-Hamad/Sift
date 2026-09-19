@@ -10,21 +10,41 @@ import (
 )
 
 // The timeline API (§10, §12), computed from the submissions table
-// alone. Buckets are aligned to the viewer's local day or hour: the
-// client sends its UTC offset in minutes as `tz`, and a bucket's `t` is
-// the UTC millisecond of that local bucket's start, so `new Date(t)` in
-// the same browser reads back the right label.
+// alone. Buckets are aligned to the viewer's local hour, day or week: the
+// client sends its UTC offset in minutes as `tz` (and, for weeks, the
+// weekday its locale starts a week on as `wkst`, 0 = Sunday … 6 =
+// Saturday, Monday when absent), and a bucket's `t` is the UTC
+// millisecond of that local bucket's start, so `new Date(t)` in the same
+// browser reads back the right label.
 //
-//	GET /api/timeline?mode=upload|content&from=&to=&bucket=day|hour&tz=-240
+//	GET /api/timeline?mode=upload|content&from=&to=&bucket=hour|day|week&tz=-240&wkst=1&width=1246
 //	  → {"bucket":"day","from":…,"to":…,"buckets":[{"t":…,"clean":…,"low":…,
 //	     "medium":…,"high":…,"critical":…,"total":…,"ids":[…]}]}
+//
+// `width` is the canvas width in CSS pixels. With it, and no explicit
+// bucket, the server picks the finest bucket whose columns all fit
+// (design spec §9: a column is at least 3 px plus a 2 px gap), so a long
+// "All" never clips its newest days off the right edge. When not even
+// weeks fit, the window keeps its newest end and drops the oldest weeks.
 
 const (
 	tlDayMs  = 86_400_000
 	tlHourMs = 3_600_000
+	tlWeekMs = 7 * tlDayMs
 	// a submission whose content span is absurd must not spin the
 	// bucketing loop; three days of hours or a decade of days is plenty.
 	tlMaxBucketsPerRow = 4000
+
+	// the canvas geometry the column budget follows (components.css
+	// .timeline-canvas / .tl-col): 2 px side padding each side, a 2 px
+	// column gap, a 3 px minimum column.
+	tlColPx = 3
+	tlGapPx = 2
+	tlPadPx = 4
+	// an "All" window narrower than this many days is widened to it (the
+	// newest end kept), so one busy day draws as a dated column among
+	// neighbours rather than one hour-wide slab across the panel.
+	tlMinFitDays = 7
 )
 
 type timelineBucket struct {
@@ -58,10 +78,56 @@ func (b *timelineBucket) add(id, severity string) {
 }
 
 type timelineResponse struct {
-	Bucket  string           `json:"bucket"` // "day" | "hour"
+	Bucket  string           `json:"bucket"` // "hour" | "day" | "week"
 	From    int64            `json:"from"`   // first bucket start (aligned)
 	To      int64            `json:"to"`     // last bucket start (aligned)
 	Buckets []timelineBucket `json:"buckets"`
+}
+
+// bucketer maps an instant to the start of its local bucket.
+type bucketer struct {
+	name string // "hour" | "day" | "week"
+	size int64  // ms; a week is a fixed seven days in a fixed-offset zone
+	tz   int64  // ms east of UTC
+	wkst int64  // first weekday of a week, 0 = Sunday
+}
+
+func newBucketer(name string, tz, wkst int64) bucketer {
+	b := bucketer{name: name, tz: tz, wkst: wkst}
+	switch name {
+	case "hour":
+		b.size = tlHourMs
+	case "week":
+		b.size = tlWeekMs
+	default:
+		b.name, b.size = "day", tlDayMs
+	}
+	return b
+}
+
+func (b bucketer) key(ms int64) int64 {
+	if b.name == "week" {
+		return weekKey(ms, b.tz, b.wkst)
+	}
+	return bucketKey(ms, b.size, b.tz)
+}
+
+// columns is how many buckets the window [from, to] draws.
+func (b bucketer) columns(from, to int64) int64 {
+	return (b.key(to)-b.key(from))/b.size + 1
+}
+
+// tlCapacity is how many columns fit a canvas width px wide, 0 when the
+// client did not say (no fitting then).
+func tlCapacity(width int) int64 {
+	if width <= 0 {
+		return 0
+	}
+	n := int64(width-tlPadPx+tlGapPx) / (tlColPx + tlGapPx)
+	if n < 1 {
+		n = 1
+	}
+	return n
 }
 
 func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
@@ -71,6 +137,11 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 		mode = "content"
 	}
 	tz := int64(intParam(q.Get("tz"), 0)) * 60_000 // minutes east → ms
+	wkst := int64(intParam(q.Get("wkst"), 1))
+	if wkst < 0 || wkst > 6 {
+		wkst = 1
+	}
+	capacity := tlCapacity(intParam(q.Get("width"), 0))
 	from := int64(intParam64(q.Get("from"), 0))
 	to := int64(intParam64(q.Get("to"), 0))
 
@@ -81,8 +152,10 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// When the window is open, fit it to the data (for "All"): the
-	// earliest and latest instant the mode looks at.
-	if from == 0 || to == 0 {
+	// earliest and latest instant the mode looks at, at least
+	// tlMinFitDays wide with the newest end kept.
+	open := from == 0 || to == 0
+	if open {
 		lo, hi, ok := dataRange(rows, mode)
 		if !ok {
 			now := time.Now().UnixMilli()
@@ -98,30 +171,20 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 	if to < from {
 		from, to = to, from
 	}
-
-	// Bucket size: honour an explicit request, else hour for a window of
-	// three days or less, day otherwise (§12).
-	size := int64(tlDayMs)
-	name := "day"
-	switch q.Get("bucket") {
-	case "hour":
-		size, name = tlHourMs, "hour"
-	case "day":
-		// keep day
-	default:
-		if to-from <= 3*tlDayMs {
-			size, name = tlHourMs, "hour"
-		}
+	if open && to-from < (tlMinFitDays-1)*tlDayMs {
+		from = to - (tlMinFitDays-1)*tlDayMs
 	}
 
-	fromKey := bucketKey(from, size, tz)
-	toKey := bucketKey(to, size, tz)
+	bk, from := chooseBucket(q.Get("bucket"), from, to, open, capacity, tz, wkst)
+
+	fromKey := bk.key(from)
+	toKey := bk.key(to)
 	byKey := map[int64]*timelineBucket{}
 	for i := range rows {
 		row := &rows[i]
 		switch mode {
 		case "upload":
-			k := bucketKey(row.UploadedAt, size, tz)
+			k := bk.key(row.UploadedAt)
 			if k < fromKey || k > toKey {
 				continue
 			}
@@ -130,10 +193,10 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 			if row.ContentStart == 0 || row.ContentEnd == 0 {
 				continue // no span: contributes to no content bucket
 			}
-			start := bucketKey(row.ContentStart, size, tz)
-			end := bucketKey(row.ContentEnd, size, tz)
+			start := bk.key(row.ContentStart)
+			end := bk.key(row.ContentEnd)
 			n := 0
-			for k := start; k <= end && n < tlMaxBucketsPerRow; k += size {
+			for k := start; k <= end && n < tlMaxBucketsPerRow; k += bk.size {
 				n++
 				if k < fromKey || k > toKey {
 					continue
@@ -143,12 +206,54 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	resp := timelineResponse{Bucket: name, From: fromKey, To: toKey, Buckets: make([]timelineBucket, 0, len(byKey))}
+	resp := timelineResponse{Bucket: bk.name, From: fromKey, To: toKey, Buckets: make([]timelineBucket, 0, len(byKey))}
 	for _, b := range byKey {
 		resp.Buckets = append(resp.Buckets, *b)
 	}
 	sort.Slice(resp.Buckets, func(i, j int) bool { return resp.Buckets[i].T < resp.Buckets[j].T })
 	writeJSON(w, resp)
+}
+
+// chooseBucket picks the bucket size for the window and returns it with
+// the window's (possibly clamped) start. An explicit hour/day/week is
+// honoured. Otherwise: hour for a chosen window of three days or less
+// (§12), day, then week — the first whose columns fit capacity. When not
+// even weeks fit, the start moves forward so the newest week is still
+// drawn (the oldest are the ones that fall off). "All" (open) never
+// starts at hours: its columns are days or longer, dated on the axis.
+func chooseBucket(explicit string, from, to int64, open bool, capacity, tz, wkst int64) (bucketer, int64) {
+	var names []string
+	switch explicit {
+	case "hour", "day", "week":
+		names = []string{explicit}
+	default:
+		if !open && to-from <= 3*tlDayMs {
+			names = append(names, "hour")
+		}
+		names = append(names, "day", "week")
+	}
+	var bk bucketer
+	for _, n := range names {
+		bk = newBucketer(n, tz, wkst)
+		if capacity == 0 || bk.columns(from, to) <= capacity {
+			return bk, from
+		}
+	}
+	// the coarsest still overflows: keep the newest capacity columns
+	if newest := bk.key(to) - (capacity-1)*bk.size; newest > from {
+		from = newest
+	}
+	return bk, from
+}
+
+// weekKey is the UTC millisecond of the start of the local week (first
+// day wkst, 0 = Sunday) that contains ms.
+func weekKey(ms, tz, wkst int64) int64 {
+	local := ms + tz
+	day := (local - mod(local, tlDayMs)) / tlDayMs // local days since the epoch
+	dow := mod(day+4, 7)                           // 1970-01-01 was a Thursday
+	start := day - mod(dow-wkst, 7)
+	return start*tlDayMs - tz
 }
 
 // intParam64 parses a signed epoch-ms parameter, falling back to def.

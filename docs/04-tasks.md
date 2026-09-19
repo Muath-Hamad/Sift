@@ -508,7 +508,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [ ] The events panel and tab are paged; the lines API loads only the window's events.
 
 ### 8.20 Timeline: week buckets (M6 · SIF-96)
-- [ ] Owner decision: week buckets when the day columns don't fit; the newest bucket is always visible.
+- [x] Owner decision: week buckets when the day columns don't fit; the newest bucket is always visible.
 
 ### 8.21 Timeline: selection and tooltip (n16, c7 · SIF-97)
 - [ ] Shift+arrow extends, a click selects the day, the tooltip waits 300 ms.

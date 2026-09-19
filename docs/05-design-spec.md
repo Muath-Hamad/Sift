@@ -387,7 +387,7 @@ Keyboard: `j`/`k` or arrows move the cursor row; `]`/`[` next/previous event; `E
 ## 9. Timeline — exact rendering
 
 - Canvas, 160 px tall, full width, `--bg-1` field with a 1 px `--line-0` border, no rounded corners.
-- Each bucket is a column; bars are stacked bottom-up in order clean → low → medium → high → critical using `--sev-*`. Bar width fills the column minus a 2 px gap; minimum bar width 3 px; when buckets exceed width/4 the axis switches to weeks (client-side aggregation is not allowed — request `bucket=week` is *open*; for v1 the server offers day/hour only and the client clamps the range instead).
+- Each bucket is a column; bars are stacked bottom-up in order clean → low → medium → high → critical using `--sev-*`. Bar width fills the column minus a 2 px gap; minimum bar width 3 px; when the day columns would not fit the width the axis switches to weeks — the server aggregates (`bucket=week`, chosen from the canvas width the client sends; client-side aggregation is not allowed), week labels read "Sep 1" and the tooltip "Week of Sep 1 · …"; the newest bucket is always drawn (8.20).
 - Y axis: no ticks; a single faint line at the max value with the number at its right end in `--t-xs` `--fg-3`.
 - X axis: date labels every k-th bucket so labels never overlap; month boundaries get a slightly stronger tick.
 - Hover: column highlights with `--bg-2`; tooltip shows "Sep 14 · 6 submissions · 1 critical, 2 high, 3 clean".
