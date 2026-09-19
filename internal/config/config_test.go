@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 func env(m map[string]string) func(string) string {
@@ -159,5 +161,46 @@ func TestDurationRendersTheShortestUnit(t *testing.T) {
 		if got := duration(d); got != want {
 			t.Errorf("duration(%s) = %q, want %q", d, got, want)
 		}
+	}
+}
+
+// A viewer password that would sign in as the admin is refused in every
+// combination that can be checked (acceptance finding n5).
+func TestViewerPasswordThatVerifiesAsAdmin(t *testing.T) {
+	hash := func(pw string) string {
+		h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.MinCost)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "bcrypt:" + string(h)
+	}
+	adminHash, otherHash := hash("hunter2"), hash("look-only")
+	tests := []struct {
+		name, admin, viewer string
+		refused             bool
+	}{
+		{"plain equals plain", "hunter2", "hunter2", true},
+		{"plain viewer, bcrypt admin of it", adminHash, "hunter2", true},
+		{"bcrypt viewer of the plain admin", "hunter2", adminHash, true},
+		{"the same bcrypt string", adminHash, adminHash, true},
+		{"plain differs", "hunter2", "look-only", false},
+		{"plain viewer, bcrypt admin of another", adminHash, "look-only", false},
+		{"bcrypt viewer of another", "hunter2", otherHash, false},
+		{"two different hashes", adminHash, otherHash, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Load(env(map[string]string{
+				"SIFT_ADMIN_PASSWORD":  tc.admin,
+				"SIFT_VIEWER_ACCESS":   "password",
+				"SIFT_VIEWER_PASSWORD": tc.viewer,
+			}))
+			switch {
+			case tc.refused && (err == nil || !strings.Contains(err.Error(), "SIFT_VIEWER_PASSWORD must differ from SIFT_ADMIN_PASSWORD")):
+				t.Fatalf("want the must-differ sentence, got %v", err)
+			case !tc.refused && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }

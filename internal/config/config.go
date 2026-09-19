@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Config is the effective configuration after defaults and validation.
@@ -124,14 +126,34 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("SIFT_VIEWER_ACCESS is password but SIFT_VIEWER_PASSWORD is not set")
 	case c.ViewerAccess != "password" && c.ViewerPassword != "":
 		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD is set but SIFT_VIEWER_ACCESS is %s; set it to password to use it", c.ViewerAccess)
-	case c.ViewerPassword != "" && c.ViewerPassword == c.AdminPassword:
-		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD must differ from SIFT_ADMIN_PASSWORD, or every viewer is the admin")
 	}
 	if rest, ok := strings.CutPrefix(c.ViewerPassword, "bcrypt:"); ok && !strings.HasPrefix(rest, "$2") {
 		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…)")
 	}
+	if c.ViewerPassword != "" && samePassword(c.ViewerPassword, c.AdminPassword) {
+		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD must differ from SIFT_ADMIN_PASSWORD, or every viewer is the admin")
+	}
 
 	return c, nil
+}
+
+// samePassword reports whether the viewer's configured password would sign
+// in as the admin: the same text, a plain password that the other side's
+// bcrypt hash accepts, or two bcrypt hashes that are the same string. Two
+// different hashes can't be compared, so they count as different.
+func samePassword(viewer, admin string) bool {
+	if viewer == admin {
+		return true
+	}
+	vHash, vBcrypt := strings.CutPrefix(viewer, "bcrypt:")
+	aHash, aBcrypt := strings.CutPrefix(admin, "bcrypt:")
+	switch {
+	case vBcrypt && !aBcrypt:
+		return bcrypt.CompareHashAndPassword([]byte(vHash), []byte(admin)) == nil
+	case aBcrypt && !vBcrypt:
+		return bcrypt.CompareHashAndPassword([]byte(aHash), []byte(viewer)) == nil
+	}
+	return false
 }
 
 // FromEnv loads configuration from the process environment.
