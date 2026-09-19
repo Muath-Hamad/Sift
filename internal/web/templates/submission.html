@@ -52,24 +52,24 @@
 
 {{if eq $s.ParseStatus "ready"}}
 <div class="tabs" role="tablist" id="tabs">
-  <button role="tab" type="button" data-tab="log" aria-selected="{{if eq .Tab "log"}}true{{else}}false{{end}}">Log</button>
-  {{if .HasLogcat}}<button role="tab" type="button" data-tab="logcat" aria-selected="{{if eq .Tab "logcat"}}true{{else}}false{{end}}">Logcat</button>{{end}}
-  <button role="tab" type="button" id="events-tab-button" data-tab="events" aria-selected="{{if eq .Tab "events"}}true{{else}}false{{end}}">Events <span class="count">{{.EventsTab.DefaultCount}}</span></button>
-  <button role="tab" type="button" data-tab="sections" aria-selected="{{if eq .Tab "sections"}}true{{else}}false{{end}}">Sections <span class="count">{{len .Sections}}</span></button>
-  {{if .HasJobs}}<button role="tab" type="button" data-tab="jobs" aria-selected="{{if eq .Tab "jobs"}}true{{else}}false{{end}}">Jobs <span class="count">{{len .Jobs}}</span></button>{{end}}
-  {{if .HasMetrics}}<button role="tab" type="button" data-tab="metrics" aria-selected="{{if eq .Tab "metrics"}}true{{else}}false{{end}}">Metrics <span class="count">{{.MetricEvents}}</span></button>{{end}}
+  <button role="tab" type="button" id="tab-log" aria-controls="panel-log" data-tab="log" aria-selected="{{if eq .Tab "log"}}true{{else}}false{{end}}">Log</button>
+  {{if .HasLogcat}}<button role="tab" type="button" id="tab-logcat" aria-controls="panel-log" data-tab="logcat" aria-selected="{{if eq .Tab "logcat"}}true{{else}}false{{end}}">Logcat</button>{{end}}
+  <button role="tab" type="button" id="events-tab-button" aria-controls="panel-events" data-tab="events" aria-selected="{{if eq .Tab "events"}}true{{else}}false{{end}}">Events <span class="count">{{.EventsTab.DefaultCount}}</span></button>
+  <button role="tab" type="button" id="tab-sections" aria-controls="panel-sections" data-tab="sections" aria-selected="{{if eq .Tab "sections"}}true{{else}}false{{end}}">Sections <span class="count">{{len .Sections}}</span></button>
+  {{if .HasJobs}}<button role="tab" type="button" id="tab-jobs" aria-controls="panel-jobs" data-tab="jobs" aria-selected="{{if eq .Tab "jobs"}}true{{else}}false{{end}}">Jobs <span class="count">{{len .Jobs}}</span></button>{{end}}
+  {{if .HasMetrics}}<button role="tab" type="button" id="tab-metrics" aria-controls="panel-metrics" data-tab="metrics" aria-selected="{{if eq .Tab "metrics"}}true{{else}}false{{end}}">Metrics <span class="count">{{.MetricEvents}}</span></button>{{end}}
 </div>
 
 {{/* Log and Logcat share one viewer; viewer.js switches the stream. */}}
-<div class="tabpanel" data-panel="log" data-panel-alt="logcat"{{if and (ne .Tab "log") (ne .Tab "logcat")}} hidden{{end}}>
+<div class="tabpanel" role="tabpanel" id="panel-log" aria-labelledby="tab-log" data-panel="log" data-panel-alt="logcat"{{if and (ne .Tab "log") (ne .Tab "logcat")}} hidden{{end}}>
   <div class="viewer-toolbar" id="viewer-toolbar">
     <div class="bar">
       <div class="chips" role="group" aria-label="Levels">
-        <button class="chip chip-lvl lvl-V" type="button" aria-pressed="true" data-level="V">V</button>
-        <button class="chip chip-lvl lvl-D" type="button" aria-pressed="true" data-level="D">D</button>
-        <button class="chip chip-lvl lvl-I" type="button" aria-pressed="true" data-level="I">I</button>
-        <button class="chip chip-lvl lvl-W" type="button" aria-pressed="true" data-level="W">W</button>
-        <button class="chip chip-lvl lvl-E" type="button" aria-pressed="true" data-level="E">E</button>
+        <button class="chip chip-lvl lvl-V" type="button" aria-pressed="true" aria-label="Verbose" title="Verbose (1)" data-level="V">V</button>
+        <button class="chip chip-lvl lvl-D" type="button" aria-pressed="true" aria-label="Debug" title="Debug (2)" data-level="D">D</button>
+        <button class="chip chip-lvl lvl-I" type="button" aria-pressed="true" aria-label="Info" title="Info (3)" data-level="I">I</button>
+        <button class="chip chip-lvl lvl-W" type="button" aria-pressed="true" aria-label="Warn" title="Warn (4)" data-level="W">W</button>
+        <button class="chip chip-lvl lvl-E" type="button" aria-pressed="true" aria-label="Error" title="Error (5)" data-level="E">E</button>
       </div>
       <span class="label">Tags</span>
       <div class="chips" id="tag-chips">
@@ -100,11 +100,11 @@
   </div>
 </div>
 
-<div class="tabpanel" data-panel="events"{{if ne .Tab "events"}} hidden{{end}}>
+<div class="tabpanel" role="tabpanel" id="panel-events" aria-labelledby="events-tab-button" data-panel="events"{{if ne .Tab "events"}} hidden{{end}}>
   {{template "events-list" .EventsTab}}
 </div>
 
-<div class="tabpanel" data-panel="sections"{{if ne .Tab "sections"}} hidden{{end}}>
+<div class="tabpanel" role="tabpanel" id="panel-sections" aria-labelledby="tab-sections" data-panel="sections"{{if ne .Tab "sections"}} hidden{{end}}>
   <div class="sections">
     <div class="section-list" role="tablist" aria-orientation="vertical">
       {{range $i, $sec := .Sections}}<button role="tab" type="button" data-section="{{secname $sec.Title}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{$sec.Title}}{{if or $sec.Count (eq $sec.Title "BLOCKED THREADS")}} <span class="count">{{$sec.Count}}</span>{{end}}</button>{{end}}
@@ -130,7 +130,7 @@
   </div>
 </div>
 
-{{if .HasJobs}}<div class="tabpanel scroll" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
+{{if .HasJobs}}<div class="tabpanel scroll" role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
   {{if .Jobs}}
   <div class="table-wrap"><table class="table">
     <thead><tr><th>Id</th><th>Job</th><th>Queue</th><th>Constraints</th><th class="num">Attempt</th><th class="num">Max</th><th class="num">Lifespan</th><th>Running</th><th>Memory only</th></tr></thead>
@@ -148,7 +148,7 @@
   <p class="muted small">Dependencies: {{if .JobDeps}}{{range .JobDeps}}<span class="mono">{{.}}</span> {{end}}{{else}}none{{end}}</p>
   {{else}}<div class="empty">No jobs were recorded in this report.</div>{{end}}
 </div>{{end}}
-{{if .HasMetrics}}<div class="tabpanel scroll" data-panel="metrics"{{if ne .Tab "metrics"}} hidden{{end}}>
+{{if .HasMetrics}}<div class="tabpanel scroll" role="tabpanel" id="panel-metrics" aria-labelledby="tab-metrics" data-panel="metrics"{{if ne .Tab "metrics"}} hidden{{end}}>
   {{if .Metrics}}
   <table class="table metrics-table">
     <thead><tr><th>Event</th><th class="num">Count</th><th class="num">p50</th><th class="num">p90</th><th class="num">p99</th></tr></thead>

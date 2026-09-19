@@ -8,9 +8,41 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 // ---- notices: × and Keep buttons remove the notice they sit in ----
+// Removing the notice drops the focused button with it; focus then falls
+// to <body> (8.18 n10). Keep on the delete confirmation goes back to the
+// Delete button that asked; any other notice to the log viewer.
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-notice-dismiss]");
-  if (btn) btn.closest(".notice")?.remove();
+  if (!btn) return;
+  const notice = btn.closest(".notice");
+  const confirm = notice?.getAttribute("role") === "alertdialog";
+  notice?.remove();
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const back = confirm ? $('button[hx-get$="/delete-confirm"]') : $("#viewer");
+  if (back && back.offsetParent !== null) back.focus({ preventScroll: true });
+});
+
+// ---- events tab: keep focus through a dismiss or restore (8.18 n10) ----
+// The action swaps the whole tab, taking the focused button with it. Put
+// focus on the same row's action, or the row now in its place, or the
+// tab's own button.
+let eventsFocus = null;
+document.body.addEventListener("htmx:beforeRequest", (e) => {
+  const elt = e.detail?.elt;
+  if (!elt || !elt.closest || !elt.closest("#events-tab")) return;
+  const row = elt.closest("[data-event-row]");
+  const rows = $$("#events-tab [data-event-row]");
+  eventsFocus = { id: row?.dataset.eventRow, index: row ? rows.indexOf(row) : 0 };
+});
+document.body.addEventListener("htmx:afterSettle", () => {
+  if (!eventsFocus) return;
+  const f = eventsFocus;
+  eventsFocus = null;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const rows = $$("#events-tab [data-event-row]");
+  const row = rows.find((r) => r.dataset.eventRow === f.id) || rows[Math.min(f.index, rows.length - 1)];
+  const target = row?.querySelector(".event-actions .btn") || $("#events-tab .foot .btn") || $("#events-tab-button");
+  target?.focus({ preventScroll: true });
 });
 
 // ---- header panel collapse, remembered per submission for the session ----

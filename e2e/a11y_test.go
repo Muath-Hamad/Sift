@@ -43,11 +43,11 @@ func TestKeyboardReachesEverything(t *testing.T) {
 		reached := map[string]bool{}
 		ringSeen := false
 		s.run(t, "focusing the document", chromedp.Evaluate(`document.body.focus(); document.activeElement.blur && document.activeElement !== document.body && document.activeElement.blur(); true`, nil))
-		// Tab also stops on controls the list leaves out — the id tokens in
-		// the rows the virtualised viewer renders below the fold — so press
-		// until every listed control has been visited, within a bound that
-		// still fails a control Tab can never reach.
-		for i := 0; i < 6*len(want)+60 && len(reached) < len(wanted); i++ {
+		// The log grid is a single Tab stop (8.18 n7): its id tokens and
+		// fold controls are reached with the arrow keys, not Tab, so the
+		// walk needs little more than one press per listed control. The
+		// bound used to be 6×+60 while every id token was a stop.
+		for i := 0; i < 2*len(want)+10 && len(reached) < len(wanted); i++ {
 			s.run(t, "pressing Tab", chromedp.KeyEvent(kb.Tab))
 			var cur struct {
 				Key     string `json:"key"`

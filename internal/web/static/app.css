@@ -567,7 +567,9 @@ time[data-local] { cursor: default; }
 .chip-lvl { position: relative; cursor: pointer; }
 .chip-lvl.lvl-F { color: var(--danger); }
 .chip-check { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
-.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: var(--bg-1); border-color: var(--line-0); }
+/* only the rule editor's checkbox chips (a label around .chip-check); the
+   viewer's button chips follow aria-pressed in components.css (8.13) */
+label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: var(--bg-1); border-color: var(--line-0); }
 .chip-lvl:has(.chip-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* ---- analysis and signature pages (6.1, 6.2) ---- */
 
@@ -639,3 +641,14 @@ time[data-local] { cursor: default; }
 /* 8.19: the events lists render a page at a time; "Show more events"
    sits after the last row and fetches the next page in its own place. */
 .events .events-more { padding: 6px var(--s-3); border-top: 1px solid var(--line-0); }
+/* 8.16: the fold control sits after .msg in the row, never inside it, so
+   the message's ellipsis cannot clip it; it keeps its width and the
+   message (and, on a narrow viewer, a long tag) gives way */
+.row > .fold-cell { flex: none; display: inline-flex; margin-right: var(--s-2); }
+.row .tag { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 8.17: the viewer positions itself (virtualized rows, spacers). The
+   browser's scroll anchoring would "correct" scrollTop each time the
+   spacers change and walk a restored position back towards the top. */
+.viewer { overflow-anchor: none; }
+/* 8.18: the keyboard overlay is a dialog with its own Close button */
+.kbd-overlay .panel > .btn { margin-top: var(--s-3); }

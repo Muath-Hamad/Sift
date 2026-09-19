@@ -487,22 +487,22 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [ ] Each edge case fixed with its test.
 
 ### 8.13 Viewer: level chips show their state (M7 · SIF-89)
-- [ ] The rule editor's chip rule no longer matches the viewer's chips.
+- [x] The rule editor's chip rule no longer matches the viewer's chips.
 
 ### 8.14 Viewer: `]` steps over multi-line events (M8 · SIF-90)
-- [ ] `]` and `[` move between distinct events.
+- [x] `]` and `[` move between distinct events.
 
 ### 8.15 Viewer: Android thread filter (M9 · SIF-91)
-- [ ] The Thread option's value matches what the lines API filters on.
+- [x] The Thread option's value matches what the lines API filters on.
 
 ### 8.16 Viewer: the fold control is always visible (M10 · SIF-92)
-- [ ] "+N frames" is never clipped by the message.
+- [x] "+N frames" is never clipped by the message.
 
 ### 8.17 Viewer: filters keep the reader's place (M11 · SIF-93)
-- [ ] A filter change keeps the top entry in view where possible.
+- [x] A filter change keeps the top entry in view where possible.
 
 ### 8.18 Viewer: keyboard, focus, ARIA and copy (n7–n11, c8, c10 · SIF-94)
-- [ ] Roving tabindex, native-selection copy, all-levels-off, focus handling, ARIA, iOS time, no console error.
+- [x] Roving tabindex, native-selection copy, all-levels-off, focus handling, ARIA, iOS time, no console error.
 
 ### 8.19 Events are windowed (M15, n34 · SIF-95)
 - [x] The events panel and tab are paged; the lines API loads only the window's events.
