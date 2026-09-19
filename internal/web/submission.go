@@ -168,7 +168,7 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 		if uint32(t.TID)&(1<<31) != 0 {
 			label = t.Name
 		}
-		p.ThreadOptions = append(p.ThreadOptions, threadOption{Value: fmt.Sprint(t.TID), Label: label})
+		p.ThreadOptions = append(p.ThreadOptions, threadOption{Value: threadFilterValue(t.TID, t.Name), Label: label})
 	}
 	// the logs a zip carried (task 2i.7); one log is the file itself
 	logs, err := db.LogsFor(ctx, id)
@@ -434,4 +434,16 @@ type logRow struct {
 type threadOption struct {
 	Value string // the sidecar's thread id, what the lines API filters on
 	Label string
+}
+
+// threadFilterValue is the thread= value that selects a THREADS row's
+// entries. The main thread is written "main" on its log lines (Android's
+// LOGGER, an iOS main-app file), which the sidecar keys as
+// parse.MainThreadID, not as its tid; every other thread goes by its id
+// (8.15).
+func threadFilterValue(tid int64, name string) string {
+	if name == "main" {
+		return "main"
+	}
+	return fmt.Sprint(tid)
 }

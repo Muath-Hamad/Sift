@@ -493,7 +493,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [x] `]` and `[` move between distinct events.
 
 ### 8.15 Viewer: Android thread filter (M9 · SIF-91)
-- [ ] The Thread option's value matches what the lines API filters on.
+- [x] The Thread option's value matches what the lines API filters on.
 
 ### 8.16 Viewer: the fold control is always visible (M10 · SIF-92)
 - [ ] "+N frames" is never clipped by the message.
