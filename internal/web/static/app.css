@@ -636,3 +636,6 @@ time[data-local] { cursor: default; }
 .exceptions-table td.exc-cell { width: 100%; max-width: 0; white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 4px; }
 .exceptions-table td.exc-cell a { display: block; }
 .exceptions-table .exc-frame { display: block; color: var(--fg-2); font: var(--t-xs) var(--font-mono); }
+/* 8.19: the events lists render a page at a time; "Show more events"
+   sits after the last row and fetches the next page in its own place. */
+.events .events-more { padding: 6px var(--s-3); border-top: 1px solid var(--line-0); }

@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -76,6 +77,11 @@ func TestEventsTabDismiss(t *testing.T) {
 		`document.querySelectorAll("#events-tab .event-row").length === 6`)
 	s.waitText(t, "the tab strip's count after restoring",
 		`document.querySelector("#events-tab-button .count").textContent`, "6")
+	// The foot is swapped out of band since 8.19, and htmx keeps the old
+	// element's attributes through its 20 ms settle, so wait for it to go
+	// and then check that it stays gone.
+	s.waitFor(t, "the foot saying something is hidden to go",
+		`document.querySelector("#events-tab .foot") === null`)
 	if s.holds(`document.querySelector("#events-tab .foot") !== null`, 500*time.Millisecond) {
 		t.Error("the events tab still says something is hidden")
 	}
@@ -83,4 +89,38 @@ func TestEventsTabDismiss(t *testing.T) {
 	s.run(t, "jumping to line 935 again", chromedp.Navigate(s.URL+"/submissions/"+id+"?line=935"))
 	s.waitFor(t, "the gutter dot on line 935 to come back",
 		`document.querySelector('#viewer .rows .row[data-n="935"] .n .dot') !== null`)
+}
+
+// TestEventJumpKeys: ] and [ move the viewer's cursor from event to event
+// (8.19: the page no longer carries every event, so the viewer asks the
+// server where the next one is), and the gutter dots arrive with the
+// lines.
+func TestEventJumpKeys(t *testing.T) {
+	s := newSession(t)
+	id := s.readyMock(t)
+	s.openViewer(t, id)
+
+	press := func(key string) {
+		t.Helper()
+		s.run(t, "pressing "+key, chromedp.Evaluate(`document.querySelector('#viewer').dispatchEvent(new KeyboardEvent('keydown', { key: '`+key+`', bubbles: true }))`, nil))
+	}
+	onEvent := `(() => { const r = document.querySelector("#viewer .rows .row.cursor"); return !!r && r.querySelector(".n .dot") !== null; })()`
+	cursor := `document.querySelector("#viewer .rows .row.cursor")?.dataset.n || ""`
+
+	press("]")
+	s.waitFor(t, "the cursor on the first event line", onEvent)
+	first := s.str(t, cursor)
+	press("]")
+	s.waitFor(t, "the cursor on the next event line", onEvent+` && (`+cursor+`) !== "`+first+`"`)
+	second := s.str(t, cursor)
+	if atoi(second) <= atoi(first) {
+		t.Errorf("] went from line %s to line %s", first, second)
+	}
+	press("[")
+	s.waitFor(t, "the cursor back on the first event line", `(`+cursor+`) === "`+first+`"`)
+}
+
+func atoi(s string) int {
+	n, _ := strconv.Atoi(s)
+	return n
 }

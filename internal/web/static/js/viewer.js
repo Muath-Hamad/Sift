@@ -52,12 +52,9 @@ export class Viewer {
     this.toolbar = opts.toolbar;
     this.id = opts.submission;
     this.threads = opts.threads;
-    this.eventsBySection = { logger: new Map(), logcat: new Map() };
-    for (const ev of opts.events) {
-      if (ev.dismissed) continue;
-      const m = this.eventsBySection[ev.section === 1 ? "logcat" : "logger"];
-      for (let n = ev.line_start; n <= ev.line_end; n++) if (!m.has(n)) m.set(n, ev);
-    }
+    // gutter dots arrive with the lines (it.dot), a window at a time (8.19);
+    // hiddenEvents holds the ones dismissed since those lines were fetched
+    this.hiddenEvents = new Set();
 
     // filter state, mirrored in the URL
     this.state = {
@@ -453,7 +450,7 @@ export class Viewer {
 
     const n = el("span", "n");
     n.setAttribute("role", "rowheader");
-    const ev = this.eventsBySection[this.state.section].get(it.n);
+    const ev = it.dot;
     if (ev && !isFrame && this.shows(ev)) {
       const dot = el("i", "dot sev-" + ev.severity);
       dot.title = ev.summary;
@@ -651,28 +648,45 @@ export class Viewer {
     } catch (err) { this.showError(err); }
   }
 
-  // setHiddenEvents takes the ids the Events tab is no longer showing —
-  // dismissed, or on a muted signature — and drops their gutter dots
-  // without a reload. The page starts with none: the server has already
-  // left those events out of the data block (5.6).
-  setHiddenEvents(ids) {
-    this.hiddenEvents = ids;
+  // setEventShown follows a dismiss or restore made in the Events tab
+  // (5.6). A dismissed event's dots go at once; the lines on hand are then
+  // fetched again, which is what brings a restored event's dots back and
+  // lets another event on the same line take its place.
+  setEventShown(id, shown) {
+    if (shown) this.hiddenEvents.delete(id); else this.hiddenEvents.add(id);
     this.render();
+    this.refreshPages();
   }
 
   shows(ev) {
-    return !this.hiddenEvents || !this.hiddenEvents.has(String(ev.id));
+    return !this.hiddenEvents.has(String(ev.id));
   }
 
-  // Events: gutter dots are drawn in row(); ] and [ move between event lines.
-  jumpEvent(dir) {
-    const m = this.eventsBySection[this.state.section];
-    const lines = [...m.keys()].filter((n) => this.shows(m.get(n))).sort((a, b) => a - b);
-    if (!lines.length) return;
-    const curLine = this.cursor >= 0 ? Number(this.item(this.cursor)?.n ?? -1) : -1;
-    let target = dir > 0 ? lines.find((n) => n > curLine) : [...lines].reverse().find((n) => n < curLine);
-    if (target === undefined) target = dir > 0 ? lines[0] : lines[lines.length - 1];
-    this.jumpToLine(target, this.state.section);
+  // refreshPages re-fetches the cached pages near the screen in place and
+  // forgets the rest, without moving the scroll, cursor or selection.
+  refreshPages() {
+    const gen = this.generation;
+    const here = Math.floor((this.firstRendered || 0) / PAGE);
+    for (const pi of [...this.pages.keys()]) {
+      if (Math.abs(pi - here) > 1) { this.pages.delete(pi); continue; }
+      this.fetchJSON("lines", this.params({ offset: pi * PAGE, limit: PAGE, fold: 1 })).then((data) => {
+        if (gen !== this.generation) return;
+        this.pages.set(pi, data.lines || []);
+        this.schedule();
+      }).catch(() => {});
+    }
+  }
+
+  // Events: gutter dots are drawn in row(); ] and [ ask the server for the
+  // next event line (8.19: the page no longer carries every event).
+  async jumpEvent(dir) {
+    const curLine = this.cursor >= 0 ? Number(this.item(this.cursor)?.n ?? 0) : 0;
+    const section = this.state.section;
+    try {
+      const p = new URLSearchParams({ section, line: String(curLine), dir: dir > 0 ? "1" : "-1" });
+      const data = await this.fetchJSON("events/next", p);
+      if (data.line > 0 && section === this.state.section) this.jumpToLine(data.line, section);
+    } catch (err) { this.showError(err); }
   }
 
   // jumpToLine asks the server where line n sits in the filtered stream,

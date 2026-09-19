@@ -4,27 +4,41 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/Muath-Hamad/sift/internal/auth"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
+	"github.com/Muath-Hamad/sift/internal/auth"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
+
+// eventsPageSize is how many events a list renders at a time (task 8.19).
+// An error-dense log carries tens of thousands; the Events tab and the
+// docked panel show this many and offer the next page on request.
+const eventsPageSize = 200
 
 // maxDismissNote caps the note the admin can attach to a dismissal. It is
 // a reminder to a future reader, not a document.
 const maxDismissNote = 200
 
 // eventsView feeds the "events-list" fragment: the Events tab of the
-// submission page, and the same list returned on its own after a toggle,
-// a dismiss or a restore.
+// submission page, and the same list returned on its own after a toggle.
+// It also feeds the docked panel beside the viewer, always in the default
+// view. Events is one page of the list; the counts cover all of it.
 type eventsView struct {
 	Admin  bool   // the request is the admin's: Dismiss and Restore buttons
 	ID     string // submission id
 	Events []store.Event
 	Counts store.EventCounts
+
+	// Total is how many events the list holds across all its pages; Next
+	// is the cursor of the page after this one, empty on the last.
+	Total int
+	Next  string
+
+	tally store.EventTally // what the counts were derived from
 
 	ShowDismissed bool
 	ShowMuted     bool
@@ -45,6 +59,40 @@ type eventsView struct {
 	// OOB asks the fragment to refresh the tab strip's count as well.
 	// Only responses to htmx set it; the first page render does not.
 	OOB bool
+}
+
+// MoreURL fetches the Events tab's next page under the same toggles.
+func (v eventsView) MoreURL() string {
+	q := url.Values{"after": {v.Next}}
+	if v.ShowDismissed {
+		q.Set("show_dismissed", "1")
+	}
+	if v.ShowMuted {
+		q.Set("show_muted", "1")
+	}
+	return "/submissions/" + v.ID + "/events?" + q.Encode()
+}
+
+// PanelMoreURL fetches the docked panel's next page.
+func (v eventsView) PanelMoreURL() string {
+	return "/submissions/" + v.ID + "/events/panel?" + url.Values{"after": {v.Next}}.Encode()
+}
+
+// formatCursor and parseCursor carry a store.EventCursor in a query
+// string as "line:id".
+func formatCursor(c store.EventCursor) string { return fmt.Sprintf("%d:%d", c.Line, c.ID) }
+
+func parseCursor(s string) (store.EventCursor, bool) {
+	line, id, ok := strings.Cut(s, ":")
+	if !ok {
+		return store.EventCursor{}, false
+	}
+	l, err1 := strconv.ParseInt(line, 10, 64)
+	i, err2 := strconv.ParseInt(id, 10, 64)
+	if err1 != nil || err2 != nil || l < 0 || i < 0 {
+		return store.EventCursor{}, false
+	}
+	return store.EventCursor{Line: l, ID: i}, true
 }
 
 // EventsURL is this list's own URL with the two toggles set as given —
@@ -75,53 +123,127 @@ func eventFilter(q url.Values) store.EventFilter {
 	}
 }
 
-// eventsView loads one submission's events under f and derives everything
-// the fragment needs from them.
-func (s *Server) eventsView(ctx context.Context, id string, f store.EventFilter) (eventsView, error) {
-	evs, counts, err := s.deps.DB.EventsFor(ctx, id, f)
+// eventsCounts fills everything a list says about itself, without its
+// rows: one aggregate read, however many events there are.
+func (s *Server) eventsCounts(ctx context.Context, id string, f store.EventFilter) (eventsView, error) {
+	tally, err := s.deps.DB.EventTallyFor(ctx, id)
 	if err != nil {
 		return eventsView{}, err
 	}
 	v := eventsView{
 		Admin:         auth.IsAdmin(ctx),
 		ID:            id,
-		Events:        evs,
-		Counts:        counts,
+		Counts:        tally.Hidden(f),
+		Total:         tally.Listed(f),
+		DefaultCount:  tally.Plain,
 		ShowDismissed: f.ShowDismissed,
 		ShowMuted:     f.ShowMuted,
 		Query:         eventsQuery(f.ShowDismissed, f.ShowMuted),
+		tally:         tally,
 	}
-	for _, e := range evs {
-		switch {
-		case e.Dismissed:
-			v.ShownDismissed++
-		case e.Muted:
-			v.ShownMuted++
-		default:
-			v.DefaultCount++
-		}
+	v.ShownDismissed, v.ShownMuted = tally.Shown(f)
+	return v, nil
+}
+
+// eventsPage fills v.Events with the page after the cursor and sets
+// v.Next when another page follows.
+func (s *Server) eventsPage(ctx context.Context, v *eventsView, f store.EventFilter, after store.EventCursor) error {
+	evs, err := s.deps.DB.EventsPage(ctx, v.ID, f, after, eventsPageSize+1)
+	if err != nil {
+		return err
+	}
+	v.Next = ""
+	if len(evs) > eventsPageSize {
+		evs = evs[:eventsPageSize]
+		v.Next = formatCursor(evs[len(evs)-1].After())
+	}
+	v.Events = evs
+	return nil
+}
+
+// eventsView loads one submission's counts and first page of events
+// under f.
+func (s *Server) eventsView(ctx context.Context, id string, f store.EventFilter) (eventsView, error) {
+	v, err := s.eventsCounts(ctx, id, f)
+	if err != nil {
+		return eventsView{}, err
+	}
+	if err := s.eventsPage(ctx, &v, f, store.EventCursor{}); err != nil {
+		return eventsView{}, err
 	}
 	return v, nil
 }
 
 // events renders GET /submissions/{id}/events?show_dismissed&show_muted.
+// With after=line:id it answers only the next page of rows, which "Show
+// more" puts in place of itself.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, err := s.deps.DB.GetSubmission(r.Context(), id); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			s.notFound(w, "There is no submission with that id.")
-		} else {
-			s.fail(w, "Could not load the submission.", err)
-		}
+	if !s.submissionExists(w, r, id) {
 		return
 	}
-	v, err := s.eventsView(r.Context(), id, eventFilter(r.URL.Query()))
+	f := eventFilter(r.URL.Query())
+	if a := r.URL.Query().Get("after"); a != "" {
+		s.renderMore(w, r, id, f, a, "event-rows")
+		return
+	}
+	v, err := s.eventsView(r.Context(), id, f)
 	if err != nil {
 		s.fail(w, "Could not load this submission's events.", err)
 		return
 	}
 	v.OOB = true
 	s.renderFragment(w, "events-list", v)
+}
+
+// eventsPanel renders GET /submissions/{id}/events/panel?after=line:id,
+// the docked panel's next page (default view only).
+func (s *Server) eventsPanel(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !s.submissionExists(w, r, id) {
+		return
+	}
+	s.renderMore(w, r, id, store.EventFilter{}, r.URL.Query().Get("after"), "events-panel-rows")
+}
+
+// renderMore answers a "Show more": the page of rows after the cursor.
+func (s *Server) renderMore(w http.ResponseWriter, r *http.Request, id string, f store.EventFilter, after, fragment string) {
+	cur, ok := parseCursor(after)
+	if !ok {
+		s.badRequest(w, "The page to show next is not one this list gave out.")
+		return
+	}
+	v := eventsView{
+		Admin: auth.IsAdmin(r.Context()), ID: id,
+		ShowDismissed: f.ShowDismissed, ShowMuted: f.ShowMuted,
+		Query: eventsQuery(f.ShowDismissed, f.ShowMuted),
+	}
+	if err := s.eventsPage(r.Context(), &v, f, cur); err != nil {
+		s.fail(w, "Could not load this submission's events.", err)
+		return
+	}
+	s.renderFragment(w, fragment, v)
+}
+
+// submissionExists answers 404 or 500 itself and reports false when the
+// submission cannot be shown.
+func (s *Server) submissionExists(w http.ResponseWriter, r *http.Request, id string) bool {
+	_, err := s.deps.DB.GetSubmission(r.Context(), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		s.notFound(w, "There is no submission with that id.")
+	case err != nil:
+		s.fail(w, "Could not load the submission.", err)
+	default:
+		return true
+	}
+	return false
+}
+
+func (s *Server) badRequest(w http.ResponseWriter, sentence string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusBadRequest)
+	s.renderFragmentTo(w, "notice", map[string]any{"Kind": "error", "Text": sentence})
 }
 
 // eventDismiss and eventUndismiss are the two halves of §8.5's reversible
@@ -160,38 +282,60 @@ func (s *Server) setEventDismissed(w http.ResponseWriter, r *http.Request, dismi
 		}
 		return
 	}
+	// The answer replaces only the row the button sat in, so a dismissal on
+	// the fifth page leaves the four above it where they are (8.19): the
+	// row again when the admin's view still shows it, nothing when it does
+	// not, and the counts around the list out of band.
 	f := eventFilter(r.URL.Query())
-	v, err := s.eventsView(ctx, sub, f)
-	if err != nil {
-		s.fail(w, "The event was updated, but its list could not be reloaded.", err)
-		return
-	}
-	// The viewer's gutter and its docked panel show the default view, which
-	// is not necessarily the one being rendered here, so the trigger carries
-	// the default view's numbers for submission.js to apply (§13).
-	def := v
-	if f != (store.EventFilter{}) {
-		if def, err = s.eventsView(ctx, sub, store.EventFilter{}); err != nil {
-			s.fail(w, "The event was updated, but its list could not be reloaded.", err)
+	ev, err := s.deps.DB.EventByID(ctx, id)
+	if err == nil {
+		var v eventsView
+		if v, err = s.eventsCounts(ctx, sub, f); err == nil {
+			s.answerRow(w, v, f, ev)
 			return
 		}
 	}
-	v.OOB = true
-	w.Header().Set("HX-Trigger", submissionUpdated(def))
-	s.renderFragment(w, "events-list", v)
+	s.fail(w, "The event was updated, but its list could not be reloaded.", err)
+}
+
+// eventRowUpdate feeds the "event-row-update" fragment.
+type eventRowUpdate struct {
+	View eventsView
+	Row  *store.Event // nil: the view no longer shows the event
+}
+
+func (s *Server) answerRow(w http.ResponseWriter, v eventsView, f store.EventFilter, ev store.Event) {
+	// The viewer's gutter and its docked panel show the default view, which
+	// is not necessarily the one being rendered here, so the trigger carries
+	// the default view's numbers for submission.js to apply (§13).
+	def := v.tally.Hidden(store.EventFilter{})
+	w.Header().Set("HX-Trigger", submissionUpdated(ev, v.DefaultCount, def))
+	if v.Total == 0 {
+		// the last row left the list: the whole list says so instead
+		w.Header().Set("HX-Retarget", "#events-tab")
+		w.Header().Set("HX-Reswap", "outerHTML")
+		v.OOB = true
+		s.renderFragment(w, "events-list", v)
+		return
+	}
+	u := eventRowUpdate{View: v}
+	if (!ev.Dismissed || f.ShowDismissed) && (!ev.Muted || f.ShowMuted) {
+		u.Row = &ev
+	}
+	s.renderFragment(w, "event-row-update", u)
 }
 
 // submissionUpdated is the HX-Trigger header value: the event name htmx
-// dispatches, plus what the default view now shows.
-func submissionUpdated(def eventsView) string {
-	shown := make([]int64, 0, len(def.Events))
-	for _, e := range def.Events {
-		shown = append(shown, e.ID)
-	}
+// dispatches, the event that changed and whether the default view now
+// shows it, and that view's numbers. It names one event, not the list: a
+// list of every shown id grew with the log and did not fit in a header.
+func submissionUpdated(ev store.Event, defaultCount int, hidden store.EventCounts) string {
 	body, err := json.Marshal(map[string]any{"submission-updated": map[string]any{
-		"shown":            shown,
-		"hidden_dismissed": def.Counts.HiddenDismissed,
-		"hidden_muted":     def.Counts.HiddenMuted,
+		"event":            ev.ID,
+		"shown":            !ev.Dismissed && !ev.Muted,
+		"default_count":    defaultCount,
+		"hidden_dismissed": hidden.HiddenDismissed,
+		"hidden_muted":     hidden.HiddenMuted,
 	}})
 	if err != nil {
 		return "submission-updated"
@@ -207,4 +351,36 @@ func clipNote(s string) string {
 		return s
 	}
 	return strings.TrimSpace(string(r[:maxDismissNote]))
+}
+
+// apiNextEvent answers GET /api/submissions/{id}/events/next?section=
+// logger|logcat&line=N&dir=1|-1 with {"line": L}: the first line of the
+// nearest event the default view shows after (or before) line N, wrapping
+// round, or 0 when the stream has none. It is what ] and [ ask, so the
+// viewer never needs every event of the log in hand (task 8.19).
+func (s *Server) apiNextEvent(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, err := s.deps.DB.GetSubmission(r.Context(), id); errors.Is(err, store.ErrNotFound) {
+		apiError(w, http.StatusNotFound, "There is no submission with that id.")
+		return
+	} else if err != nil {
+		s.apiFail(w, "Could not load the submission.", err)
+		return
+	}
+	q := r.URL.Query()
+	section, ok := sectionParam(q.Get("section"))
+	if !ok {
+		apiError(w, http.StatusBadRequest, "The section must be logger or logcat.")
+		return
+	}
+	dir := 1
+	if q.Get("dir") == "-1" {
+		dir = -1
+	}
+	line, _, err := s.deps.DB.NextEventLine(r.Context(), id, int(section), int64(intParam(q.Get("line"), 0)), dir)
+	if err != nil {
+		s.apiFail(w, "Could not look up the next event.", err)
+		return
+	}
+	writeJSON(w, map[string]int64{"line": line})
 }

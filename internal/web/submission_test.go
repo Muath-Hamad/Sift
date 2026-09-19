@@ -118,7 +118,7 @@ func TestSubmissionPageRenders(t *testing.T) {
 		`1 dismissed event hidden`,
 		`<script type="application/json" id="viewer-data">`,
 		`"25":"SignalExecutors.BOUNDED-2"`,
-		`"line_start":380`,
+		`data-line="380" data-section="0">`, // the docked panel's row
 		`/static/js/submission.js`,
 		`href="/submissions/` + subID + `/download"`,
 	} {
@@ -132,8 +132,11 @@ func TestSubmissionPageRenders(t *testing.T) {
 	if strings.Contains(html, ` style="`) {
 		t.Error("inline style attribute present; CSP default-src 'self' blocks them")
 	}
-	if strings.Contains(html, "line_start\":12") {
-		t.Error("dismissed event leaked into the viewer data block")
+	if strings.Contains(html, `data-line="12"`) {
+		t.Error("dismissed event leaked into the docked panel or the tab")
+	}
+	if strings.Contains(html, `"events":`) {
+		t.Error("the viewer data block carries events again; the gutter reads them a window at a time (8.19)")
 	}
 }
 

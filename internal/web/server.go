@@ -143,6 +143,9 @@ func New(deps Deps) (*Server, error) {
 
 		// events tab, dismiss (5.6)
 		s.mux.Handle("GET /submissions/{id}/events", deps.Auth(http.HandlerFunc(s.events)))
+		// one page at a time for the docked panel, and ] / [ for the viewer (8.19)
+		s.mux.Handle("GET /submissions/{id}/events/panel", deps.Auth(http.HandlerFunc(s.eventsPanel)))
+		s.mux.Handle("GET /api/submissions/{id}/events/next", deps.Auth(timed("api next event", s.apiNextEvent)))
 		s.mux.Handle("POST /events/{id}/dismiss", deps.Auth(auth.CSRF(http.HandlerFunc(s.eventDismiss))))
 		s.mux.Handle("POST /events/{id}/undismiss", deps.Auth(auth.CSRF(http.HandlerFunc(s.eventUndismiss))))
 

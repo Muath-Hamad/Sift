@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -26,19 +28,28 @@ import (
 //	                offset in the response is that entry's filtered position)
 
 type lineItem struct {
-	N     int     `json:"n"`
-	E     int     `json:"e"`
-	Lvl   string  `json:"lvl"`
-	Tag   string  `json:"tag"`
-	Thr   string  `json:"thr"`
-	Ver   string  `json:"ver"`
-	TS    string  `json:"ts"`
-	TSMs  int64   `json:"ts_ms"`
-	Msg   string  `json:"msg"`
-	Stack int     `json:"stack"`
-	Ev    []int64 `json:"ev"`
-	Raw   string  `json:"raw"`
-	Frame bool    `json:"frame,omitempty"`
+	N     int       `json:"n"`
+	E     int       `json:"e"`
+	Lvl   string    `json:"lvl"`
+	Tag   string    `json:"tag"`
+	Thr   string    `json:"thr"`
+	Ver   string    `json:"ver"`
+	TS    string    `json:"ts"`
+	TSMs  int64     `json:"ts_ms"`
+	Msg   string    `json:"msg"`
+	Stack int       `json:"stack"`
+	Ev    []int64   `json:"ev"`
+	Dot   *eventDot `json:"dot,omitempty"`
+	Raw   string    `json:"raw"`
+	Frame bool      `json:"frame,omitempty"`
+}
+
+// eventDot is what the viewer's gutter draws for a line: the first event
+// the default view shows on it (§8.5).
+type eventDot struct {
+	ID       int64  `json:"id"`
+	Severity string `json:"severity"`
+	Summary  string `json:"summary"`
 }
 
 type linesResponse struct {
@@ -109,7 +120,6 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	defer logf.Close()
 
 	split := s.deps.Pipeline.Registry.Split(parse.Platform(sub.Platform))
-	events := s.eventsByLine(r, id, int(f.Section))
 	names := s.threadNames(r, id)
 
 	resp := linesResponse{Lines: []lineItem{}}
@@ -123,6 +133,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 			apiError(w, http.StatusNotFound, "There is no entry with that index.")
 			return
 		}
+		events := s.gutterFor(r, id, int(f.Section), []lineSpan{entrySpan(rec, false)})
 		items, err := s.entryItems(ix, logf, split, events, names, ei, rec, false)
 		if err != nil {
 			s.apiFail(w, "Could not read the log.", err)
@@ -145,6 +156,13 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 
 	indices, matched := ix.Window(f, offset, limit)
 	resp.Matched, resp.Offset = matched, offset
+	// the gutter needs only the events on the lines this window shows
+	spans := make([]lineSpan, 0, len(indices))
+	for _, i := range indices {
+		rec, _ := ix.Entry(i)
+		spans = append(spans, entrySpan(rec, fold))
+	}
+	events := s.gutterFor(r, id, int(f.Section), spans)
 	for _, i := range indices {
 		rec, _ := ix.Entry(i)
 		items, err := s.entryItems(ix, logf, split, events, names, i, rec, fold)
@@ -178,7 +196,7 @@ func (s *Server) threadNames(r *http.Request, id string) map[uint32]string {
 }
 
 // entryItems renders one entry: its first line only (fold) or every line.
-func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events map[int][]int64, names map[uint32]string, i int, rec files.EntryRec, fold bool) ([]lineItem, error) {
+func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events lineEvents, names map[uint32]string, i int, rec files.EntryRec, fold bool) ([]lineItem, error) {
 	recs := ix.EntryLines(i)
 	if fold && len(recs) > 1 {
 		recs = recs[:1]
@@ -203,11 +221,8 @@ func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Sec
 			TSMs: rec.TSMs,
 			Msg:  parts.Msg,
 			Raw:  raw,
-			Ev:   events[n],
 		}
-		if it.Ev == nil {
-			it.Ev = []int64{}
-		}
+		events.mark(&it)
 		if parts.Marker {
 			it.Lvl = "M"
 		}
@@ -247,22 +262,83 @@ func (s *Server) openIndex(r *http.Request, id, dir string) (*files.Index, error
 	return files.OpenIndex(p)
 }
 
-// eventsByLine maps every line covered by an event this section shows by
-// default — not dismissed, not on a muted signature — to the event ids,
-// for the gutter.
-func (s *Server) eventsByLine(r *http.Request, id string, section int) map[int][]int64 {
-	evs, _, err := s.deps.DB.EventsFor(r.Context(), id, store.EventFilter{})
-	if err != nil {
-		slog.Warn("events for lines api", "id", id, "err", err)
+// lineSpan is a closed range of file lines.
+type lineSpan struct{ From, To int64 }
+
+// entrySpan is the lines of an entry the response shows: its first line
+// when folded, all of them when not.
+func entrySpan(rec files.EntryRec, fold bool) lineSpan {
+	sp := lineSpan{From: int64(rec.LineStart), To: int64(rec.LineStart) + int64(rec.LineCount) - 1}
+	if fold || sp.To < sp.From {
+		sp.To = sp.From
+	}
+	return sp
+}
+
+// gutterGap is how many lines apart two spans may be and still be read in
+// one query. A filtered window's entries can be scattered over the whole
+// file; reading each cluster on its own keeps the cost with the lines
+// shown instead of with every event in between.
+const gutterGap = 256
+
+// mergeSpans sorts spans and joins those less than gutterGap lines apart.
+func mergeSpans(spans []lineSpan) []lineSpan {
+	if len(spans) == 0 {
 		return nil
 	}
-	m := map[int][]int64{}
-	for _, e := range evs {
-		if e.Section != section {
+	sorted := slices.Clone(spans)
+	slices.SortFunc(sorted, func(a, b lineSpan) int { return cmp.Compare(a.From, b.From) })
+	out := []lineSpan{sorted[0]}
+	for _, sp := range sorted[1:] {
+		last := &out[len(out)-1]
+		if sp.From <= last.To+gutterGap {
+			last.To = max(last.To, sp.To)
 			continue
 		}
-		for n := e.LineStart; n <= e.LineEnd && n < e.LineStart+10_000; n++ {
-			m[int(n)] = append(m[int(n)], e.ID)
+		out = append(out, sp)
+	}
+	return out
+}
+
+// lineEvents maps a line to the events the default view shows on it, in
+// line order: the gutter's data for one response.
+type lineEvents map[int][]store.Event
+
+// mark fills an item's event ids and gutter dot.
+func (m lineEvents) mark(it *lineItem) {
+	evs := m[it.N]
+	it.Ev = make([]int64, 0, len(evs))
+	for _, e := range evs {
+		it.Ev = append(it.Ev, e.ID)
+	}
+	if len(evs) > 0 {
+		it.Dot = &eventDot{ID: evs[0].ID, Severity: evs[0].Severity, Summary: evs[0].Summary}
+	}
+}
+
+// gutterFor reads the events that mark the given lines of one stream,
+// never a dismissed event and never one on a muted signature (§8.5), with
+// one indexed query per cluster of lines. It used to load every event of
+// the submission for every window (task 8.19). An event marks at most its
+// first store.GutterSpan lines.
+func (s *Server) gutterFor(r *http.Request, id string, section int, spans []lineSpan) lineEvents {
+	m := lineEvents{}
+	seen := map[int64]bool{}
+	for _, sp := range mergeSpans(spans) {
+		evs, err := s.deps.DB.EventsInLines(r.Context(), id, section, sp.From, sp.To)
+		if err != nil {
+			slog.Warn("events for lines api", "id", id, "err", err)
+			return m
+		}
+		for _, e := range evs {
+			if seen[e.ID] {
+				continue // an event across two clusters was marked by the first
+			}
+			seen[e.ID] = true
+			end := min(e.LineEnd, e.LineStart+store.GutterSpan-1)
+			for n := e.LineStart; n <= end; n++ {
+				m[int(n)] = append(m[int(n)], e)
+			}
 		}
 	}
 	return m

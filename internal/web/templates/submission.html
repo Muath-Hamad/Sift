@@ -96,7 +96,7 @@
   </div>
   <div class="viewer-wrap" id="viewer-wrap">
     <div class="viewer" id="viewer" role="grid" aria-label="LOGGER" tabindex="0" data-submission="{{$s.ID}}" data-section="{{if eq .Tab "logcat"}}logcat{{else}}logger{{end}}"></div>
-    {{template "events-panel" .}}
+    {{template "events-panel" .Panel}}
   </div>
 </div>
 
@@ -165,7 +165,7 @@
 </details>
 {{end}}
 
-<script type="application/json" id="viewer-data">{{json (dict "threads" .Threads "events" .EventsJSON "platform" $s.Platform "hasLogcat" .HasLogcat "appVersion" $s.AppVersion)}}</script>
+<script type="application/json" id="viewer-data">{{json (dict "threads" .Threads "platform" $s.Platform "hasLogcat" .HasLogcat "appVersion" $s.AppVersion)}}</script>
 {{end}}
 {{end}}
 
@@ -175,17 +175,11 @@
 {{define "events-panel"}}
 <aside class="events" data-fragment="events-panel" aria-label="Events">
   <div class="events-head">
-    <span>Events <span class="mono{{if not .Events}} dim{{end}}">{{len .Events}}</span></span>
+    <span>Events <span class="mono{{if not .Total}} dim{{end}}">{{.Total}}</span></span>
   </div>
   {{if .Events}}
   <div class="events-list">
-    {{range .Events}}
-    <button class="event" type="button" data-event="{{.ID}}"{{if .LineStart}} data-line="{{.LineStart}}"{{end}} data-section="{{.Section}}">
-      <span class="kind"><span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{if eq .Kind "rule"}}rule “{{.RuleName}}”{{else}}{{.Kind}}{{end}}</span>
-      <span class="line">{{if .LineStart}}line {{.LineStart}}{{else}}whole section{{end}}</span>
-      <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
-    </button>
-    {{end}}
+    {{template "events-panel-rows" .}}
   </div>
   {{else}}
   <div class="empty pad">No problems detected.</div>

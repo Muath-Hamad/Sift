@@ -505,7 +505,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [ ] Roving tabindex, native-selection copy, all-levels-off, focus handling, ARIA, iOS time, no console error.
 
 ### 8.19 Events are windowed (M15, n34 · SIF-95)
-- [ ] The events panel and tab are paged; the lines API loads only the window's events.
+- [x] The events panel and tab are paged; the lines API loads only the window's events.
 
 ### 8.20 Timeline: week buckets (M6 · SIF-96)
 - [x] Owner decision: week buckets when the day columns don't fit; the newest bucket is always visible.
