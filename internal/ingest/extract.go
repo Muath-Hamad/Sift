@@ -78,12 +78,15 @@ type Result struct {
 	closer    io.Closer
 }
 
-// Close releases what Extract holds open.
+// Close releases what Extract holds open. It is safe to call more than once:
+// Receive releases the upload before filing it and closes again on return.
 func (r *Result) Close() error {
-	if r.closer != nil {
-		return r.closer.Close()
+	if r.closer == nil {
+		return nil
 	}
-	return nil
+	c := r.closer
+	r.closer = nil
+	return c.Close()
 }
 
 // DetectContainer classifies by the first bytes.

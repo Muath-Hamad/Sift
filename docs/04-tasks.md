@@ -446,6 +446,83 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 
 ---
 
+## Phase 8 — v1 acceptance fixes
+
+*Created 2026-09-19 at the owner's request: four agents screened the 17 Human Needed issues (UI/UX, performance and stress, functionality, product) and found 0 blockers, 15 Major, 42 Minor and 11 Cosmetic findings; "everything goes to Linear.. start addressing and fixing them". Each task is one Linear issue (SIF-77 … SIF-99) whose description holds the repro, the suspected cause and the acceptance; the finding ids (M1–M15, n1–n42, c1–c11, t1–t2) are the report's. The owner's decisions of 2026-09-19 are recorded in `docs/DECISIONS.md` by 8.9.*
+
+### 8.1 Windows: every zip upload fails (M1 · SIF-77)
+- [x] Release the extractor's hold on the upload before filing it; `Result.Close` is idempotent.
+
+### 8.2 Test defects: keyboard e2e race, search budget query (t1, t2 · SIF-78)
+- [ ] The keyboard walk waits for the timeline and keys controls on stable attributes; the search budget test's plain and case-insensitive queries match.
+
+### 8.3 Sign-in: open redirect through `next` (M2 · SIF-79)
+- [ ] `safeNext` accepts only a same-site path.
+
+### 8.4 Auth and config: bcrypt viewer password, limiter note (n5, n42 · SIF-80)
+- [ ] A viewer password that verifies as the admin's is refused; the limiter's per-address bucket is documented.
+
+### 8.5 Compose: `SIFT_PORT` in `.env` (M3 · SIF-81)
+- [ ] The container listens on 8080 whatever `.env` says; `SIFT_PORT` is the host port.
+
+### 8.6 README: container operations that work as written (M4, n21, n22, n41 · SIF-82)
+- [ ] Backup, restore (ownership), upgrade, delete, bcrypt quoting, named volumes, TLS-proxy builds; an unwritable data directory fails with a sentence.
+
+### 8.7 Rescans drop dismissals: warn where it happens (M5 · SIF-83)
+- [ ] Owner decision: warn and waive — a warning beside every rescan trigger, README and pitch reworded.
+
+### 8.8 Fixtures keep infrastructure identifiers (M13 · SIF-84)
+- [ ] Owner decision: keep as is — recorded in DECISIONS.
+
+### 8.9 Docs and decisions (n24, n25, n26, n38, c1 · SIF-85)
+- [ ] Docs drift fixed, the Build row stamped, pitch claims worded honestly, PERF.md numbers, the regex miss and the owner's 2026-09-19 decisions in DECISIONS.
+
+### 8.10 Errors reach the admin as sentences (M12, n1 · SIF-86)
+- [ ] No raw Go error or server path in an upload row; one log line per rejected, duplicate or failed upload.
+
+### 8.11 One malformed file can crash-loop the service (M14 · SIF-87)
+- [ ] Bounded per-entry text in both parsers; a submission interrupted repeatedly ends failed.
+
+### 8.12 Ingest, parse and storage edge cases (n2, n3, n4, n20, n23, n35, n36, n37, n39, n40, c5, c11 · SIF-88)
+- [ ] Each edge case fixed with its test.
+
+### 8.13 Viewer: level chips show their state (M7 · SIF-89)
+- [ ] The rule editor's chip rule no longer matches the viewer's chips.
+
+### 8.14 Viewer: `]` steps over multi-line events (M8 · SIF-90)
+- [ ] `]` and `[` move between distinct events.
+
+### 8.15 Viewer: Android thread filter (M9 · SIF-91)
+- [ ] The Thread option's value matches what the lines API filters on.
+
+### 8.16 Viewer: the fold control is always visible (M10 · SIF-92)
+- [ ] "+N frames" is never clipped by the message.
+
+### 8.17 Viewer: filters keep the reader's place (M11 · SIF-93)
+- [ ] A filter change keeps the top entry in view where possible.
+
+### 8.18 Viewer: keyboard, focus, ARIA and copy (n7–n11, c8, c10 · SIF-94)
+- [ ] Roving tabindex, native-selection copy, all-levels-off, focus handling, ARIA, iOS time, no console error.
+
+### 8.19 Events are windowed (M15, n34 · SIF-95)
+- [ ] The events panel and tab are paged; the lines API loads only the window's events.
+
+### 8.20 Timeline: week buckets (M6 · SIF-96)
+- [ ] Owner decision: week buckets when the day columns don't fit; the newest bucket is always visible.
+
+### 8.21 Timeline: selection and tooltip (n16, c7 · SIF-97)
+- [ ] Shift+arrow extends, a click selects the day, the tooltip waits 300 ms.
+
+### 8.22 Pages and copy (n6, n12–n15, n17–n19, n27–n33, c2–c4, c6, c9 · SIF-98)
+- [ ] Each page and copy fix pinned by a test.
+
+### 8.23 (post-v1) Prune signatures nothing references (SIF-99)
+- [ ] Owner decision: after v1.0.0 — do not start before the tag.
+
+Acceptance: every box above is ticked by its issue, and the same four-stage acceptance, run again on the result, finds no Major.
+
+---
+
 ## Later (not in v1 — do not start)
 
 - Startup-metrics trend chart from `metrics`.

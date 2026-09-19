@@ -836,3 +836,59 @@ func TestResultCloseIsSafeTwice(t *testing.T) {
 		_ = res.Close()
 	}
 }
+
+type closerFunc func() error
+
+func (f closerFunc) Close() error { return f() }
+
+// Task 8.1: the extractor reads a zip through an open file, and Windows
+// refuses to rename an open file, so the upload must be released before it
+// is filed. On Windows every zip test fails without this; this one pins the
+// order on every OS.
+func TestFileUploadReleasesTheExtractorFirst(t *testing.T) {
+	dir := t.TempDir()
+	staged := filepath.Join(dir, "staged-upload")
+	if err := os.WriteFile(staged, []byte("PK"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	closes := 0
+	res := &Result{closer: closerFunc(func() error { closes++; return nil })}
+	dest := filepath.Join(dir, "original.zip")
+	if err := fileUpload(res, staged, dest); err != nil {
+		t.Fatalf("fileUpload: %v", err)
+	}
+	if closes != 1 {
+		t.Fatalf("the extractor was closed %d times before the upload was filed, want 1", closes)
+	}
+	if _, err := os.Stat(dest); err != nil {
+		t.Fatalf("the upload was not filed: %v", err)
+	}
+	// Receive still closes on return; a second Close must be a no-op.
+	if err := res.Close(); err != nil || closes != 1 {
+		t.Fatalf("second Close: err %v, closes %d; want nil and 1", err, closes)
+	}
+}
+
+// A real zip, end to end: the stored original is the uploaded bytes.
+func TestZipUploadIsFiledByteForByte(t *testing.T) {
+	h := newHarness(t, 1)
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "android", "mock-submission.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc := h.p.Receive(context.Background(), "mock-submission.zip", bytes.NewReader(raw))
+	if rc.Err != nil {
+		t.Fatalf("Receive: %v", rc.Err)
+	}
+	sub, err := h.dir.SubmissionDir(rc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(sub, "original.zip"))
+	if err != nil {
+		t.Fatalf("original.zip: %v", err)
+	}
+	if !bytes.Equal(got, raw) {
+		t.Fatalf("original.zip differs from the upload (%d vs %d bytes)", len(got), len(raw))
+	}
+}
