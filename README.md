@@ -56,11 +56,64 @@ There are two kinds of visitor. The **admin** signs in with `SIFT_ADMIN_PASSWORD
 
 ## Operating it
 
-- **Back up**: stop the service and copy `SIFT_DATA_DIR` whole — `app.db` with its `-wal` and `-shm` files, and `files/`. That is everything.
-- **Restore**: put the copy back under the same path and start. Nothing else is configured anywhere.
-- **Delete**: a submission from its page (*Delete* removes its rows and its files), or everything by removing the data directory.
-- **Upgrade**: pull or rebuild the image and restart. Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once. *Rebuild missing indexes* there repairs a submission whose sidecar index went missing.
-- **Watch**: the Settings page shows the configuration the service is running with, the storage it uses and the version.
+Everything Sift keeps is in `SIFT_DATA_DIR`: `app.db` with its `-wal` and `-shm` files, and `files/`. Nothing else is configured anywhere. Sift must be able to write all of it; if it cannot, it refuses to start with a sentence naming the path and the fix.
+
+### With compose
+
+The data lives in the named volume `sift-data` (compose calls it `<project>_sift-data`, where the project is the directory name — `docker volume ls` shows it). The container runs as uid 65532, so every file in the volume must belong to that user.
+
+- **Back up**: stop, copy the volume out, start again.
+  ```sh
+  docker compose stop
+  docker compose cp sift:/data ./sift-backup
+  docker compose start
+  ```
+- **Restore**: stop, copy the backup into the volume *and give it to uid 65532* in one one-shot container (the Sift image has no shell, so a small one does it), then start. Skipping the `chown` leaves the files to root: Sift then cannot write its database and says so at start, and `restart: unless-stopped` retries forever.
+  ```sh
+  docker compose stop
+  docker run --rm -v <project>_sift-data:/data -v "$PWD/sift-backup:/backup:ro" alpine \
+    sh -c 'cp -a /backup/. /data/ && chown -R 65532:65532 /data'
+  docker compose start
+  ```
+- **Delete**: one submission from its page (*Delete* removes its rows and its files); everything with `docker compose down -v`, which removes the container and the volume.
+- **Upgrade**: `git pull`, then `docker compose up -d --build`. Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once. A rescan re-reads events, not the header: if a release changed how the header card is parsed (device, OS, app version, feedback), those values stay as the older release read them until the report is uploaded again — delete it and upload it anew. *Rebuild missing indexes* repairs a submission whose sidecar index went missing.
+- **Keep the named volume.** Bind-mounting a host folder at `/data` works, but on Docker Desktop (Windows, macOS) it makes SQLite 20–40 times slower: the analysis page took 3.8–7.3 s on a bind mount against 123–181 ms on the named volume.
+- **Behind a TLS-inspecting proxy**: the first `docker compose up` builds the image and needs Docker Hub, `gcr.io` and `proxy.golang.org`. A proxy that re-signs TLS makes the builder's `go mod download` fail with `x509: certificate signed by unknown authority`. Build the binary on the host instead, whose Go trusts the machine's certificates, and put it in the release Dockerfile's final stage:
+  ```sh
+  mkdir -p dist/data
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/sift ./cmd/sift
+  docker build -t sift:latest -f- dist <<'EOF'
+  FROM gcr.io/distroless/static:nonroot
+  COPY sift /sift
+  COPY --chown=65532:65532 data /data
+  VOLUME ["/data"]
+  EXPOSE 8080
+  USER nonroot
+  ENTRYPOINT ["/sift"]
+  EOF
+  docker compose up -d --no-build
+  ```
+
+### Run directly
+
+- **Back up**: stop the service and copy `SIFT_DATA_DIR` whole.
+- **Restore**: put the copy back under the same path, owned by the user that runs Sift, and start.
+- **Delete**: a submission from its page, or everything by removing the data directory.
+- **Upgrade**: rebuild and restart; the same notes as under compose apply.
+
+### Password hashes in `.env`
+
+A `bcrypt:` hash is full of `$`, which compose and `make run` (`. ./.env`) both treat as the start of a variable. Put the value in single quotes and both pass it through untouched:
+
+```sh
+SIFT_ADMIN_PASSWORD='bcrypt:$2a$10$…'
+```
+
+Unquoted, the hash arrives mangled and Sift refuses to start.
+
+### Watch
+
+The Settings page shows the configuration the service is running with, the storage it uses and the version.
 
 ## Working on it
 

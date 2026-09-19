@@ -29,6 +29,46 @@ func New(root string) (*Dir, error) {
 	return d, nil
 }
 
+// CheckWritable proves this process can write where it has to before
+// anything else runs (8.6): each directory of the layout takes a probe file,
+// and the database with its -wal and -shm companions, where they exist,
+// open for writing. A data directory copied back as another user (a
+// restore into the container, which runs as uid 65532) otherwise surfaces
+// as SQLite's "attempt to write a readonly database" deep in startup, and
+// compose restarts the container forever. The error is one sentence that
+// names the path and the fix.
+func (d *Dir) CheckWritable() error {
+	for _, dir := range []string{d.Root, d.FilesDir(), d.TmpDir()} {
+		f, err := os.CreateTemp(dir, ".write-check-*")
+		if err != nil {
+			return notWritable(dir, "directory")
+		}
+		name := f.Name()
+		_ = f.Close()
+		_ = os.Remove(name)
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		p := d.DBPath() + suffix
+		f, err := os.OpenFile(p, os.O_WRONLY, 0)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return notWritable(p, "file")
+		}
+		_ = f.Close()
+	}
+	return nil
+}
+
+func notWritable(path, kind string) error {
+	who := "the user Sift runs as"
+	if uid := os.Getuid(); uid >= 0 {
+		who = fmt.Sprintf("the user Sift runs as (uid %d)", uid)
+	}
+	return fmt.Errorf("the data directory is not writable: the %s %s refuses writes from %s; give the data directory back to that user (in the container, uid 65532: chown -R 65532:65532 on the volume, as README › Operating with compose › Restore shows) and start again", kind, path, who)
+}
+
 // DBPath is the SQLite file.
 func (d *Dir) DBPath() string { return filepath.Join(d.Root, "app.db") }
 

@@ -82,6 +82,35 @@ func TestComposeListensOn8080WhateverEnvSays(t *testing.T) {
 	}
 }
 
+// TestEnvExampleQuotesBcryptHashes pins 8.6 (SIF-82): an unquoted
+// bcrypt:$2a$… value is mangled by compose's $-interpolation and by
+// `make run`'s `. ./.env`, so every bcrypt example value in .env.example
+// is in single quotes (comments may mention the prefix freely).
+func TestEnvExampleQuotesBcryptHashes(t *testing.T) {
+	b, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	examples := 0
+	for _, line := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "#"))
+		name, value, ok := strings.Cut(line, "=")
+		if !ok || !strings.HasPrefix(name, "SIFT_") || strings.ContainsAny(name, " \t") {
+			continue
+		}
+		if !strings.Contains(value, "bcrypt:$") {
+			continue
+		}
+		examples++
+		if !strings.HasPrefix(value, "'bcrypt:$") {
+			t.Errorf("%s: a bcrypt hash must be single-quoted, got %q", name, value)
+		}
+	}
+	if examples == 0 {
+		t.Error(".env.example should show the quoted bcrypt form")
+	}
+}
+
 // TestDockerfileExposesTheComposePort keeps the image and compose on one
 // container port.
 func TestDockerfileExposesTheComposePort(t *testing.T) {

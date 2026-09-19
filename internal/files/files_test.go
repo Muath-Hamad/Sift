@@ -181,3 +181,72 @@ func names(es []os.DirEntry) []string {
 }
 
 var _ io.Reader = (*failingReader)(nil)
+
+// TestCheckWritable pins 8.6 (SIF-82): a data directory restored as
+// another user is refused at startup with a sentence that names the path
+// and the fix, instead of SQLite's "readonly database" error.
+func TestCheckWritable(t *testing.T) {
+	d, err := New(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.CheckWritable(); err != nil {
+		t.Fatalf("a fresh data directory: %v", err)
+	}
+	if entries, _ := os.ReadDir(d.Root); len(entries) != 2 {
+		t.Errorf("the probe left files behind: %v", names(entries))
+	}
+
+	// a read-only database file: expressible on every OS (the read-only
+	// attribute on Windows, mode 0444 elsewhere)
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		t.Run("app.db"+suffix, func(t *testing.T) {
+			p := d.DBPath() + suffix
+			if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(p, 0o444); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = os.Chmod(p, 0o600); _ = os.Remove(p) }()
+			if f, err := os.OpenFile(p, os.O_WRONLY, 0); err == nil {
+				_ = f.Close()
+				t.Skip("this user can write a read-only file (root?), so the case cannot be expressed here")
+			}
+			err := d.CheckWritable()
+			if err == nil {
+				t.Fatal("a read-only database was accepted")
+			}
+			for _, want := range []string{"not writable", p, "chown -R 65532:65532", "start again"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q lacks %q", err, want)
+				}
+			}
+		})
+	}
+	if err := d.CheckWritable(); err != nil {
+		t.Fatalf("after the read-only files are gone: %v", err)
+	}
+
+	// a read-only directory: Windows ignores the mode bits on directories
+	// and root ignores them everywhere, so this case skips where the OS
+	// cannot express it
+	for _, dir := range []string{d.Root, d.FilesDir(), d.TmpDir()} {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			if err := os.Chmod(dir, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = os.Chmod(dir, 0o750) }()
+			if f, err := os.CreateTemp(dir, "probe-*"); err == nil {
+				name := f.Name()
+				_ = f.Close()
+				_ = os.Remove(name)
+				t.Skip("this OS or user writes into a directory with mode 0555, so the case cannot be expressed here")
+			}
+			err := d.CheckWritable()
+			if err == nil || !strings.Contains(err.Error(), "directory "+dir) {
+				t.Errorf("a read-only %s: %v", dir, err)
+			}
+		})
+	}
+}
