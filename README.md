@@ -52,6 +52,8 @@ One binary, one container, one database, whichever platforms the reports come fr
 
 There are two kinds of visitor. The **admin** signs in with `SIFT_ADMIN_PASSWORD` and can do everything: upload, delete, rescan, dismiss events, mute signatures, edit rules, read the settings. A **viewer** can read everything a report has to say — the list, the timeline, every submission page and tab, the search, the download, the analysis and signature pages — and change nothing; the page shows no upload box, no Delete, no Rescan, no Rules or Settings, and a *Sign in* link for the admin. `SIFT_VIEWER_ACCESS` decides who counts as a viewer: nobody (`admin`, the default: every page needs the admin login), anyone who reaches the service (`open`, for a trusted network), or whoever knows `SIFT_VIEWER_PASSWORD` (`password`; the admin password works on the same sign-in page and opens everything). Whatever the mode, a write without the admin's session is refused.
 
+Sign-in attempts are limited per client address: five wrong passwords lock that address out for 15 minutes. Sift sees the address the connection comes from and deliberately ignores `X-Forwarded-For`, so behind NAT, a reverse proxy or Docker Desktop's port forwarding every visitor arrives from one address and shares one allowance — five wrong passwords from anyone lock everyone, the admin included, out for 15 minutes. Wait it out, or restart the service to clear it.
+
 ## Operating it
 
 - **Back up**: stop the service and copy `SIFT_DATA_DIR` whole — `app.db` with its `-wal` and `-shm` files, and `files/`. That is everything.
