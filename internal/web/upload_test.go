@@ -325,6 +325,33 @@ func TestUploadRejectionAndRetry(t *testing.T) {
 	if res.StatusCode != 404 {
 		t.Errorf("retry unknown = %d", res.StatusCode)
 	}
+
+	// n4: only a failed parse may be retried; anything else is a conflict
+	// with a sentence, and the status is left alone
+	if err := s.deps.DB.SetParseStatus(context.Background(), id, "ready", ""); err != nil {
+		t.Fatal(err)
+	}
+	res = do(t, s, "POST", "/submissions/"+id+"/retry", opts{cookie: c, htmx: true})
+	if body := readBody(res); res.StatusCode != 409 || !strings.Contains(body, "Only a submission whose parse failed can be retried.") {
+		t.Errorf("retry of a ready submission = %d %q", res.StatusCode, body)
+	}
+	if st, _, _ := s.deps.DB.SubmissionStatus(context.Background(), id); st != "ready" {
+		t.Errorf("status after the refused retry = %s", st)
+	}
+}
+
+// TestOSColumnShowsThePlatform is c5: a log that names no OS version (an
+// iOS log without a launch block) showed an empty OS column.
+func TestOSColumnShowsThePlatform(t *testing.T) {
+	for _, c := range []struct {
+		platform, version, want string
+	}{
+		{"ios", "", "iOS"}, {"android", "", "Android"}, {"ios", "26.6.1", "iOS 26.6.1"}, {"android", "13", "Android 13"},
+	} {
+		if got := osLabel(&store.Submission{Platform: c.platform, OSVersion: c.version}); got != c.want {
+			t.Errorf("osLabel(%s, %q) = %q, want %q", c.platform, c.version, got, c.want)
+		}
+	}
 }
 
 func TestUploadWithoutSessionRedirects(t *testing.T) {

@@ -39,12 +39,14 @@ var (
 )
 
 const (
-	indexVersion   = 1
-	headerSize     = 32
-	lineRecSize    = 12
-	entryRecSize   = 32
-	mainThreadID   = parse.MainThreadID
-	maxTableString = 255
+	indexVersion = 1
+	// maxDiskLineCount is the most an entry record's u16 line count holds.
+	maxDiskLineCount = 0xFFFF
+	headerSize       = 32
+	lineRecSize      = 12
+	entryRecSize     = 32
+	mainThreadID     = parse.MainThreadID
+	maxTableString   = 255
 
 	// entry flags
 	FlagHasStack         = 1 << 0
@@ -62,7 +64,11 @@ type LineRec struct {
 // EntryRec is one entry's index record.
 type EntryRec struct {
 	LineStart uint32 // 1-based file line of the first line
-	LineCount uint16
+	// LineCount is how many lines the entry spans. On disk it is a u16,
+	// clamped at 0xFFFF; OpenIndex recovers a longer entry's true count
+	// from the line table (task 8.12, n35), so old index files need no
+	// rebuild.
+	LineCount uint32
 	Section   uint8 // 0 LOGGER 1 LOGCAT
 	Level     uint8 // parse.Level
 	TagID     uint16
@@ -119,7 +125,7 @@ func (w *IndexWriter) Entry(e *parse.Entry) error {
 	}
 	rec := EntryRec{
 		LineStart: uint32(e.Lines[0].Number),
-		LineCount: uint16(min(len(e.Lines), 0xFFFF)),
+		LineCount: uint32(len(e.Lines)),
 		Section:   uint8(e.Section),
 		Level:     uint8(e.Level),
 		TagID:     w.tags.id(e.Tag),
@@ -205,7 +211,7 @@ func (w *IndexWriter) Abort() {
 func putEntry(b []byte, e EntryRec) {
 	le := binary.LittleEndian
 	le.PutUint32(b[0:], e.LineStart)
-	le.PutUint16(b[4:], e.LineCount)
+	le.PutUint16(b[4:], uint16(min(e.LineCount, maxDiskLineCount)))
 	b[6] = e.Section
 	b[7] = e.Level
 	le.PutUint16(b[8:], e.TagID)
@@ -221,7 +227,7 @@ func getEntry(b []byte) EntryRec {
 	le := binary.LittleEndian
 	return EntryRec{
 		LineStart: le.Uint32(b[0:]),
-		LineCount: le.Uint16(b[4:]),
+		LineCount: uint32(le.Uint16(b[4:])),
 		Section:   b[6],
 		Level:     b[7],
 		TagID:     le.Uint16(b[8:]),
@@ -387,6 +393,21 @@ func parseIndex(b []byte) (*Index, error) {
 	ix.entries = make([]EntryRec, ix.Header.Entries)
 	for i := range ix.entries {
 		ix.entries[i] = getEntry(b[p+i*entryRecSize:])
+	}
+	// an entry of 0xFFFF lines or more was clamped on disk; its lines run
+	// to the next entry's first line record
+	for i := range ix.entries {
+		e := &ix.entries[i]
+		if e.LineCount < maxDiskLineCount {
+			continue
+		}
+		next := ix.Header.Lines
+		if i+1 < len(ix.entries) {
+			next = ix.entries[i+1].LineRec
+		}
+		if next > e.LineRec && next-e.LineRec > e.LineCount {
+			e.LineCount = next - e.LineRec
+		}
 	}
 	p += en
 	var err error

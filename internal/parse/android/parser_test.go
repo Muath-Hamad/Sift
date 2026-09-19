@@ -1,7 +1,9 @@
 package android
 
 import (
+	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -525,6 +527,42 @@ func TestTimeFallbacks(t *testing.T) {
 	}
 	if _, ok := abbrevOffset("QQQ"); ok {
 		t.Error("QQQ resolved")
+	}
+}
+
+// TestAnchorOffsetIsBounded is n23: the SYSINFO anchor minus the last
+// LOGGER line is only an offset when it is one a zone can have. A log that
+// ended days before its export gave −1,114 days; now the zone token
+// decides, and without one the time is unresolved.
+func TestAnchorOffsetIsBounded(t *testing.T) {
+	const logger = "[5.24.7] [main ] 2021-10-05 13:19:40.455 %s I A: b\n"
+	anchor := func(zone string, days int) string {
+		naive, _ := naiveMs("2021-10-05 13:19:40.455 GMT")
+		return "========= SYSINFO =========\nTime          : " + strconv.FormatInt(naive+int64(days)*24*60*minute, 10) +
+			"\n\n\n\n========= LOGGER ==========\n" + fmt.Sprintf(logger, zone)
+	}
+	cases := []struct {
+		name       string
+		input      string
+		want       int
+		unresolved bool
+	}{
+		{"real offset", anchor("XYZ", 0), 0, false},
+		{"days away, no zone", anchor("XYZ", -1114), 0, true},
+		{"days away, zone token", anchor("GMT+05:30", 3), 330, false},
+	}
+	for _, c := range cases {
+		rep, _ := parseInput(t, strings.NewReader(c.input))
+		unresolved := false
+		for _, f := range rep.Flags {
+			unresolved = unresolved || f == "time_unresolved"
+		}
+		if rep.UTCOffsetMin != c.want || unresolved != c.unresolved {
+			t.Errorf("%s: offset %d unresolved %v, want %d %v", c.name, rep.UTCOffsetMin, unresolved, c.want, c.unresolved)
+		}
+	}
+	if !plausibleOffset(14*60) || !plausibleOffset(-14*60) || plausibleOffset(14*60+15) {
+		t.Error("the bound is not ±14 h")
 	}
 }
 

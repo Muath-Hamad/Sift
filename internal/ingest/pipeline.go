@@ -69,6 +69,11 @@ func (p *Pipeline) Start(ctx context.Context) error {
 	for _, id := range failed {
 		slog.Error("gave up on a submission that interrupted every parse", "id", id, "attempts", MaxParseAttempts)
 	}
+	if n, err := p.SweepOrphans(ctx); err != nil {
+		slog.Warn("could not sweep submission directories without a row", "err", err)
+	} else if n > 0 {
+		slog.Info("removed submission directories without a row", "count", n)
+	}
 	if n, err := p.DB.RequeueInterrupted(ctx); err != nil {
 		return fmt.Errorf("requeue interrupted submissions: %w", err)
 	} else if n > 0 {
@@ -100,6 +105,40 @@ func (p *Pipeline) Start(ctx context.Context) error {
 
 	p.Wake()
 	return nil
+}
+
+// SweepOrphans removes every files/<id>/ directory the database has no
+// row for (task 8.12, n37): Receive files the log before it inserts the
+// row, and deletion removes the row before the files, so a process killed
+// between the two leaves a directory nothing will ever show or delete. It
+// runs from Start, before the listener takes uploads, and logs each one.
+func (p *Pipeline) SweepOrphans(ctx context.Context) (int, error) {
+	entries, err := os.ReadDir(p.Files.FilesDir())
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	var errs []error
+	for _, e := range entries {
+		id := e.Name()
+		if !e.IsDir() || !files.ValidULID(id) {
+			continue // not ours to judge
+		}
+		_, _, serr := p.DB.SubmissionStatus(ctx, id)
+		if !errors.Is(serr, store.ErrNotFound) {
+			if serr != nil {
+				errs = append(errs, serr)
+			}
+			continue
+		}
+		if rerr := p.Files.Remove(id); rerr != nil {
+			errs = append(errs, rerr)
+			continue
+		}
+		slog.Warn("removed a submission directory with no database row", "id", id)
+		removed++
+	}
+	return removed, errors.Join(errs...)
 }
 
 // VerifyIndexes checks every ready submission's sidecar and rebuilds the
@@ -233,7 +272,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	// member by member first, so the file holds only the new ones; a lone
 	// log is hashed while it is written, as before, and checked after.
 	kept := res.Members
-	skipped := map[string]store.NewLog{} // by member name
+	skipped := map[string]store.NewLog{} // by member path: two folders may hold the same name (n2)
 	if len(res.Members) > 1 {
 		kept = kept[:0:0]
 		seen := map[string]bool{}
@@ -254,7 +293,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 			}
 			seen[sha] = true
 			if holder.SubmissionID != "" {
-				skipped[m.Name] = store.NewLog{Name: m.Name, SHA256: sha, SizeBytes: size, DuplicateOf: holder.SubmissionID}
+				skipped[m.Path] = store.NewLog{Name: m.Name, SHA256: sha, SizeBytes: size, DuplicateOf: holder.SubmissionID}
 				rc.Skipped = append(rc.Skipped, SkippedLog{Name: m.Name, Of: holder.SubmissionID, At: holder.UploadedAt})
 				continue
 			}
@@ -303,7 +342,7 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	var logs []store.NewLog
 	written := cat.Logs()
 	for _, m := range res.Members {
-		if l, ok := skipped[m.Name]; ok {
+		if l, ok := skipped[m.Path]; ok {
 			logs = append(logs, l)
 			continue
 		}
@@ -388,9 +427,10 @@ func originalExt(c Container) string {
 	}
 }
 
-// Retry requeues a failed submission.
+// Retry requeues a failed submission; any other status is
+// store.ErrNotFailed (task 8.12, n4).
 func (p *Pipeline) Retry(ctx context.Context, id string) error {
-	if err := p.DB.SetParseStatus(ctx, id, "queued", ""); err != nil {
+	if err := p.DB.RequeueFailed(ctx, id); err != nil {
 		return err
 	}
 	p.enqueue(id)
@@ -507,6 +547,10 @@ func (p *Pipeline) process(ctx context.Context, id string) (err error) {
 		w.Abort()
 		return parseError(err)
 	}
+	if err := p.inheritHeader(ctx, id, rep); err != nil {
+		w.Abort()
+		return sentence("Could not read the earlier submission this report shares a log with. Retry it; the server log has the details.", err)
+	}
 	if err := w.Finish(rep.UTCOffsetMin); err != nil {
 		return sentence(msgIndexDisk, err)
 	}
@@ -523,6 +567,52 @@ func (p *Pipeline) process(ctx context.Context, id string) (err error) {
 		return sentence("Could not mark the submission ready in the database. Retry it; the server log has the details.", err)
 	}
 	slog.Info("parsed", "id", id, "lines", rep.LineCount, "entries", rep.EntryCount, "warnings", len(rep.Warnings), "offset_min", rep.UTCOffsetMin, "took", time.Since(start).Round(time.Millisecond))
+	return nil
+}
+
+// inheritHeader fills the device and app fields a parse found nothing for
+// from the submission that holds one of this report's skipped logs (task
+// 8.12, n20). A report whose already-stored member carried the launch
+// block — the only header an iOS log has — would otherwise list as
+// "Unknown device": its header is in the log that was left out. Members
+// are tried in upload order and only empty fields are filled.
+func (p *Pipeline) inheritHeader(ctx context.Context, id string, rep *parse.Report) error {
+	f := &rep.Fields
+	if f.Model != "" || f.OSVersion != "" {
+		return nil
+	}
+	logs, err := p.DB.LogsFor(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, l := range logs {
+		if l.DuplicateOf == "" || l.DuplicateOf == id {
+			continue
+		}
+		h, err := p.DB.GetSubmission(ctx, l.DuplicateOf)
+		if errors.Is(err, store.ErrNotFound) {
+			continue // deleted since
+		}
+		if err != nil {
+			return err
+		}
+		if h.Model == "" && h.OSVersion == "" {
+			continue
+		}
+		fill := func(dst *string, src string) {
+			if *dst == "" {
+				*dst = src
+			}
+		}
+		fill(&f.Manufacturer, h.Manufacturer)
+		fill(&f.Model, h.Model)
+		fill(&f.Product, h.Product)
+		fill(&f.OSVersion, h.OSVersion)
+		fill(&f.OSBuild, h.OSBuild)
+		fill(&f.AppVersion, h.AppVersion)
+		fill(&f.Locale, h.Locale)
+		return nil
+	}
 	return nil
 }
 

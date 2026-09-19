@@ -122,6 +122,12 @@ func (s *Server) retry(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, "There is no submission with that id.")
 		return
 	}
+	if errors.Is(err, store.ErrNotFailed) {
+		// a retry of a queued or parsing submission would parse it twice
+		// at once (task 8.12, n4)
+		s.notice(w, http.StatusConflict, "Only a submission whose parse failed can be retried.")
+		return
+	}
 	if err != nil {
 		s.fail(w, "Could not requeue the submission.", err)
 		return

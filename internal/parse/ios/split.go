@@ -1,8 +1,6 @@
 package ios
 
 import (
-	"bufio"
-	"bytes"
 	"io"
 	"regexp"
 	"strings"
@@ -22,9 +20,6 @@ import (
 // joined several members into the file (a zip with the app's five logs,
 // task 2i.7), each member sits behind a parse.FileBanner line; the
 // splitter reports those to File and keeps them out of the body.
-
-// maxLine is the scanner's per-line buffer (§Working rules: 1 MB).
-const maxLine = 1 << 20
 
 // launchTitle is the section title of the first launch block; later ones
 // carry a number.
@@ -56,23 +51,8 @@ type splitEvents struct {
 // split reads r once and drives ev. It returns the number of physical
 // lines in the file. It holds one line and one launch block at a time.
 func split(r io.Reader, ev splitEvents) (lines int, err error) {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 64<<10), maxLine)
-	var advance int
-	sc.Split(func(data []byte, atEOF bool) (int, []byte, error) {
-		if atEOF && len(data) == 0 {
-			return 0, nil, nil
-		}
-		if i := bytes.IndexByte(data, '\n'); i >= 0 {
-			advance = i + 1
-			return i + 1, data[:i], nil
-		}
-		if atEOF {
-			advance = len(data)
-			return len(data), data, nil
-		}
-		return 0, nil, nil // need more data
-	})
+	// one line at a time; an over-long line is cut, not fatal (n36)
+	sc := parse.NewLineScanner(r)
 
 	var (
 		offset     int64
@@ -101,8 +81,8 @@ func split(r io.Reader, ev splitEvents) (lines int, err error) {
 	for sc.Scan() {
 		lineNo++
 		text := sc.Text()
-		ln := parse.Line{Number: lineNo, Offset: offset, Length: len(text), Text: strings.TrimSuffix(text, "\r")}
-		offset += int64(advance)
+		ln := parse.Line{Number: lineNo, Offset: offset, Length: sc.Length, Text: strings.TrimSuffix(text, "\r")}
+		offset += int64(sc.Advance)
 
 		if name, ok := parse.FileBannerName(ln.Text); ok {
 			if err := flush(); err != nil {

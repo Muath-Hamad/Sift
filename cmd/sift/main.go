@@ -86,6 +86,13 @@ func run(ctx context.Context, cfg config.Config, ready func(addr string)) error 
 	if err != nil {
 		return fmt.Errorf("database migration failed: %v", err)
 	}
+	// deletes never shrink the file; reclaim the space once it is worth it
+	// (task 8.12, c11)
+	if ran, err := db.ReclaimSpace(ctx); err != nil {
+		slog.Warn("could not reclaim free space in the database", "err", err)
+	} else if ran {
+		slog.Info("reclaimed free space in the database")
+	}
 	ver, _ := db.Version(ctx)
 	slog.Info("database ready", "path", db.Path, "schema", ver, "migrations_applied", applied)
 

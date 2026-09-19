@@ -144,6 +144,29 @@ func (d *DB) SetParseStatus(ctx context.Context, id, status, parseError string) 
 	return nil
 }
 
+// ErrNotFailed is RequeueFailed's answer for a submission that exists but
+// is not failed: queued, parsing and ready ones have nothing to retry.
+var ErrNotFailed = errors.New("submission is not failed")
+
+// RequeueFailed puts a failed submission back in the queue with a fresh
+// count of attempts (task 8.12, n4). Only failed may be retried: a retry
+// of one mid-parse would start a second, concurrent parse of it. It
+// returns ErrNotFound or ErrNotFailed when nothing was requeued.
+func (d *DB) RequeueFailed(ctx context.Context, id string) error {
+	res, err := d.w.ExecContext(ctx, `UPDATE submissions SET parse_status = 'queued', parse_error = NULL, parse_attempts = 0
+		WHERE id = ? AND parse_status = 'failed'`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 1 {
+		return nil
+	}
+	if _, _, err := d.SubmissionStatus(ctx, id); err != nil {
+		return err
+	}
+	return ErrNotFailed
+}
+
 // Claim marks a queued submission as parsing and counts the attempt. It
 // returns false when the row is not queued (someone else took it, or it
 // does not exist).

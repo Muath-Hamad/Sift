@@ -34,7 +34,13 @@ var (
 	ErrNoLogInZip   = errors.New("Zip contains no debug log.")
 	ErrMultipleLogs = errors.New("Zip contains more than one log.")
 	ErrUnsafePath   = errors.New("Zip contains an unsafe path; refusing to read it.")
+	ErrTooManyLogs  = fmt.Errorf("Zip contains more than %d logs; a report holds at most five. Upload each report on its own.", MaxLogMembers)
 )
+
+// MaxLogMembers caps the logs one zip may hold (task 8.12, n40). An iOS
+// report carries up to five (docs/reference/ios-debuglog-anatomy.md); a
+// zip of ten thousand was accepted and rendered an 8.6 MB page.
+const MaxLogMembers = 16
 
 // Limits are the decompression guards from §11.
 type Limits struct {
@@ -63,6 +69,7 @@ var DefaultLimits = Limits{
 // it. A member may be opened more than once.
 type Member struct {
 	Name string // the zip member's base name; empty for a loose text or gzip upload
+	Path string // the member's full path in the zip, which is unique where Name need not be (n2)
 	Open func() (io.ReadCloser, error)
 }
 
@@ -213,6 +220,11 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 		}
 		if ok {
 			logs = append(logs, logMember{m, plat, isGz})
+			if len(logs) > MaxLogMembers {
+				// no need to sniff the rest (n40)
+				zr.Close()
+				return nil, ErrTooManyLogs
+			}
 			continue
 		}
 		if isGz {
@@ -248,6 +260,7 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 		l := l
 		members = append(members, Member{
 			Name: path.Base(l.f.Name),
+			Path: l.f.Name,
 			Open: func() (io.ReadCloser, error) { return openMember(l.f, l.gz, lim) },
 		})
 	}

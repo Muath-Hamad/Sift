@@ -44,7 +44,7 @@ func known(err error) (string, bool) {
 	if errors.As(err, &ue) {
 		return ue.Sentence, true
 	}
-	for _, s := range []error{ErrNotLog, ErrNoLogInZip, ErrMultipleLogs, ErrUnsafePath} {
+	for _, s := range []error{ErrNotLog, ErrNoLogInZip, ErrMultipleLogs, ErrUnsafePath, ErrTooManyLogs} {
 		if errors.Is(err, s) {
 			return s.Error(), true
 		}

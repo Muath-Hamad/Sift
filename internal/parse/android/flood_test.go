@@ -164,3 +164,41 @@ func TestFoldSplitsAnEntryAtItsBound(t *testing.T) {
 		t.Errorf("text bound: %d entries", len(got))
 	}
 }
+
+// TestOverLongLineDoesNotFailTheReport is n36 through the parser: a
+// LOGGER line over parse.MaxLine is read, cut with a marker, and the lines
+// after it keep their exact offsets.
+func TestOverLongLineDoesNotFailTheReport(t *testing.T) {
+	raw, err := os.ReadFile(mockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := bytes.Index(raw, []byte("========= LOGGER =========="))
+	nl := bytes.IndexByte(raw[i:], '\n')
+	cut := i + nl + 1
+	long := bytes.Repeat([]byte("z"), 2*parse.MaxLine)
+	input := append(append(append(append([]byte{}, raw[:cut]...), long...), '\n'), raw[cut:]...)
+
+	var got []parse.Line
+	rep, err := NewParser(Options{}).Parse(bytes.NewReader(input), parse.EntryFunc(func(e *parse.Entry) error {
+		got = append(got, e.Lines...)
+		return nil
+	}))
+	if err != nil {
+		t.Fatalf("a 2 MB line failed the report: %v", err)
+	}
+	if want := bytes.Count(input, []byte("\n")); rep.LineCount != want {
+		t.Errorf("LineCount = %d, want %d", rep.LineCount, want)
+	}
+	for _, ln := range got {
+		if ln.Length == len(long) {
+			if len(ln.Text) > parse.LongLineText+64 {
+				t.Errorf("the over-long line keeps %d bytes of text", len(ln.Text))
+			}
+			continue
+		}
+		if string(input[ln.Offset:ln.Offset+int64(ln.Length)]) != ln.Text {
+			t.Fatalf("line %d at offset %d does not match the file", ln.Number, ln.Offset)
+		}
+	}
+}

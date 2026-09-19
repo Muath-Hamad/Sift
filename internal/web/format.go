@@ -123,15 +123,18 @@ func deviceName(s *store.Submission) string {
 }
 
 // osLabel is the OS column: "Android 11" or "iOS 15.1". The platform is
-// visible without a column of its own (task 3.1).
+// visible without a column of its own (task 3.1), so a log that names no
+// OS version — an iOS log without a launch block — still shows its
+// platform (task 8.12, c5).
 func osLabel(s *store.Submission) string {
-	if s.OSVersion == "" {
-		return ""
-	}
+	name := "Android"
 	if s.Platform == "ios" {
-		return "iOS " + s.OSVersion
+		name = "iOS"
 	}
-	return "Android " + s.OSVersion
+	if s.OSVersion == "" {
+		return name
+	}
+	return name + " " + s.OSVersion
 }
 
 // fmtSpanShort is the list's Span column, in the device's zone:

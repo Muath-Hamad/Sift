@@ -100,6 +100,14 @@ func resolveOffset(anchorMs, lastNaiveMs int64) int {
 	return int(r * 15)
 }
 
+// maxOffsetMin is the widest real UTC offset, +14:00 (Line Islands) and
+// the mirror of it; −12:00 is the real western edge, but a symmetric bound
+// is enough to throw out an anchor days away.
+const maxOffsetMin = 14 * 60
+
+// plausibleOffset says whether off could be a device's zone.
+func plausibleOffset(off int) bool { return off >= -maxOffsetMin && off <= maxOffsetMin }
+
 var gmtOffsetRe = regexp.MustCompile(`^(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d\d))?$`)
 
 // abbrevOffset resolves a zone token without an anchor: "GMT+05:30" and

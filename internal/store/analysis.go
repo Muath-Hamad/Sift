@@ -172,16 +172,69 @@ func (d *DB) UpdateRule(ctx context.Context, r Rule) error {
 	return nil
 }
 
-// DeleteRule removes a custom rule. Events that named it keep their rows
-// with a null rule_id (§9) until the next rescan drops them. Built-ins
-// are refused with ErrBuiltinRule.
+// DeleteRule removes a custom rule and the events it raised (task 8.12,
+// n3): left behind with a null rule_id they showed as `rule ""` and kept
+// counting until the next rescan. The counters of every submission that
+// held one are recomputed from the events that remain, in the same
+// transaction. Built-ins are refused with ErrBuiltinRule.
 func (d *DB) DeleteRule(ctx context.Context, id int64) error {
-	res, err := d.w.ExecContext(ctx, `DELETE FROM rules WHERE id = ? AND builtin = 0`, id)
+	tx, err := d.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	// the events go first, while they still name the rule; a refused
+	// delete rolls them back
+	rows, err := tx.QueryContext(ctx, `DELETE FROM events WHERE rule_id = ? AND EXISTS (SELECT 1 FROM rules WHERE id = ? AND builtin = 0)
+		RETURNING submission_id`, id, id)
+	if err != nil {
+		return err
+	}
+	var subs []string
+	seen := map[string]bool{}
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			rows.Close()
+			return err
+		}
+		if !seen[s] {
+			seen[s] = true
+			subs = append(subs, s)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM rules WHERE id = ? AND builtin = 0`, id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return d.ruleRefusal(ctx, id)
+	}
+	for _, s := range subs {
+		if err := recountEvents(ctx, tx, s); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// recountEvents sets a submission's crash, error and exception counts and
+// its worst severity from the events it holds, the way the analyzer counts
+// them when it writes them (analyze.run.result).
+func recountEvents(ctx context.Context, tx *sql.Tx, id string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE submissions SET
+		crash_count     = (SELECT COUNT(*) FROM events WHERE submission_id = ?1 AND kind IN ('crash', 'anr')),
+		error_count     = (SELECT COUNT(*) FROM events WHERE submission_id = ?1 AND kind = 'error'),
+		exception_count = (SELECT COUNT(*) FROM events WHERE submission_id = ?1 AND kind = 'exception'),
+		worst_severity  = (SELECT severity FROM events WHERE submission_id = ?1 AND severity IN ('critical', 'high', 'medium', 'low')
+		                   ORDER BY CASE severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 ELSE 1 END DESC LIMIT 1)
+		WHERE id = ?1`, id)
+	if err != nil {
+		return fmt.Errorf("recount events: %w", err)
 	}
 	return nil
 }
