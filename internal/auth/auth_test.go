@@ -201,6 +201,56 @@ func TestRequireMiddleware(t *testing.T) {
 	if rec := do("/submissions", "", true); rec.Code != 401 || rec.Header().Get("HX-Redirect") != "/login" {
 		t.Errorf("no cookie htmx: %d %s", rec.Code, rec.Header().Get("HX-Redirect"))
 	}
+	// the API refuses in its one JSON shape (8.22)
+	if rec := do("/api/timeline", "", false); rec.Header().Get("Content-Type") != "application/json" || rec.Body.String() != "{\"error\":\"Not signed in.\"}\n" {
+		t.Errorf("no cookie api body: %q %q", rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+}
+
+// TestRefusedWriteReturnsToItsPage is 8.22's c3: signing in after a
+// refused write lands on the page the write came from — never on the
+// write's own POST-only address, which would answer 405.
+func TestRefusedWriteReturnsToItsPage(t *testing.T) {
+	db := openDB(t)
+	mw := &Middleware{Sessions: NewSessions(db, time.Hour, false)}
+	h := mw.Require(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	send := func(method, path string, header map[string]string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, c := range []struct {
+		method, path string
+		header       map[string]string
+		location     string // Location, or HX-Redirect for htmx
+	}{
+		{"POST", "/rules", nil, "/login?next=%2Frules"},
+		{"POST", "/rules/4/toggle", nil, "/login?next=%2Frules"},
+		{"POST", "/submissions/01ABC/rescan", nil, "/login?next=%2Fsubmissions%2F01ABC"},
+		{"DELETE", "/submissions/01ABC", nil, "/login?next=%2Fsubmissions%2F01ABC"},
+		{"POST", "/rebuild-indexes", nil, "/login?next=%2Fsettings"},
+		{"POST", "/submissions", nil, "/login"},
+		{"POST", "/events/7/dismiss", nil, "/login"},
+		// htmx names the page it is on; that is where signing in returns
+		{"POST", "/events/7/dismiss", map[string]string{"HX-Request": "true", "HX-Current-URL": "http://example.com/submissions/01ABC?tab=events"}, "/login?next=%2Fsubmissions%2F01ABC%3Ftab%3Devents"},
+		// a page on another host is not a place to return to
+		{"POST", "/events/7/dismiss", map[string]string{"HX-Request": "true", "HX-Current-URL": "http://evil.test/x"}, "/login"},
+		// a GET page is still itself
+		{"GET", "/analysis?range=7d", nil, "/login?next=%2Fanalysis%3Frange%3D7d"},
+	} {
+		rec := send(c.method, c.path, c.header)
+		got := rec.Header().Get("Location")
+		if c.header["HX-Request"] == "true" {
+			got = rec.Header().Get("HX-Redirect")
+		}
+		if got != c.location {
+			t.Errorf("%s %s %v → %q, want %q", c.method, c.path, c.header, got, c.location)
+		}
+	}
 }
 
 func TestCSRF(t *testing.T) {
@@ -293,7 +343,7 @@ func TestRequireByRole(t *testing.T) {
 		if rec := do(mw, "POST", "/api/submissions/x/lines", viewer, false); rec.Code != 403 || !strings.Contains(rec.Body.String(), "Only the admin can do that.") {
 			t.Errorf("viewer api write in mode %s: %d %q", mw.Viewer, rec.Code, rec.Body.String())
 		}
-		if rec := do(mw, "POST", "/rescan", viewer, true); rec.Code != 403 || rec.Header().Get("HX-Redirect") != "/login" {
+		if rec := do(mw, "POST", "/rescan", viewer, true); rec.Code != 403 || rec.Header().Get("HX-Redirect") != "/login?reason=admin" {
 			t.Errorf("viewer htmx write in mode %s: %d %s", mw.Viewer, rec.Code, rec.Header().Get("HX-Redirect"))
 		}
 		if rec := do(mw, "GET", "/settings", viewer, false); rec.Code != 303 || rec.Header().Get("Location") != "/login?next=%2Fsettings&reason=admin" {

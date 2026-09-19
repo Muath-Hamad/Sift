@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -71,17 +72,16 @@ func (m *Middleware) Require(next http.Handler) http.Handler {
 			refusal, status = "Only the admin can do that.", http.StatusForbidden
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			http.Error(w, refusal, status)
-			return
-		}
-		if r.Header.Get("HX-Request") == "true" {
-			w.Header().Set("HX-Redirect", "/login")
-			http.Error(w, refusal, status)
+			// the API's one error shape: {"error": "<sentence>"} (task 8.22)
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": refusal})
 			return
 		}
 		q := url.Values{}
-		if r.URL.Path != "/" || r.URL.RawQuery != "" {
-			q.Set("next", r.URL.RequestURI())
+		if next := returnTo(r); next != "/" {
+			q.Set("next", next)
 		}
 		switch {
 		case role == RoleViewer:
@@ -93,8 +93,47 @@ func (m *Middleware) Require(next http.Handler) http.Handler {
 		if len(q) > 0 {
 			target += "?" + q.Encode()
 		}
+		if r.Header.Get("HX-Request") == "true" {
+			w.Header().Set("HX-Redirect", target)
+			http.Error(w, refusal, status)
+			return
+		}
 		http.Redirect(w, r, target, http.StatusSeeOther)
 	})
+}
+
+// returnTo is the page signing in should lead back to. A read is the
+// address itself. A write cannot be repeated by a redirect — landing on a
+// POST-only route after signing in is Go's 405 — so it goes back to the
+// page the write came from: the one htmx names in HX-Current-URL, or, for
+// a plain form, the page its route belongs to (task 8.22).
+func returnTo(r *http.Request) string {
+	if cur := r.Header.Get("HX-Current-URL"); cur != "" {
+		if u, err := url.Parse(cur); err == nil && (u.Host == "" || u.Host == r.Host) && strings.HasPrefix(u.Path, "/") && !strings.HasPrefix(u.Path, "//") {
+			return u.RequestURI()
+		}
+	}
+	if r.Header.Get("HX-Request") == "true" {
+		return "/" // an htmx address is a fragment, never a page to land on
+	}
+	if readMethod(r.Method) {
+		return r.URL.RequestURI()
+	}
+	return pageOf(r.URL.Path)
+}
+
+// pageOf maps a write route onto the page that shows its result.
+func pageOf(p string) string {
+	parts := strings.Split(strings.Trim(p, "/"), "/")
+	switch {
+	case parts[0] == "rules":
+		return "/rules"
+	case p == "/rebuild-indexes" || p == "/rescan":
+		return "/settings"
+	case (parts[0] == "submissions" || parts[0] == "signatures") && len(parts) >= 2:
+		return "/" + parts[0] + "/" + parts[1]
+	}
+	return "/"
 }
 
 func readMethod(method string) bool {

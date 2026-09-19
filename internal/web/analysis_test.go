@@ -411,12 +411,14 @@ func TestSignaturePage(t *testing.T) {
 
 	body := readBody(do(t, s, "GET", fmt.Sprintf("/signatures/%d", id), opts{cookie: c}))
 	for _, want := range []string{
-		"<h1>p</h1>",
+		"<h1>NonSuccessfulResponseCodeException</h1>", // the class, not the ProGuard tag "p" (8.22)
+		`<dt>Tag</dt><dd class="mono">p</dd>`,
 		`<span class="badge badge-lvl-W">W</span>`,
 		`<span class="badge badge-sev-medium">medium</span>`,
 		"<dt>Sample</dt>", "<dt>Normalized</dt>", "<dt>Kind</dt>",
 		"exception",
-		"<h2>By version</h2>", "<h2>By device</h2>",
+		"<h2>By line version</h2>", "<h2>By device</h2>", "<th>Line version</th>",
+		`<script type="module" src="/static/js/time.js"></script>`, // times in the browser's zone (8.22)
 		"Open at line 924",
 		`placeholder="Note (why muted)"`,
 	} {
@@ -460,10 +462,12 @@ func TestSignaturePage(t *testing.T) {
 	if got := u.Query().Get("line"); got != "924" {
 		t.Errorf("the open link points at line %q, want 924", got)
 	}
-	// a one-letter ProGuard tag is no search term, so the sample's first
-	// line (its first 60 characters) is pre-filled instead (searchFor)
-	if got := u.Query().Get("q"); got != "[JOB::c0d2429f-c892-4b8b-ab31-0320a4a3fde6][o5] Encountered" {
-		t.Errorf("the open link pre-fills the search with %q, want the sample's first line", got)
+	// a one-letter ProGuard tag is no search term; the sample's first line
+	// carries this report's JOB:: id, which no other report contains, so
+	// the exception's class is pre-filled instead — literal in every
+	// occurrence's stack (searchFor, 8.22)
+	if got := u.Query().Get("q"); got != "org.whispersystems.signalservice.api.push.exceptions.NonSuccessfulResponseCodeException" {
+		t.Errorf("the open link pre-fills the search with %q, want the exception class", got)
 	}
 	if got := u.Query().Get("tab"); got != "log" {
 		t.Errorf("the open link opens tab %q, want log", got)

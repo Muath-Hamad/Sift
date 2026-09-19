@@ -8,6 +8,8 @@
 // the submission-updated trigger. Without JavaScript the plain form still
 // posts and lands on the submission.
 
+import { localize } from "./time.js";
+
 const form = document.querySelector("#upload");
 if (form) {
   const input = form.querySelector('input[type="file"]');
@@ -99,6 +101,7 @@ if (form) {
       if (cell) {
         job.result.className = cell.className;
         job.result.replaceChildren(...Array.from(cell.childNodes, (n) => document.importNode(n, true)));
+        localize(job.result); // "Already uploaded on Sep 12 14:02", in this browser's zone
         return;
       }
     }

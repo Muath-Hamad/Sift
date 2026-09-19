@@ -103,7 +103,7 @@ Detect by magic bytes, not extension:
 |---|---|---|
 | `50 4B 03 04` | zip | extract members (§5.3) |
 | `1F 8B` | gzip | decompress → treat as text |
-| otherwise | text | handed to `parse.Detect` (§18); rejected with "Not a debug log" if no platform claims it |
+| otherwise | text | handed to `parse.Detect` (§18); rejected with "This file does not look like an Android or iOS debug log." if no platform claims it |
 
 Zip layout is to be finalized with the owner. The extractor is written against an interface `Extractor.Extract(r) (logReader, message string, err)` with these rules until told otherwise:
 - Members are inspected by content, not name. The log member is the one for which `parse.Detect` returns `ok` (after gunzip if the member is gzip). `ingest` never inspects the format itself — that is the only way it stays platform-neutral.

@@ -74,7 +74,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	section, ok := sectionParam(q.Get("section"))
 	if !ok {
-		apiError(w, http.StatusBadRequest, "section must be logger or logcat.")
+		apiError(w, http.StatusBadRequest, "The section must be logger or logcat.")
 		return
 	}
 	f := filterFromQuery(q, section)

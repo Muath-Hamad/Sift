@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Muath-Hamad/sift/internal/auth"
 	"github.com/Muath-Hamad/sift/internal/store"
@@ -289,6 +290,27 @@ type sigRow struct {
 	Text      template.HTML // shortened, placeholders marked — for a table cell
 	Full      template.HTML // the whole normalized form, placeholders marked
 	Title     string
+	Exc       excParts // an exception signature's chain and frame, for the Exceptions panel
+}
+
+// excParts splits "exc: A <- B @ frame" for the Exceptions panel, where
+// the chain and the frame each get a line (task 8.22).
+type excParts struct {
+	Chain string // "PushNetworkException <- SocketTimeoutException"
+	Frame string // "AttachmentDownloadJob.retrieveAttachment"
+}
+
+func splitException(normalized string) excParts {
+	rest, ok := strings.CutPrefix(normalized, "exc: ")
+	if !ok {
+		return excParts{}
+	}
+	chain, frame, _ := strings.Cut(rest, " @ ")
+	parts := strings.Split(frame, ".")
+	if len(parts) > 2 {
+		frame = strings.Join(parts[len(parts)-2:], ".")
+	}
+	return excParts{Chain: pkgRe.ReplaceAllStringFunc(chain, lastSegment), Frame: frame}
 }
 
 func (f *filterView) row(st store.SignatureStat) sigRow {
@@ -302,7 +324,18 @@ func (f *filterView) row(st store.SignatureStat) sigRow {
 		Text:          sigText(shorten(st.Normalized)),
 		Full:          sigText(st.Normalized),
 		Title:         st.Normalized,
+		Exc:           splitException(st.Normalized),
 	}
+}
+
+// excRow is a row of the Exceptions panel: its mute answers with the
+// panel's own row shape, not the recurring list's.
+func (f *filterView) excRow(st store.SignatureStat) sigRow {
+	row := f.row(st)
+	id := strconv.FormatInt(st.ID, 10)
+	row.MuteURL = f.link("/signatures/"+id+"/mute", "from", "exceptions")
+	row.UnmuteURL = f.link("/signatures/"+id+"/unmute", "from", "exceptions")
+	return row
 }
 
 func (f *filterView) rows(stats []store.SignatureStat) []sigRow {
@@ -389,7 +422,9 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "Could not load the exceptions.", err)
 		return
 	}
-	p.Exceptions = v.rows(exc)
+	for _, st := range exc {
+		p.Exceptions = append(p.Exceptions, v.excRow(st))
+	}
 
 	if p.Tags, err = db.TopTags(ctx, f, tagLimit); err != nil {
 		s.fail(w, "Could not load the tags.", err)
@@ -498,13 +533,17 @@ type signatureSubRow struct {
 	Span    string
 }
 
+// DeviceName is the row's device, empty when the report named none (the
+// page then says "Unknown device" rather than an empty link, 8.22).
+func (r signatureSubRow) DeviceName() string { return deviceName(&r.Submission) }
+
 // signature renders GET /signatures/{id}: the sample, the breakdowns, and
 // the submissions the signature occurs in, each with a link that opens
 // the viewer at its first line with the search pre-filled (6.2).
 func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
 	id, ok := signatureID(r)
 	if !ok {
-		s.notFound(w, "There is no signature with that id.")
+		s.errorPage(w, r, http.StatusNotFound, "There is no signature with that id.")
 		return
 	}
 	f, v := s.readFilter(r)
@@ -513,7 +552,7 @@ func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
 
 	st, err := db.SignatureStatFor(ctx, id, f)
 	if errors.Is(err, store.ErrNotFound) {
-		s.notFound(w, "There is no signature with that id.")
+		s.errorPage(w, r, http.StatusNotFound, "There is no signature with that id.")
 		return
 	}
 	if err != nil {
@@ -528,7 +567,7 @@ func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
 	}
 	p := signaturePage{
 		pageData: pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
-			Title:   st.Tag,
+			Title:   sigName(*st),
 			Nav:     "analysis",
 			Version: s.deps.Version,
 			CSRF:    auth.CSRFToken(auth.TokenFromContext(ctx)),
@@ -574,22 +613,74 @@ func openAt(sub store.SignatureSubmission, st store.SignatureStat) string {
 	return "/submissions/" + sub.ID + "?" + q.Encode()
 }
 
-// searchFor is what the viewer's search box is pre-filled with. The tag
-// is the one part of a signature that is literal in every submission —
-// the sample's values (durations, ids, counts) are whatever the first
-// report happened to contain, so searching for them would find nothing in
-// the others. When there is no tag, the sample's first line is the next
-// best literal.
+// searchFor is what the viewer's search box is pre-filled with: something
+// literal in every submission the signature occurs in, or nothing. The
+// tag is literal everywhere (it is part of the signature's hash). Without
+// a usable tag — the obfuscated build's is "p" — an exception's outermost
+// class is literal in its stack, and a message's words before the first
+// placeholder are literal in every occurrence. The sample's own values
+// (durations, JOB:: ids, counts) are only the first report's, so they are
+// never searched for (task 8.22).
 func searchFor(st store.SignatureStat) string {
 	if t := strings.TrimSpace(st.Tag); len(t) >= 2 {
 		return t
 	}
-	line, _, _ := strings.Cut(st.Sample, "\n")
-	line = strings.TrimSpace(line)
-	if len(line) > 60 {
-		line = strings.TrimSpace(line[:60])
+	if cls := exceptionClass(st.Normalized); len(cls) >= 2 {
+		return cls
 	}
-	return line
+	lead := literalLead(st.Normalized)
+	if len(lead) < 2 || !strings.Contains(st.Sample, lead) {
+		return ""
+	}
+	return lead
+}
+
+// sigName is the signature page's heading: the exception's outermost
+// class, else the message's first literal words, else the tag.
+func sigName(st store.SignatureStat) string {
+	if cls := exceptionClass(st.Normalized); cls != "" {
+		return lastSegment(cls)
+	}
+	if lead := literalLead(st.Normalized); lead != "" {
+		return lead
+	}
+	if t := strings.TrimSpace(st.Tag); t != "" {
+		return t
+	}
+	return "Signature"
+}
+
+// exceptionClass is the outermost class of "exc: A <- B @ frame", in full.
+func exceptionClass(normalized string) string {
+	rest, ok := strings.CutPrefix(normalized, "exc: ")
+	if !ok {
+		return ""
+	}
+	cls, _, _ := strings.Cut(rest, " @ ")
+	cls, _, _ = strings.Cut(cls, " <- ")
+	return strings.TrimSpace(cls)
+}
+
+// literalLead is a normalized message up to its first placeholder, cut
+// to at most 60 bytes on a word boundary.
+func literalLead(normalized string) string {
+	if strings.HasPrefix(normalized, "exc: ") {
+		return ""
+	}
+	lead := normalized
+	if loc := phRe.FindStringIndex(lead); loc != nil {
+		lead = lead[:loc[0]]
+	}
+	if len(lead) > 60 {
+		lead = lead[:60]
+		if i := strings.LastIndexByte(lead, ' '); i > 20 {
+			lead = lead[:i]
+		}
+		for len(lead) > 0 && !utf8.ValidString(lead) {
+			lead = lead[:len(lead)-1]
+		}
+	}
+	return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(lead), ":,;=-"))
 }
 
 func signatureID(r *http.Request) (int64, bool) {
@@ -659,6 +750,10 @@ func (s *Server) setMuted(w http.ResponseWriter, r *http.Request, muted bool) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		return
 	}
+	if r.URL.Query().Get("from") == "exceptions" {
+		s.renderFragment(w, "exception-row", v.excRow(*st))
+		return
+	}
 	s.renderFragment(w, "signature-row", v.row(*st))
 }
 
@@ -680,6 +775,7 @@ func (s *Server) head(r *http.Request, v *filterView, st store.SignatureStat) (s
 		Admin:     auth.IsAdmin(r.Context()),
 		F:         v,
 		Sig:       v.row(st),
+		Name:      sigName(st),
 		Kind:      kind,
 		Severity:  severity,
 		CSRF:      auth.CSRFToken(auth.TokenFromContext(r.Context())),
@@ -694,6 +790,7 @@ type signatureHead struct {
 	Admin     bool // the request is the admin's: the mute form and buttons
 	F         *filterView
 	Sig       sigRow
+	Name      string // the heading: the exception class or the message's first words, never a bare tag
 	Kind      string
 	Severity  string
 	CSRF      string

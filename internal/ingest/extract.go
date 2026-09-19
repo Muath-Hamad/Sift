@@ -30,7 +30,7 @@ const (
 // Sentences shown to the admin. Copy from docs/05-design-spec.md §10 where
 // it has one.
 var (
-	ErrNotLog       = errors.New("Not a debug log. Expected a zip, gzip, or text report.")
+	ErrNotLog       = errors.New("This file does not look like an Android or iOS debug log.")
 	ErrNoLogInZip   = errors.New("Zip contains no debug log.")
 	ErrMultipleLogs = errors.New("Zip contains more than one log.")
 	ErrUnsafePath   = errors.New("Zip contains an unsafe path; refusing to read it.")

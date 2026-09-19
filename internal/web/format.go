@@ -7,11 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Muath-Hamad/sift/internal/ingest"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
 // Template helpers. Dates render server-side in UTC with a datetime
-// attribute; submission.js re-renders them in the browser's zone.
+// attribute; static/js/time.js re-renders them in the browser's zone, in
+// the same "Sep 18 14:02" shape without the "UTC".
 var funcs = template.FuncMap{
 	"utc":       fmtUTC,
 	"span":      fmtSpan,
@@ -25,6 +27,27 @@ var funcs = template.FuncMap{
 	"device":    deviceName,
 	"osname":    osLabel,
 	"spanshort": fmtSpanShort,
+	"skips":     splitSkips,
+}
+
+// skipSplit is an upload's skipped logs in the two kinds the row names
+// apart (task 8.22): copies of another log in the same upload, and logs
+// an earlier submission already holds.
+type skipSplit struct {
+	Copies  int
+	Earlier []ingest.SkippedLog
+}
+
+func splitSkips(rc ingest.Receipt) skipSplit {
+	var out skipSplit
+	for _, sk := range rc.Skipped {
+		if sk.Of == rc.ID {
+			out.Copies++
+		} else {
+			out.Earlier = append(out.Earlier, sk)
+		}
+	}
+	return out
 }
 
 // fmtUTC renders epoch milliseconds as "Sep 18 14:02 UTC"; zero is "—".

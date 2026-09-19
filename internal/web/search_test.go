@@ -99,7 +99,7 @@ func TestSearchAPIOnMock(t *testing.T) {
 	if _, code, body := getSearch(t, s, c, id, "q=x"); code != 400 || !bytes.Contains([]byte(body), []byte("at least 2 characters")) {
 		t.Errorf("1-char query = %d %s", code, body)
 	}
-	if _, code, body := getSearch(t, s, c, id, "regex=1&q="+url.QueryEscape("Job (")); code != 400 || !bytes.Contains([]byte(body), []byte("Invalid regular expression")) {
+	if _, code, body := getSearch(t, s, c, id, "regex=1&q="+url.QueryEscape("Job (")); code != 400 || !bytes.Contains([]byte(body), []byte("The regular expression is not valid: missing closing ) in `Job (`.")) {
 		t.Errorf("bad regex = %d %s", code, body)
 	}
 	if _, code, _ := getSearch(t, s, c, id, "section=nope&q=ab"); code != 400 {

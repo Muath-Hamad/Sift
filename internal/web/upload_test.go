@@ -293,7 +293,7 @@ func TestUploadRejectionAndRetry(t *testing.T) {
 	})
 	res := postUpload(t, s, c, body, ctype, map[string]string{"HX-Request": "true"})
 	frag := readBody(res)
-	if !strings.Contains(frag, "Not a debug log. Expected a zip, gzip, or text report.") {
+	if !strings.Contains(frag, "This file does not look like an Android or iOS debug log.") {
 		t.Errorf("rejection sentence missing: %q", frag)
 	}
 	if !strings.Contains(frag, "Queued") {

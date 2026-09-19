@@ -1,8 +1,10 @@
 package analyze
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
+	"regexp/syntax"
 	"strings"
 
 	"github.com/Muath-Hamad/sift/internal/parse"
@@ -67,18 +69,34 @@ func Compile(r store.Rule) (*Compiled, error) {
 	if r.TagRegex != "" {
 		re, err := regexp.Compile(`^(?:` + r.TagRegex + `)$`)
 		if err != nil {
-			return nil, fmt.Errorf("Tag pattern: %v", err)
+			return nil, patternError("Tag pattern", err, r.TagRegex)
 		}
 		c.tag = re
 	}
 	if r.MsgRegex != "" {
 		re, err := regexp.Compile(r.MsgRegex)
 		if err != nil {
-			return nil, fmt.Errorf("Message pattern: %v", err)
+			return nil, patternError("Message pattern", err, r.MsgRegex)
 		}
 		c.msg = re
 	}
 	return c, nil
+}
+
+// patternError is a pattern's compile error as the rules page shows it:
+// "Message pattern: missing closing ) in `(abc`." — the compiler's
+// complaint without its "error parsing regexp:" prefix, pointing at what
+// the admin typed rather than at the anchors Compile wraps a tag in.
+func patternError(field string, err error, typed string) error {
+	var se *syntax.Error
+	if !errors.As(err, &se) {
+		return fmt.Errorf("%s: the regular expression is not valid.", field)
+	}
+	expr := se.Expr
+	if !strings.Contains(typed, expr) {
+		expr = typed
+	}
+	return fmt.Errorf("%s: %s in `%s`.", field, se.Code.String(), expr)
 }
 
 // Validate is Compile for the rules page: it keeps nothing.

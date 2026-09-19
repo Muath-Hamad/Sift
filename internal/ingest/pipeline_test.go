@@ -174,7 +174,7 @@ func TestDuplicateIsRejectedAndDiscarded(t *testing.T) {
 func TestRejectionsLeaveNothing(t *testing.T) {
 	h := newHarness(t, 1)
 	rc := h.p.Receive(context.Background(), "notes.txt", strings.NewReader("hello\nnot a log\n"))
-	if rc.Err == nil || rc.ID != "" || !strings.Contains(rc.Err.Error(), "Not a debug log") {
+	if rc.Err == nil || rc.ID != "" || !strings.Contains(rc.Err.Error(), "does not look like an Android or iOS debug log") {
 		t.Errorf("receipt = %+v", rc)
 	}
 	h.p.MaxUpload = 100

@@ -31,9 +31,9 @@
   <div class="block">
     <h2>Exceptions</h2>
     {{if .Exceptions}}
-    <div class="table-wrap"><table class="table">
-      <thead><tr><th class="num">Files</th><th class="num">Total</th><th class="lvl-cell">Lvl</th><th>Tag</th><th>Signature</th><th class="row-actions"></th></tr></thead>
-      <tbody>{{range .Exceptions}}{{template "signature-row" .}}{{end}}</tbody>
+    <div class="table-wrap"><table class="table exceptions-table">
+      <thead><tr><th class="num">Files</th><th class="num">Total</th><th class="lvl-cell">Lvl</th><th>Exception</th><th class="row-actions"></th></tr></thead>
+      <tbody>{{range .Exceptions}}{{template "exception-row" .}}{{end}}</tbody>
     </table></div>
     {{else}}<p class="empty">No exceptions in this range.</p>{{end}}
   </div>

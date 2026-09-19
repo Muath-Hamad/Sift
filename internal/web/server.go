@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Muath-Hamad/sift/internal/auth"
@@ -126,6 +127,7 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("POST /rules", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleCreate))))
 		s.mux.Handle("PUT /rules/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleUpdate))))
 		s.mux.Handle("DELETE /rules/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleDelete))))
+		s.mux.Handle("GET /rules/{id}/delete-confirm", deps.Auth(http.HandlerFunc(s.ruleDeleteConfirm))) // asks first, as a submission's delete does (task 8.22)
 		s.mux.Handle("POST /rules/{id}/toggle", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleToggle))))
 		s.mux.Handle("POST /rules/{id}/clone", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleClone))))
 	}
@@ -173,7 +175,85 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", "default-src 'self'")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
+	// Go's own answers for an address no route owns are "404 page not
+	// found" and "Method Not Allowed"; say it in a sentence instead, in
+	// the shape the asker reads (task 8.22).
+	if _, pattern := s.mux.Handler(r); pattern == "" {
+		s.noRoute(w, r)
+		return
+	}
 	s.mux.ServeHTTP(w, r)
+}
+
+// noRoute answers a request no route matches: 405 when the path exists
+// under another method (with the mux's Allow header), 404 otherwise.
+func (s *Server) noRoute(w http.ResponseWriter, r *http.Request) {
+	probe := &statusProbe{header: http.Header{}}
+	s.mux.ServeHTTP(probe, r)
+	if probe.status == http.StatusMethodNotAllowed {
+		if allow := probe.header.Get("Allow"); allow != "" {
+			w.Header().Set("Allow", allow)
+		}
+		s.errorPage(w, r, http.StatusMethodNotAllowed, "That address does not take a "+r.Method+" request; open the page it belongs to and use its buttons.")
+		return
+	}
+	s.errorPage(w, r, http.StatusNotFound, "There is no page at this address.")
+}
+
+// statusProbe records what the mux would answer without writing it.
+type statusProbe struct {
+	header http.Header
+	status int
+}
+
+func (p *statusProbe) Header() http.Header         { return p.header }
+func (p *statusProbe) Write(b []byte) (int, error) { return len(b), nil }
+func (p *statusProbe) WriteHeader(code int) {
+	if p.status == 0 {
+		p.status = code
+	}
+}
+
+// errorPage says one sentence with a status, in the shape the request
+// reads: JSON for /api/*, the notice fragment for htmx, and a whole page —
+// nav, title and language included — for a browser that navigated here.
+func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int, sentence string) {
+	switch {
+	case strings.HasPrefix(r.URL.Path, "/api/"):
+		apiError(w, status, sentence)
+		return
+	case r.Header.Get("HX-Request") == "true":
+		s.fragmentStatus(w, status, "notice", map[string]any{"Kind": "error", "Text": sentence})
+		return
+	}
+	title := "Not found"
+	if status != http.StatusNotFound {
+		title = "Not available"
+	}
+	admin, viewer, token := auth.IsAdmin(r.Context()), auth.IsViewer(r.Context()), auth.TokenFromContext(r.Context())
+	// the catch-all runs outside the session middleware; read the cookie
+	// here so the nav is the one the person normally sees
+	if s.sessions != nil && auth.RoleFromContext(r.Context()) == "" {
+		if t := auth.TokenFromRequest(r); t != "" {
+			if role, err := s.sessions.Role(r.Context(), t); err == nil && role != "" {
+				admin, viewer, token = role == auth.RoleAdmin, role == auth.RoleViewer, t
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if err := s.pages["error"].ExecuteTemplate(w, "layout", errorPageData{
+		pageData: pageData{Title: title, Version: s.deps.Version, Admin: admin, Viewer: viewer, CSRF: auth.CSRFToken(token)},
+		Text:     sentence,
+	}); err != nil {
+		slog.Error("render", "page", "error", "err", err)
+	}
+}
+
+// errorPageData feeds error.html.
+type errorPageData struct {
+	pageData
+	Text string
 }
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
@@ -209,6 +289,7 @@ var pageTitles = map[string]string{
 	"settings":    "Settings",
 	"submission":  "Submission",
 	"signature":   "Signature",
+	"error":       "Not found", // a whole page carrying one sentence: an unknown address or id (task 8.22)
 }
 
 // parseTemplates builds one template set per page: layout.html, the icon

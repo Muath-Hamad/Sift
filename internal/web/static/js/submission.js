@@ -1,19 +1,11 @@
 // submission.js — page behaviour for /submissions/{id}: tabs, header
-// collapse, local time rendering, notices, and the viewer bootstrap.
+// collapse, notices, and the viewer bootstrap. Local times are time.js's.
 // No framework; ES module; nothing here builds HTML from strings.
 import { Viewer } from "./viewer.js";
+import "./time.js"; // local times, one format on every page (8.22)
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-
-// ---- local time: the server renders UTC; show the browser's zone ----
-for (const t of $$("time[data-local]")) {
-  const ms = Number(t.getAttribute("datetime"));
-  if (!ms) continue;
-  const d = new Date(ms);
-  t.textContent = d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  t.title = d.toISOString();
-}
 
 // ---- notices: × and Keep buttons remove the notice they sit in ----
 document.addEventListener("click", (e) => {

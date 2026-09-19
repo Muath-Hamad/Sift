@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -375,6 +376,18 @@ func TestPlatformFilter(t *testing.T) {
 	err := Validate(store.Rule{Name: "x", Kind: "rule", Scope: "logger", Severity: "low", MinCount: 1, MsgRegex: "Job ("})
 	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("missing closing )")) {
 		t.Errorf("bad regex error = %v", err)
+	}
+	// as a sentence: no "error parsing regexp:", and the tag's own text
+	// rather than the anchors Compile wraps it in (8.22)
+	if err == nil || err.Error() != "Message pattern: missing closing ) in `Job (`." {
+		t.Errorf("bad message pattern = %v", err)
+	}
+	err = Validate(store.Rule{Name: "x", Kind: "rule", Scope: "logger", Severity: "low", MinCount: 1, TagRegex: "Job ("})
+	if err == nil || err.Error() != "Tag pattern: missing closing ) in `Job (`." {
+		t.Errorf("bad tag pattern = %v", err)
+	}
+	if err := patternError("Tag pattern", errors.New("odd"), "x"); err.Error() != "Tag pattern: the regular expression is not valid." {
+		t.Errorf("patternError of a foreign error = %v", err)
 	}
 }
 

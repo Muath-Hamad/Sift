@@ -117,7 +117,7 @@ func TestRuleCreateShowsCompilerMessage(t *testing.T) {
 		t.Fatalf("POST /rules with a bad regex = %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		"Message pattern: error parsing regexp: missing closing )",
+		"Message pattern: missing closing ) in `",
 		`id="r-msg"`, `aria-invalid="true"`,
 		`class="notice notice-error"`,
 		`class="btn btn-primary" disabled>Save`,
@@ -245,7 +245,7 @@ func TestRuleCloneToggleDelete(t *testing.T) {
 	for _, want := range []string{
 		"Copy of Java crash",
 		fmt.Sprintf(`hx-put="/rules/%d"`, clone.ID),
-		fmt.Sprintf(`hx-delete="/rules/%d"`, clone.ID),
+		fmt.Sprintf(`hx-get="/rules/%d/delete-confirm"`, clone.ID), // Delete asks first (8.22)
 		`class="editing "`,
 	} {
 		if !strings.Contains(body, want) {
