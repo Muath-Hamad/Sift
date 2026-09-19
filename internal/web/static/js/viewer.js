@@ -116,6 +116,9 @@ export class Viewer {
     this.top = el("div", "spacer");
     this.body = el("div", "rows");
     this.bottom = el("div", "spacer");
+    this.body.setAttribute("role", "rowgroup");
+    this.top.setAttribute("aria-hidden", "true");
+    this.bottom.setAttribute("aria-hidden", "true");
     this.root.append(this.top, this.body, this.bottom);
     this.root.setAttribute("aria-label", this.state.section === "logcat" ? "LOGCAT" : "LOGGER");
     this.root.classList.toggle("logcat", this.state.section === "logcat");
@@ -136,6 +139,7 @@ export class Viewer {
     const p = new URLSearchParams(location.search);
     if (p.get("tab") === "logcat") this.state.section = "logcat";
     if (p.has("levels")) this.state.levels = new Set(p.get("levels").split("").filter((l) => LEVELS.includes(l)));
+    if (!this.state.levels.size) this.state.levels = new Set(LEVELS); // none on is not a state (n9)
     if (p.get("tags")) this.state.tags = new Set(p.get("tags").split(",").filter(Boolean));
     this.state.thread = p.get("thread") || "";
     this.state.version = p.get("version") || "";
@@ -222,7 +226,14 @@ export class Viewer {
     }
   }
 
+  // toggleLevel turns one level on or off. The last level on stays on:
+  // with none, the lines API would read an empty levels= as "no filter"
+  // and show everything while every chip says off (8.18 n9).
   toggleLevel(l) {
+    if (this.state.levels.has(l) && this.state.levels.size === 1) {
+      this.flash("At least one level stays on.");
+      return;
+    }
     if (this.state.levels.has(l)) this.state.levels.delete(l); else this.state.levels.add(l);
     this.toolbar.querySelector(`[data-level="${l}"]`)?.setAttribute("aria-pressed", String(this.state.levels.has(l)));
     this.reload(true);
@@ -236,12 +247,30 @@ export class Viewer {
     input.setAttribute("aria-label", "Tag to filter by");
     chips.insertBefore(input, chips.querySelector("[data-add-tag]"));
     input.focus();
+    // Enter removes the input, and removing a focused input fires blur,
+    // which would run done a second time mid-removal and throw (8.18 c10).
+    let finished = false;
+    const add = chips.querySelector("[data-add-tag]");
     const done = (commit) => {
+      if (finished) return;
+      finished = true;
       const v = input.value.trim();
+      const hadFocus = document.activeElement === input;
       input.remove();
       if (commit && v) this.addTag(v);
+      // focus goes back to "Add tag", not to <body> (n10)
+      if (hadFocus) add?.focus();
     };
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); });
+    // Enter commits on its keyup: committing on keydown moves focus to "Add
+    // tag" while the key is still down, and the rest of that keystroke
+    // would press it and open a new input. A keyup whose keydown landed
+    // elsewhere (the Enter that pressed "Add tag") is ignored.
+    let enterDown = false;
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); enterDown = true; }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+    });
+    input.addEventListener("keyup", (e) => { if (e.key === "Enter" && enterDown) done(true); });
     input.addEventListener("blur", () => done(true));
   }
 
@@ -469,19 +498,23 @@ export class Viewer {
       ? { n: active.closest(".row")?.dataset.n, token: active.dataset.idToken } : null;
     this.body.textContent = "";
     let rendered = 0;
+    // aria-rowindex: the virtualized rows say where they sit in the whole
+    // stream (8.18 n11), counting expanded frames as rows
+    let rowIndex = first + this.extraBefore(first) + 1;
+    const add = (r) => { r.setAttribute("aria-rowindex", String(rowIndex++)); this.body.appendChild(r); rendered++; };
     for (let i = first; i < last; i++) {
       const it = this.item(i);
-      if (!it) { this.body.appendChild(this.placeholderRow()); rendered++; continue; }
-      this.body.appendChild(this.row(it, i, false));
-      rendered++;
+      if (!it) { add(this.placeholderRow()); continue; }
+      add(this.row(it, i, false));
       const frames = this.expanded.get(i);
-      if (frames) for (const f of frames) { this.body.appendChild(this.row(f, i, true)); rendered++; }
+      if (frames) for (const f of frames) add(this.row(f, i, true));
     }
     if (keep) {
       const again = keep.n ? this.body.querySelector(`.row[data-n="${keep.n}"] [data-id-token="${CSS.escape(keep.token)}"]`) : null;
       (again || this.root).focus({ preventScroll: true });
     }
     const totalRows = this.matched + [...this.expanded.values()].reduce((a, l) => a + l.length, 0);
+    this.root.setAttribute("aria-rowcount", String(totalRows));
     this.top.style.height = (first + this.extraBefore(first)) * ROW + "px";
     this.bottom.style.height = Math.max(0, totalRows - (first + this.extraBefore(first)) - rendered) * ROW + "px";
     this.firstRendered = first;
@@ -490,7 +523,9 @@ export class Viewer {
   placeholderRow() {
     const r = el("div", "row");
     r.setAttribute("role", "row");
-    r.appendChild(el("span", "n", "…"));
+    const n = el("span", "n", "…");
+    n.setAttribute("role", "rowheader");
+    r.appendChild(n);
     return r;
   }
 
@@ -502,7 +537,8 @@ export class Viewer {
     r.dataset.n = String(it.n);
     r.dataset.raw = it.raw || this.reconstruct(it);
     if (entryIndex === this.cursor && !isFrame) r.classList.add("cursor");
-    if (this.selected.has(entryIndex)) r.classList.add("sel");
+    if (this.selected.has(entryIndex)) { r.classList.add("sel"); r.setAttribute("aria-selected", "true"); }
+    const cell = (c) => { c.setAttribute("role", "gridcell"); r.appendChild(c); return c; };
 
     const n = el("span", "n");
     n.setAttribute("role", "rowheader");
@@ -517,43 +553,45 @@ export class Viewer {
 
     if (it.lvl === "M") {
       r.classList.add("marker-row");
-      r.appendChild(el("span", "msg marker", it.msg));
+      cell(el("span", "msg marker", it.msg));
       return r;
     }
 
     const ts = el("span", "ts", timeOnly(it.ts));
     ts.title = it.ts || "";
-    r.appendChild(ts);
+    cell(ts);
 
     // a platform whose lines carry no thread (a lone iOS file) shows an
     // empty column, not "[]"; a named process shows as "[NSE]"
     const thr = el("span", "thr", this.state.section === "logcat" || !it.thr ? it.thr || "" : `[${it.thr}]`);
     thr.title = it.thr ? this.threadTitle(it.thr) : "";
-    r.appendChild(thr);
+    cell(thr);
 
     const lc = "lvl-" + it.lvl;
-    r.appendChild(el("span", "lvl " + lc, it.lvl));
+    cell(el("span", "lvl " + lc, it.lvl));
     const tag = el("span", "tag " + lc);
     this.highlightInto(tag, it.tag);
     tag.title = "Filter by tag " + it.tag;
     tag.dataset.tag = it.tag;
-    r.appendChild(tag);
+    cell(tag);
 
     const msg = el("span", "msg " + lc);
     this.renderMessage(msg, it.msg, it.n);
-    r.appendChild(msg);
+    cell(msg);
     // The fold control is the row's last cell, outside .msg: inside it,
     // a long message's ellipsis clipped it out of sight (8.16). The
-    // message truncates before it instead.
+    // message truncates before it instead. Like the id tokens it is no
+    // Tab stop: the grid is one (8.18 n7), and Enter folds the cursor row.
     if (!isFrame && it.stack > 0) {
       const open = this.expanded.has(entryIndex);
       const fold = el("button", "fold");
       fold.type = "button";
+      fold.tabIndex = -1;
       fold.setAttribute("aria-expanded", String(open));
       fold.dataset.fold = String(entryIndex);
       fold.appendChild(svgIcon(open ? "i-chevron-down" : "i-chevron-right"));
       fold.appendChild(document.createTextNode(open ? `${it.stack} frames` : `+${it.stack} frames`));
-      r.appendChild(fold);
+      cell(el("span", "fold-cell")).appendChild(fold);
     }
     return r;
   }
@@ -588,7 +626,9 @@ export class Viewer {
       emit(container, pos, sp.s);
       const tok = el("span", "id-token");
       tok.setAttribute("role", "button");
-      tok.tabIndex = 0;
+      // roving focus (8.18 n7): the grid is the Tab stop; ← and → reach
+      // the cursor row's ids, Enter opens one
+      tok.tabIndex = -1;
       tok.dataset.idToken = sp.v;
       emit(tok, sp.s, sp.e);
       container.appendChild(tok);
@@ -637,11 +677,20 @@ export class Viewer {
       const tag = e.target.closest(".tag[data-tag]");
       if (tag && (e.altKey || e.ctrlKey || e.metaKey)) { this.addTag(tag.dataset.tag); return; }
       const row = e.target.closest(".row[data-e]");
+      // the end of a drag-selection inside one row is a click too; keep
+      // the text selected rather than rebuild the rows under it
+      if (row && this.nativeSelection()) return;
       if (row) this.select(Number(row.dataset.e), e.shiftKey, e.ctrlKey || e.metaKey);
     });
     this.root.addEventListener("keydown", (e) => {
       if (e.target !== this.root && e.target.closest("input, select, textarea")) return;
       const k = e.key;
+      // an id token has focus: it acts as a button and ←/→ walk the row's ids
+      const tok = e.target.dataset && e.target.dataset.idToken !== undefined ? e.target : null;
+      if (tok && (k === "Enter" || k === " ")) { e.preventDefault(); this.openRelated(tok.dataset.idToken); return; }
+      if (tok && (k === "ArrowRight" || k === "ArrowLeft")) { e.preventDefault(); this.stepToken(tok, k === "ArrowRight" ? 1 : -1); return; }
+      if (tok && k === "Escape") { e.preventDefault(); this.root.focus({ preventScroll: true }); return; }
+      if (k === "ArrowRight" || k === "ArrowLeft") { e.preventDefault(); this.enterRow(k === "ArrowRight" ? 1 : -1); return; }
       if (k === "j" || k === "ArrowDown") { e.preventDefault(); this.moveCursor(1, e.shiftKey); }
       else if (k === "k" || k === "ArrowUp") { e.preventDefault(); this.moveCursor(-1, e.shiftKey); }
       else if (k === "]") { this.jumpEvent(1); }
@@ -659,6 +708,23 @@ export class Viewer {
         e.preventDefault(); this.toolbar.querySelector("#search-input")?.focus();
       }
     });
+  }
+
+  // enterRow moves focus from the grid to the cursor row's first (dir > 0)
+  // or last id token, if it has any.
+  enterRow(dir) {
+    const row = this.body.querySelector(".row.cursor");
+    const toks = row ? [...row.querySelectorAll("[data-id-token]")] : [];
+    if (!toks.length) return;
+    (dir > 0 ? toks[0] : toks[toks.length - 1]).focus({ preventScroll: true });
+  }
+
+  // stepToken moves focus to the next or previous id token in the same
+  // row; past either end it goes back to the grid.
+  stepToken(tok, dir) {
+    const toks = [...(tok.closest(".row")?.querySelectorAll("[data-id-token]") || [])];
+    const next = toks[toks.indexOf(tok) + dir];
+    (next || this.root).focus({ preventScroll: true });
   }
 
   select(i, extend, toggle) {
@@ -880,7 +946,10 @@ export class Viewer {
   }
 
   flash(text) {
+    for (const old of this.toolbar.querySelectorAll(":scope > .notice[data-flash]")) if (old.firstChild?.textContent === text) old.remove();
     const n = el("div", "notice notice-info", text);
+    n.dataset.flash = "1";
+    n.setAttribute("role", "status");
     const x = el("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Dismiss"); x.dataset.noticeDismiss = "1"; x.appendChild(svgIcon("i-x"));
     n.appendChild(x);
     this.toolbar.appendChild(n);
@@ -904,9 +973,16 @@ export class Viewer {
 
   // ---------- related-lines drawer ----------
   async openRelated(token) {
-    this.closeRelated();
+    // remember what opened the drawer, so closing it puts focus back there
+    // (8.18 n10); an id token in the grid is found again by line, since a
+    // render may have rebuilt it meanwhile
+    const prev = this.drawer ? this.drawerOpener : null;
+    this.closeRelated(false);
+    const a = document.activeElement;
+    this.drawerOpener = prev || (a && a !== document.body ? { el: a, n: a.closest?.("#viewer .row")?.dataset.n, token: a.dataset?.idToken } : null);
     const drawer = el("aside", "drawer");
     drawer.setAttribute("role", "dialog");
+    drawer.setAttribute("aria-modal", "true");
     drawer.setAttribute("aria-label", "Related lines");
     const head = el("div", "drawer-head");
     const h2 = el("h2", "mono", token); h2.title = token;
@@ -918,8 +994,14 @@ export class Viewer {
     drawer.append(head, body);
     this.wrap.appendChild(drawer);
     this.drawer = drawer;
-    close.focus();
-    drawer.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeRelated(); });
+    // focus the dialog itself: the Enter that opened it must not also
+    // press a button inside it
+    drawer.tabIndex = -1;
+    drawer.focus();
+    drawer.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); this.closeRelated(); return; }
+      if (e.key === "Tab") trapTab(e, drawer);
+    });
 
     const params = new URLSearchParams(token.startsWith("JOB::") ? { job: token } : { recipient: token.replace("RecipientId::", "") });
     try {
@@ -961,12 +1043,26 @@ export class Viewer {
     }
   }
 
-  closeRelated() {
-    if (this.drawer) { this.drawer.remove(); this.drawer = null; this.root.focus({ preventScroll: true }); }
+  // closeRelated removes the drawer and, unless another is replacing it,
+  // returns focus to what opened it, or to the grid.
+  closeRelated(restore = true) {
+    if (!this.drawer) return;
+    this.drawer.remove();
+    this.drawer = null;
+    if (!restore) return;
+    const o = this.drawerOpener;
+    this.drawerOpener = null;
+    let target = o && o.el && o.el.isConnected ? o.el : null;
+    if (!target && o && o.n && o.token) target = this.body.querySelector(`.row[data-n="${o.n}"] [data-id-token="${CSS.escape(o.token)}"]`);
+    target?.focus({ preventScroll: true });
+    if (!target || document.activeElement !== target) this.root.focus({ preventScroll: true });
   }
 
   // ---------- copy ----------
   copySelection(e) {
+    // a drag-selection of text inside the viewer is what the reader means
+    // to copy; the browser copies it (8.18 n8)
+    if (this.nativeSelection()) return;
     if (!this.selected.size) return;
     const rows = [...this.selected].sort((a, b) => a - b).map((i) => {
       const it = this.item(i);
@@ -978,29 +1074,69 @@ export class Viewer {
     navigator.clipboard?.writeText(rows.join("\n")).catch(() => {});
   }
 
+  // nativeSelection reports a non-empty text selection inside the viewer.
+  nativeSelection() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !String(sel).length) return false;
+    const r = sel.getRangeAt(0);
+    return this.root.contains(r.commonAncestorContainer);
+  }
+
   // ---------- help ----------
   toggleHelp() {
     const existing = document.querySelector(".kbd-overlay");
     if (existing) { existing.remove(); return; }
+    // a modal dialog (8.18 n10): focus moves into it, Tab stays in it, and
+    // closing it puts focus back where it was
+    const opener = document.activeElement;
     const ov = el("div", "kbd-overlay");
     const panel = el("div", "panel");
-    panel.appendChild(el("h2", "", "Keyboard"));
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-labelledby", "kbd-overlay-title");
+    panel.tabIndex = -1;
+    const title = el("h2", "", "Keyboard");
+    title.id = "kbd-overlay-title";
+    panel.appendChild(title);
     const list = el("div", "kbd-list");
-    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["Ctrl+C", "Copy selected raw lines"], ["?", "This overlay"]];
+    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["← / →", "Move between ids on the cursor row; Enter opens one"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["Ctrl+C", "Copy selected raw lines, or the selected text"], ["?", "This overlay"]];
     for (const [k, d] of rows) { list.appendChild(el("kbd", "kbd", k)); list.appendChild(el("span", "", d)); }
     panel.appendChild(list);
+    const close = el("button", "btn btn-sm", "Close"); close.type = "button";
+    panel.appendChild(close);
     ov.appendChild(panel);
-    ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
     // The "?" that opened this is still bubbling towards document, and a
     // listener added now would see it and close the overlay at once; so
     // the listener ignores any event older than the overlay.
     const openedAt = performance.now();
-    document.addEventListener("keydown", function onKey(e) {
+    const shut = () => {
+      ov.remove();
+      document.removeEventListener("keydown", onKey, true);
+      if (opener && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true }); else this.root.focus({ preventScroll: true });
+    };
+    const onKey = (e) => {
       if (e.timeStamp <= openedAt) return;
-      if (e.key === "Escape" || e.key === "?") { ov.remove(); document.removeEventListener("keydown", onKey); }
-    });
+      if (e.key === "Escape" || e.key === "?") { e.preventDefault(); e.stopPropagation(); shut(); return; }
+      if (e.key === "Tab") trapTab(e, panel);
+    };
+    document.addEventListener("keydown", onKey, true);
+    ov.addEventListener("click", (e) => { if (e.target === ov) shut(); });
+    close.addEventListener("click", shut);
     document.body.appendChild(ov);
+    close.focus();
   }
+}
+
+// trapTab keeps Tab and Shift+Tab inside a dialog: from its last control
+// Tab wraps to the first, and Shift+Tab from the first to the last.
+function trapTab(e, box) {
+  const f = [...box.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => x instanceof HTMLElement && !x.disabled && x.offsetParent !== null);
+  if (!f.length) { e.preventDefault(); return; }
+  const first = f[0], last = f[f.length - 1];
+  const inside = box.contains(document.activeElement) && document.activeElement !== box;
+  if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
 }
 
 // eventStarts lists the distinct first lines of the events that pass
@@ -1019,12 +1155,18 @@ function nextEventStart(starts, curLine, curEnd, dir) {
   return starts[starts.length - 1];
 }
 
+// timeOnly is the row's time of day in one format for every platform:
+// 24-hour HH:MM:SS.mmm as the log wrote it, the device's own clock.
+// Android writes "13:02:28.702", iOS "2026/09/05 13:26:53:658" with a
+// colon before the milliseconds (8.18 c8); the full stamp is the title.
 function timeOnly(ts) {
   if (!ts) return "";
-  const m = /(\d\d:\d\d:\d\d\.\d{3})/.exec(ts);
-  return m ? m[1] : ts;
+  const m = /(\d\d:\d\d:\d\d)[.:](\d{3})/.exec(ts);
+  return m ? `${m[1]}.${m[2]}` : ts;
 }
 
+// fmt groups a count with English digits whatever the browser's locale
+// (n13): the viewer's numbers read the same as the log's.
 function fmt(n) {
-  return Number(n).toLocaleString();
+  return Number(n).toLocaleString("en-US");
 }

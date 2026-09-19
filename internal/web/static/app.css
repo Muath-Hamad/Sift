@@ -618,9 +618,11 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
 /* 8.16: the fold control sits after .msg in the row, never inside it, so
    the message's ellipsis cannot clip it; it keeps its width and the
    message (and, on a narrow viewer, a long tag) gives way */
-.row > .fold { flex: none; margin-right: var(--s-2); }
+.row > .fold-cell { flex: none; display: inline-flex; margin-right: var(--s-2); }
 .row .tag { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 8.17: the viewer positions itself (virtualized rows, spacers). The
    browser's scroll anchoring would "correct" scrollTop each time the
    spacers change and walk a restored position back towards the top. */
 .viewer { overflow-anchor: none; }
+/* 8.18: the keyboard overlay is a dialog with its own Close button */
+.kbd-overlay .panel > .btn { margin-top: var(--s-3); }

@@ -502,7 +502,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [x] A filter change keeps the top entry in view where possible.
 
 ### 8.18 Viewer: keyboard, focus, ARIA and copy (n7–n11, c8, c10 · SIF-94)
-- [ ] Roving tabindex, native-selection copy, all-levels-off, focus handling, ARIA, iOS time, no console error.
+- [x] Roving tabindex, native-selection copy, all-levels-off, focus handling, ARIA, iOS time, no console error.
 
 ### 8.19 Events are windowed (M15, n34 · SIF-95)
 - [ ] The events panel and tab are paged; the lines API loads only the window's events.
