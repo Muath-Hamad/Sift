@@ -560,7 +560,7 @@ All routes require a session except `GET /login`, `POST /login`, `GET /static/*`
 
 ### JSON API (consumed by the JS modules)
 
-`GET /api/timeline?mode=upload|content&from&to&bucket=day|hour` →
+`GET /api/timeline?mode=upload|content&from&to&bucket=hour|day|week&tz&wkst&width` →
 ```json
 {"buckets":[{"t":1633392000000,"clean":3,"low":1,"medium":0,"high":2,"critical":1,"ids":["01H…"]}], "bucket":"day"}
 ```
@@ -608,7 +608,7 @@ Computed server-side from `submissions` only (no raw reads).
 
 - **Upload mode**: bucket by `uploaded_at` in the browser's local day (client sends `tz` offset).
 - **Content mode**: bucket by overlap of `[content_start, content_end]` with each day; a submission spanning two days counts in both.
-- Bucket = `day` by default; `hour` when the visible range ≤ 3 days.
+- Bucket = `day` by default; `hour` when the visible range ≤ 3 days; `week` (the viewer's week, `wkst`) when the day columns would not fit the canvas width the client sends (`width`, a column is ≥ 3 px + 2 px gap). The newest bucket is always drawn: when not even weeks fit, the oldest weeks drop off. "All" never starts at hours and spans at least 7 days (8.20).
 - Severity color = `worst_severity`; `clean` when NULL.
 - Timeline.js draws a stacked bar per bucket on a `<canvas>`, with hover tooltip (date, counts) and click/drag-select emitting a `range-selected` event that sets `from`/`to` hidden inputs and triggers the htmx list refresh. Zoom: wheel over canvas changes range ×2 around cursor; buttons for 7d / 30d / 90d / all. Range and mode are reflected in the URL query so views are shareable.
 

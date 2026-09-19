@@ -605,6 +605,12 @@ time[data-local] { cursor: default; }
    has more day columns than fit; presets keep the common case legible. */
 .timeline-canvas { overflow: hidden; }
 .timeline-canvas .tl-col.sel { background: var(--bg-2); }
+/* 8.20: the server picks hour/day/week buckets so every column fits, but
+   a label ("Sep 14") is wider than a narrow column: keep it on one line,
+   centred on its column, and pin the edge labels inside the canvas. */
+.timeline-canvas .tl-col .x { white-space: nowrap; left: 50%; right: auto; transform: translateX(-50%); }
+.timeline-canvas .tl-col .x.start { left: 0; transform: none; text-align: left; }
+.timeline-canvas .tl-col .x.end { left: auto; right: 0; transform: none; text-align: right; }
 
 /* 7.4 keyboard reach: the design hides a row's actions until the row is
    hovered with visibility:hidden, which also makes the button unfocusable,

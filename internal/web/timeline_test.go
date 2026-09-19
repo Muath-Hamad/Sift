@@ -90,9 +90,9 @@ func TestTimelineBucketingAndSeverity(t *testing.T) {
 	day := int64(tlDayMs)
 	base := int64(1633392000000) // 2021-10-05 00:00 UTC
 	insertTL(t, s, "01TL0000000000000000000010", base+1*tlHourMs, base, base, "critical")
-	insertTL(t, s, "01TL0000000000000000000011", base+2*tlHourMs, base, base, "")       // clean
-	insertTL(t, s, "01TL0000000000000000000012", base+day+3*tlHourMs, 0, 0, "medium")   // no span
-	insertTL(t, s, "01TL0000000000000000000013", base+day+4*tlHourMs, 0, 0, "")         // clean, next day
+	insertTL(t, s, "01TL0000000000000000000011", base+2*tlHourMs, base, base, "")     // clean
+	insertTL(t, s, "01TL0000000000000000000012", base+day+3*tlHourMs, 0, 0, "medium") // no span
+	insertTL(t, s, "01TL0000000000000000000013", base+day+4*tlHourMs, 0, 0, "")       // clean, next day
 
 	// upload, day buckets over the two days
 	out, _ := getTimeline(t, s, c, itoaQuery(map[string]string{
@@ -161,6 +161,162 @@ func TestTimelineAllRangeFitsData(t *testing.T) {
 	}
 	if len(out.Buckets) != 2 {
 		t.Errorf("all-range: %d buckets, want 2", len(out.Buckets))
+	}
+}
+
+// TestTimelineWeekBuckets is the 8.20 acceptance on the API: week
+// buckets start on the viewer's week (Monday by default, Sunday on
+// request), follow the viewer's zone, and a content span that crosses a
+// week boundary counts in both weeks (§12 overlap semantics).
+func TestTimelineWeekBuckets(t *testing.T) {
+	s, c := newPipelineServer(t)
+	day := int64(tlDayMs)
+	week := int64(tlWeekMs)
+	base := int64(1633392000000) // Tue 2021-10-05 00:00 UTC
+	mon := base - day            // Mon 2021-10-04 00:00 UTC
+	sun := base - 2*day          // Sun 2021-10-03 00:00 UTC
+
+	insertTL(t, s, "01TL0000000000000000000040", base+12*tlHourMs, 0, 0, "high")
+	// content Sunday 23:00 → Monday 01:00 UTC, across the Monday boundary
+	insertTL(t, s, "01TL0000000000000000000041", base+10*day, mon+7*day-tlHourMs, mon+7*day+tlHourMs, "low")
+
+	week1 := map[string]string{"mode": "upload", "bucket": "week", "tz": "0", "from": i64(base), "to": i64(base + day)}
+	out, _ := getTimeline(t, s, c, itoaQuery(week1))
+	if out.Bucket != "week" || out.From != mon || out.To != mon {
+		t.Fatalf("Monday week: bucket=%q from=%d to=%d, want week %d", out.Bucket, out.From, out.To, mon)
+	}
+	if len(out.Buckets) != 1 || out.Buckets[0].T != mon || out.Buckets[0].High != 1 {
+		t.Errorf("Monday week buckets = %+v", out.Buckets)
+	}
+
+	week1["wkst"] = "0"
+	out, _ = getTimeline(t, s, c, itoaQuery(week1))
+	if out.From != sun || len(out.Buckets) != 1 || out.Buckets[0].T != sun {
+		t.Errorf("Sunday week: from=%d buckets=%+v, want %d", out.From, out.Buckets, sun)
+	}
+	week1["wkst"] = "9" // nonsense falls back to Monday
+	if out, _ = getTimeline(t, s, c, itoaQuery(week1)); out.From != mon {
+		t.Errorf("wkst=9: from=%d, want Monday %d", out.From, mon)
+	}
+
+	// content mode: the Sunday→Monday span lands in both weeks
+	out, _ = getTimeline(t, s, c, itoaQuery(map[string]string{
+		"mode": "content", "bucket": "week", "tz": "0", "from": i64(mon), "to": i64(mon + 2*week),
+	}))
+	for _, want := range []int64{mon, mon + week} {
+		if b := bucketAtT(out, want); b == nil || b.Low != 1 {
+			t.Errorf("content week %d = %+v, want the crossing span", want, b)
+		}
+	}
+	if b := bucketAtT(out, mon+2*week); b != nil {
+		t.Errorf("content week after the span = %+v, want none", b)
+	}
+}
+
+// TestTimelineWeekTZ: the week boundary is the viewer's local midnight.
+// For UTC−4 an upload at Monday 01:00 UTC is still Sunday evening, so it
+// belongs to the week before.
+func TestTimelineWeekTZ(t *testing.T) {
+	s, c := newPipelineServer(t)
+	day := int64(tlDayMs)
+	mon := int64(1633392000000) - day                                            // Mon 2021-10-04 00:00 UTC
+	insertTL(t, s, "01TL0000000000000000000050", mon+tlHourMs, 0, 0, "critical") // Sun 21:00 local
+	insertTL(t, s, "01TL0000000000000000000051", mon+5*tlHourMs, 0, 0, "medium") // Mon 01:00 local
+	out, _ := getTimeline(t, s, c, itoaQuery(map[string]string{
+		"mode": "upload", "bucket": "week", "tz": "-240", "from": i64(mon - 7*day), "to": i64(mon + 7*day),
+	}))
+	localMon := mon + 4*tlHourMs // Mon 00:00 local, in UTC
+	if b := bucketAtT(out, localMon-7*day); b == nil || b.Critical != 1 || b.Total != 1 {
+		t.Errorf("previous local week = %+v, want the Sunday-evening upload; all %+v", b, out.Buckets)
+	}
+	if b := bucketAtT(out, localMon); b == nil || b.Medium != 1 || b.Total != 1 {
+		t.Errorf("local week = %+v, want the Monday upload; all %+v", b, out.Buckets)
+	}
+}
+
+// TestTimelineFitsWidth: with the canvas width, "All" over two years
+// switches to weeks so every column fits and the newest one is drawn;
+// on a phone-width canvas where not even weeks fit, the oldest weeks
+// drop off and the newest stays. Presets that fit stay in days.
+func TestTimelineFitsWidth(t *testing.T) {
+	s, c := newPipelineServer(t)
+	day := int64(tlDayMs)
+	base := int64(1633392000000)
+	newest := base + 730*day + 5*tlHourMs
+	insertTL(t, s, "01TL0000000000000000000060", base, 0, 0, "low")
+	insertTL(t, s, "01TL0000000000000000000061", newest, 0, 0, "critical")
+
+	// no width: the old behaviour, days
+	out, _ := getTimeline(t, s, c, "mode=upload&tz=0")
+	if out.Bucket != "day" {
+		t.Errorf("All without width = %q, want day", out.Bucket)
+	}
+
+	for _, width := range []int{1246, 390} {
+		out, _ = getTimeline(t, s, c, "mode=upload&tz=0&width="+itoa64(int64(width)))
+		cols := (out.To-out.From)/tlWeekMs + 1
+		if out.Bucket != "week" {
+			t.Errorf("width %d: bucket %q, want week", width, out.Bucket)
+		}
+		if cols > tlCapacity(width) {
+			t.Errorf("width %d: %d columns, capacity %d", width, cols, tlCapacity(width))
+		}
+		if len(out.Buckets) == 0 {
+			t.Fatalf("width %d: no buckets", width)
+		}
+		last := out.Buckets[len(out.Buckets)-1]
+		if last.T != out.To || last.Critical != 1 || weekKey(newest, 0, 1) != out.To {
+			t.Errorf("width %d: newest bucket %+v, to %d; want the critical upload in the last column", width, last, out.To)
+		}
+		oldestShown := bucketAtT(out, weekKey(base, 0, 1)) != nil
+		if want := width == 1246; oldestShown != want {
+			t.Errorf("width %d: oldest week shown = %v, want %v", width, oldestShown, want)
+		}
+	}
+
+	// a 90-day preset fits a desktop panel in days, a phone panel in weeks
+	q := func(width int) string {
+		return itoaQuery(map[string]string{"mode": "upload", "tz": "0", "from": i64(newest - 90*day), "to": i64(newest), "width": itoa64(int64(width))})
+	}
+	if out, _ = getTimeline(t, s, c, q(1246)); out.Bucket != "day" {
+		t.Errorf("90d at 1246px = %q, want day", out.Bucket)
+	}
+	if out, _ = getTimeline(t, s, c, q(390)); out.Bucket != "week" {
+		t.Errorf("90d at 390px = %q, want week", out.Bucket)
+	}
+	// a short chosen window is still hours
+	out, _ = getTimeline(t, s, c, itoaQuery(map[string]string{"mode": "upload", "tz": "0", "from": i64(newest - day), "to": i64(newest), "width": "1246"}))
+	if out.Bucket != "hour" {
+		t.Errorf("1-day window = %q, want hour", out.Bucket)
+	}
+}
+
+// TestTimelineAllSingleDay: "All" over uploads that share one day draws
+// dated day columns — a week of them ending on that day — not one
+// hour-wide slab across the panel.
+func TestTimelineAllSingleDay(t *testing.T) {
+	s, c := newPipelineServer(t)
+	day := int64(tlDayMs)
+	base := int64(1633392000000)
+	insertTL(t, s, "01TL0000000000000000000070", base+2*tlHourMs, 0, 0, "high")
+	insertTL(t, s, "01TL0000000000000000000071", base+9*tlHourMs, 0, 0, "")
+	out, _ := getTimeline(t, s, c, "mode=upload&tz=0&width=1246")
+	if out.Bucket != "day" || out.To != base || out.From != base-6*day {
+		t.Errorf("All on one day: bucket=%q from=%d to=%d, want day %d..%d", out.Bucket, out.From, out.To, base-6*day, base)
+	}
+	if len(out.Buckets) != 1 || out.Buckets[0].T != base || out.Buckets[0].Total != 2 {
+		t.Errorf("All on one day buckets = %+v", out.Buckets)
+	}
+}
+
+func TestTLCapacity(t *testing.T) {
+	for _, tc := range []struct {
+		width int
+		want  int64
+	}{{0, 0}, {-5, 0}, {1, 1}, {7, 1}, {12, 2}, {1246, 248}, {390, 77}} {
+		if got := tlCapacity(tc.width); got != tc.want {
+			t.Errorf("tlCapacity(%d) = %d, want %d", tc.width, got, tc.want)
+		}
 	}
 }
 
