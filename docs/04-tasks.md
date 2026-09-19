@@ -487,7 +487,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [ ] Each edge case fixed with its test.
 
 ### 8.13 Viewer: level chips show their state (M7 · SIF-89)
-- [ ] The rule editor's chip rule no longer matches the viewer's chips.
+- [x] The rule editor's chip rule no longer matches the viewer's chips.
 
 ### 8.14 Viewer: `]` steps over multi-line events (M8 · SIF-90)
 - [ ] `]` and `[` move between distinct events.

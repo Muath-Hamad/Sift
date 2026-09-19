@@ -94,7 +94,9 @@ time[data-local] { cursor: default; }
 .chip-lvl { position: relative; cursor: pointer; }
 .chip-lvl.lvl-F { color: var(--danger); }
 .chip-check { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
-.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: var(--bg-1); border-color: var(--line-0); }
+/* only the rule editor's checkbox chips (a label around .chip-check); the
+   viewer's button chips follow aria-pressed in components.css (8.13) */
+label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: var(--bg-1); border-color: var(--line-0); }
 .chip-lvl:has(.chip-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* ---- analysis and signature pages (6.1, 6.2) ---- */
 
