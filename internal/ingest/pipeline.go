@@ -60,6 +60,15 @@ func New(db *store.DB, dir *files.Dir, reg *parse.Registry, workers int, maxUplo
 // the workers until Stop.
 func (p *Pipeline) Start(ctx context.Context) error {
 	ctx, p.stop = context.WithCancel(ctx)
+	// a submission a stopped process was parsing is requeued — unless it
+	// has stopped the process every time it was tried (task 8.11)
+	failed, err := p.DB.FailInterrupted(ctx, MaxParseAttempts, msgCrashLoop)
+	if err != nil {
+		return fmt.Errorf("fail repeatedly interrupted submissions: %w", err)
+	}
+	for _, id := range failed {
+		slog.Error("gave up on a submission that interrupted every parse", "id", id, "attempts", MaxParseAttempts)
+	}
 	if n, err := p.DB.RequeueInterrupted(ctx); err != nil {
 		return fmt.Errorf("requeue interrupted submissions: %w", err)
 	} else if n > 0 {
@@ -137,6 +146,14 @@ func (p *Pipeline) VerifyIndexes(ctx context.Context) (checked, rebuilt int, err
 	}
 	return checked, rebuilt, err
 }
+
+// MaxParseAttempts is how many times a submission may be found mid-parse
+// at startup before it is marked failed instead of requeued (task 8.11).
+const MaxParseAttempts = 2
+
+// msgCrashLoop is the sentence a submission gets when it was being parsed
+// every time the service stopped.
+const msgCrashLoop = "Parsing this log stopped the service twice, so Sift gave up on it. The file may be malformed or too large to parse; the server log has the details. Retry to try once more."
 
 // Stop lets running jobs finish (bounded by ctx) and returns.
 func (p *Pipeline) Stop(ctx context.Context) {

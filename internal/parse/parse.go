@@ -27,6 +27,19 @@ type Sentence string
 
 func (s Sentence) Error() string { return string(s) }
 
+// The most one entry holds in memory while it is folded (task 8.11). A
+// line that does not match the grammar continues the open entry, so a
+// malformed file — or a fork whose lines stop matching — could otherwise
+// fold millions of lines into one entry and hold them all. An entry that
+// reaches either bound is closed, and the lines after it start a
+// continuation-only entry of their own: every line keeps its number and
+// offset in the sidecar, so nothing the viewer shows is lost. Real entries
+// (a stack trace, a crash report) stay far below both.
+const (
+	MaxEntryLines = 4096
+	MaxEntryText  = 1 << 20 // bytes of line text
+)
+
 // Parser turns one decompressed log into a Report plus a stream of
 // entries delivered to sink. It reads line by line and never holds the
 // whole file; the sink receives each entry exactly once, in file order.

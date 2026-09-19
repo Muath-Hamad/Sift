@@ -50,26 +50,47 @@ type folder struct {
 	curCrash   bool   // the current entry is the handler's report
 	firstOwn   string // the first frame outside Apple's images (SIF-73)
 	firstFrame string
+	text       int // bytes of line text the current entry holds
 	count      int
+}
+
+// full says the current entry has reached the bound on what one entry
+// may hold (parse.MaxEntryLines, parse.MaxEntryText).
+func (f *folder) full() bool {
+	return len(f.cur.Lines) >= parse.MaxEntryLines || f.text >= parse.MaxEntryText
+}
+
+// add folds ln into the current entry.
+func (f *folder) add(ln parse.Line) {
+	f.cur.Lines = append(f.cur.Lines, ln)
+	f.text += len(ln.Text)
 }
 
 // line feeds one physical line.
 func (f *folder) line(ln parse.Line) error {
 	l, ok := parseLine(ln.Text)
 	if !ok {
+		if f.cur != nil && f.full() {
+			// the entry is at its bound: the rest continues in an entry
+			// of its own (task 8.11)
+			if err := f.flush(); err != nil {
+				return err
+			}
+		}
 		if f.cur == nil {
 			// a file that opens mid-entry: keep the line as its own entry
 			f.cur = &parse.Entry{Section: parse.SectionLogger, Level: parse.LevelV, Msg: ln.Text, Lines: []parse.Line{ln}}
+			f.text = len(ln.Text)
 			return nil
 		}
-		f.cur.Lines = append(f.cur.Lines, ln)
+		f.add(ln)
 		f.absorbFrame(ln.Text)
 		return nil
 	}
 	ms, _ := naiveMs(l.TS)
 
-	if f.cur != nil && f.curCrash && l.Func == crashFunc && !strings.HasPrefix(l.Msg, "exception: ") && within(ms, f.curMs) {
-		f.cur.Lines = append(f.cur.Lines, ln)
+	if f.cur != nil && !f.full() && f.curCrash && l.Func == crashFunc && !strings.HasPrefix(l.Msg, "exception: ") && within(ms, f.curMs) {
+		f.add(ln)
 		if name, ok := strings.CutPrefix(l.Msg, "name: "); ok && name != "" {
 			f.cur.ExceptionChain = append(f.cur.ExceptionChain, name)
 		}
@@ -91,6 +112,7 @@ func (f *folder) line(ln parse.Line) error {
 		Msg:     l.Msg,
 		Lines:   []parse.Line{ln},
 	}
+	f.text = len(ln.Text)
 	f.curMs = ms
 	f.curCrash = l.Func == crashFunc
 	f.absorbFrame(l.Msg)

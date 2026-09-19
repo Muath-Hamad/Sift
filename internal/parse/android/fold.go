@@ -60,7 +60,20 @@ type folder struct {
 
 	cur   *parse.Entry
 	kind  firstKind
+	text  int // bytes of line text the current entry holds
 	count int
+}
+
+// full says the current entry has reached the bound on what one entry
+// may hold (parse.MaxEntryLines, parse.MaxEntryText).
+func (f *folder) full() bool {
+	return len(f.cur.Lines) >= parse.MaxEntryLines || f.text >= parse.MaxEntryText
+}
+
+// add folds ln into the current entry.
+func (f *folder) add(ln parse.Line) {
+	f.cur.Lines = append(f.cur.Lines, ln)
+	f.text += len(ln.Text)
 }
 
 // line feeds one physical line.
@@ -75,24 +88,29 @@ func (f *folder) line(ln parse.Line, li lineInfo) error {
 		return f.flush()
 
 	case !li.ok:
+		if f.cur != nil && f.full() {
+			if err := f.flush(); err != nil {
+				return err
+			}
+		}
 		if f.cur == nil {
 			f.cur = &parse.Entry{Section: f.section, Level: parse.LevelV, Msg: ln.Text, Lines: []parse.Line{ln}}
-			f.kind = kindContinuation
+			f.kind, f.text = kindContinuation, len(ln.Text)
 			return nil
 		}
-		f.cur.Lines = append(f.cur.Lines, ln)
+		f.add(ln)
 		f.absorbFrame(ln.Text)
 		return nil
 	}
 
-	if f.cur != nil && f.kind != kindMarker && f.sameContext(li) {
+	if f.cur != nil && f.kind != kindMarker && !f.full() && f.sameContext(li) {
 		if frameRe.MatchString(li.msg) {
-			f.cur.Lines = append(f.cur.Lines, ln)
+			f.add(ln)
 			f.absorbFrame(li.msg)
 			return nil
 		}
 		if f.kind == kindProse && excHeaderRe.MatchString(li.msg) {
-			f.cur.Lines = append(f.cur.Lines, ln)
+			f.add(ln)
 			f.cur.ExceptionChain = append(f.cur.ExceptionChain, headerChain(li.msg)...)
 			return nil
 		}
@@ -113,7 +131,7 @@ func (f *folder) line(ln parse.Line, li lineInfo) error {
 		Msg:     li.msg,
 		Lines:   []parse.Line{ln},
 	}
-	f.cur = e
+	f.cur, f.text = e, len(ln.Text)
 	switch {
 	case frameRe.MatchString(li.msg):
 		f.kind = kindFrame
