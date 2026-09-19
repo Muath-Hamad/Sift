@@ -296,6 +296,33 @@ func TestRightPasswordSetsCookieAndGrantsAccess(t *testing.T) {
 	if res.Header.Get("Location") != "/" {
 		t.Errorf("protocol-relative redirect: Location = %s", res.Header.Get("Location"))
 	}
+	// browsers read "\" as "/" and drop TAB: both would leave the site
+	for _, next := range []string{`/\evil.example/`, "/\t/evil.example/", "/%09/evil.example/"} {
+		res = do(t, s, "POST", "/login", opts{form: url.Values{"password": {testPassword}, "next": {next}}})
+		if res.StatusCode != 303 || res.Header.Get("Location") != "/" {
+			t.Errorf("next=%q: %d Location = %s, want /", next, res.StatusCode, res.Header.Get("Location"))
+		}
+	}
+}
+
+func TestSafeNext(t *testing.T) {
+	for _, bad := range []string{
+		"", "rules", `/\host`, `/\\host`, "/%09/host", "/\t/host", "/%5chost", "/%5Chost",
+		"//host", "/%2F/host", "https://host", "HTTPS://host/x", "javascript:alert(1)",
+		"/rules\r\nSet-Cookie: x=1", "/%0d%0aSet-Cookie:x", "/rules\x7f", "/a?b\tc", "/%zz",
+	} {
+		if got := safeNext(bad); got != "" {
+			t.Errorf("safeNext(%q) = %q, want refused", bad, got)
+		}
+	}
+	for _, good := range []string{
+		"/", "/rules", "/submissions/01M1HS2W94W07HB18D8QN88J5B?tab=log",
+		"/analysis?platform=ios#top", `/submissions/X?q=\d+&regex=1`,
+	} {
+		if got := safeNext(good); got != good {
+			t.Errorf("safeNext(%q) = %q, want it kept", good, got)
+		}
+	}
 }
 
 func TestExpiredSessionRejected(t *testing.T) {
