@@ -189,7 +189,7 @@ export class Viewer {
       if (lvl) { this.toggleLevel(lvl.dataset.level); return; }
       if (e.target.closest("[data-add-tag]")) { this.promptTag(); return; }
       const rm = e.target.closest("[data-remove-tag]");
-      if (rm) { this.state.tags.delete(rm.dataset.removeTag); rm.closest(".chip").remove(); this.reload(); return; }
+      if (rm) { this.state.tags.delete(rm.dataset.removeTag); rm.closest(".chip").remove(); this.reload(true); return; }
       if (e.target.closest("[data-wrap]")) { this.setWrap(!this.state.wrap); return; }
       if (e.target.closest("[data-events-toggle]")) { this.setEvents(!this.state.events); return; }
       if (e.target.closest("[data-search-regex]")) { this.state.regex = !this.state.regex; e.target.closest("button").setAttribute("aria-pressed", String(this.state.regex)); this.render(); this.runSearch(); return; }
@@ -198,8 +198,8 @@ export class Viewer {
       if (e.target.closest("[data-match-prev]")) { this.stepMatch(-1, false); return; }
       if (e.target.closest("[data-match-next]")) { this.stepMatch(1, false); return; }
     });
-    t.querySelector("#thread-select")?.addEventListener("change", (e) => { this.state.thread = e.target.value; this.reload(); });
-    t.querySelector("#version-select")?.addEventListener("change", (e) => { this.state.version = e.target.value; this.reload(); });
+    t.querySelector("#thread-select")?.addEventListener("change", (e) => { this.state.thread = e.target.value; this.reload(true); });
+    t.querySelector("#version-select")?.addEventListener("change", (e) => { this.state.version = e.target.value; this.reload(true); });
     const q = t.querySelector("#search-input");
     if (q) {
       let timer = 0;
@@ -225,7 +225,7 @@ export class Viewer {
   toggleLevel(l) {
     if (this.state.levels.has(l)) this.state.levels.delete(l); else this.state.levels.add(l);
     this.toolbar.querySelector(`[data-level="${l}"]`)?.setAttribute("aria-pressed", String(this.state.levels.has(l)));
-    this.reload();
+    this.reload(true);
   }
 
   promptTag() {
@@ -249,7 +249,7 @@ export class Viewer {
     if (this.state.tags.has(tag)) return;
     this.state.tags.add(tag);
     this.addTagChip(tag, true);
-    this.reload();
+    this.reload(true);
   }
 
   addTagChip(tag, _fresh) {
@@ -312,7 +312,15 @@ export class Viewer {
     return res.json();
   }
 
-  reload() {
+  // reload refetches the stream under the current filters. With anchor
+  // (a filter change) it keeps the reader's place: the entry at the top
+  // of the view stays at the top, or, if the new filters hide it, the
+  // nearest visible entry after it (8.17); the cursor survives when its
+  // entry is still visible nearby. Without anchor (a new stream) it
+  // starts at the first line.
+  reload(anchor = false) {
+    const topLine = anchor && this.root.scrollTop > 0 ? this.topLine() : 0;
+    const cursorLine = anchor && this.cursor >= 0 ? Number(this.item(this.cursor)?.n ?? 0) : 0;
     this.generation++;
     this.pages.clear();
     this.inflight.clear();
@@ -321,8 +329,51 @@ export class Viewer {
     this.cursor = -1;
     this.selected.clear();
     this.writeURL();
+    if (topLine) { this.anchorOn(topLine, cursorLine); return; }
     this.root.scrollTop = 0;
     this.loadPage(0).then(() => this.render()).catch((err) => this.showError(err));
+  }
+
+  // topLine is the file line of the first entry row in view, or 0.
+  topLine() {
+    const edge = this.root.getBoundingClientRect().top + 1;
+    const top = [...this.body.querySelectorAll(".row[data-e]")].find((r) => r.getBoundingClientRect().bottom > edge);
+    if (top) return Number(top.dataset.n) || 0;
+    const it = this.item(Math.floor(this.root.scrollTop / ROW));
+    return it ? Number(it.n) : 0;
+  }
+
+  // anchorOn asks the server where line n falls in the filtered stream —
+  // the entry holding it, or the first visible one after it when the
+  // filters hide it — and puts that entry at the top of the view.
+  async anchorOn(n, cursorLine) {
+    const gen = this.generation;
+    let data;
+    try {
+      data = await this.fetchJSON("lines", this.params({ line: n, limit: PAGE, fold: 1 }));
+    } catch (err) {
+      if (gen !== this.generation) return;
+      if (err.status === 404) { this.root.scrollTop = 0; this.loadPage(0).then(() => this.render()).catch((e) => this.showError(e)); return; }
+      this.showError(err);
+      return;
+    }
+    if (gen !== this.generation) return;
+    const off = data.offset ?? 0;
+    const lines = data.lines || [];
+    if (off % PAGE === 0) this.pages.set(off / PAGE, lines);
+    this.matched = data.matched ?? 0;
+    this.total = data.total ?? this.total;
+    this.showCount();
+    const k = cursorLine ? lines.findIndex((l) => !l.frame && l.n === cursorLine) : -1;
+    if (k >= 0) { this.cursor = off + k; this.selected.add(this.cursor); this.anchor = this.cursor; }
+    // size the spacers first, then scroll: the area must be tall enough
+    this.render();
+    this.root.scrollTop = Math.min(off, Math.max(0, this.matched - 1)) * ROW;
+    this.render();
+  }
+
+  showCount() {
+    this.setCount(this.matched === this.total ? `${fmt(this.total)} entries` : `${fmt(this.matched)} of ${fmt(this.total)} entries`);
   }
 
   showError(err) {
@@ -345,7 +396,7 @@ export class Viewer {
       this.matched = data.matched ?? 0;
       this.total = data.total ?? 0;
       if (data.versions) this.fillSelect("#version-select", data.versions, this.state.version);
-      this.setCount(this.matched === this.total ? `${fmt(this.total)} entries` : `${fmt(this.matched)} of ${fmt(this.total)} entries`);
+      this.showCount();
       return this.pages.get(pi);
     });
     this.inflight.set(pi, p);
@@ -824,7 +875,7 @@ export class Viewer {
     const th = this.toolbar.querySelector("#thread-select"); if (th) th.value = "";
     const ve = this.toolbar.querySelector("#version-select"); if (ve) ve.value = "";
     if (reason) this.flash(reason);
-    this.reload();
+    this.reload(true);
     if (this.state.q) this.runSearch();
   }
 

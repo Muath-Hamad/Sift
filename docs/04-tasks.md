@@ -499,7 +499,7 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [x] "+N frames" is never clipped by the message.
 
 ### 8.17 Viewer: filters keep the reader's place (M11 · SIF-93)
-- [ ] A filter change keeps the top entry in view where possible.
+- [x] A filter change keeps the top entry in view where possible.
 
 ### 8.18 Viewer: keyboard, focus, ARIA and copy (n7–n11, c8, c10 · SIF-94)
 - [ ] Roving tabindex, native-selection copy, all-levels-off, focus handling, ARIA, iOS time, no console error.
