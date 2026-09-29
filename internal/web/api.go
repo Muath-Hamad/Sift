@@ -42,6 +42,7 @@ type lineItem struct {
 	Dot   *eventDot `json:"dot,omitempty"`
 	Raw   string    `json:"raw"`
 	Frame bool      `json:"frame,omitempty"`
+	Cont  bool      `json:"cont,omitempty"` // the tail of a cut entry (task 9.2)
 }
 
 // eventDot is what the viewer's gutter draws for a line: the first event
@@ -195,6 +196,19 @@ func (s *Server) threadNames(r *http.Request, id string) map[uint32]string {
 	return m
 }
 
+// threadText is a thread id as the entry's own first line would show it:
+// "main", the number for a numeric id, or the name for a hashed one (an
+// iOS process, parse.ThreadID).
+func threadText(id uint32, names map[uint32]string) string {
+	switch {
+	case id == parse.MainThreadID:
+		return "main"
+	case id&(1<<31) == 0:
+		return strconv.FormatUint(uint64(id), 10)
+	}
+	return names[id]
+}
+
 // entryItems renders one entry: its first line only (fold) or every line.
 func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events lineEvents, names map[uint32]string, i int, rec files.EntryRec, fold bool) ([]lineItem, error) {
 	recs := ix.EntryLines(i)
@@ -232,6 +246,21 @@ func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Sec
 			}
 			if fold {
 				it.Stack = int(rec.LineCount) - 1
+			}
+			if rec.Flags&files.FlagContinued != 0 {
+				// the tail of a cut entry: its first line is a continuation
+				// line, so the tag, the thread and the time come from the
+				// record, written as the head's own line shows them
+				it.Cont = true
+				if it.Tag == "" {
+					it.Tag = ix.Tag(rec.TagID)
+				}
+				if parts.Thread == "" {
+					it.Thr = threadText(rec.ThreadID, names)
+				}
+				if it.TS == "" && rec.TSMs != 0 {
+					it.TS = time.UnixMilli(rec.TSMs).In(time.FixedZone("", int(ix.Header.UTCOffsetMin)*60)).Format("15:04:05.000")
+				}
 			}
 		} else {
 			it.Frame = true

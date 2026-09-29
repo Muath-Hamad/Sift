@@ -463,18 +463,36 @@ export class Viewer {
     return extra;
   }
 
+  // locate maps a virtual row — entries plus the frames of expanded
+  // entries, in order — to its entry index and, for a frame, its 1-based
+  // position under that entry (9.2: an expanded entry's frames go through
+  // the same window as every other row, so a 4 095-frame stack never puts
+  // thousands of rows in the page).
+  locate(R) {
+    let i = R;
+    for (const [e, lines] of [...this.expanded].sort((a, b) => a[0] - b[0])) {
+      const vstart = e + this.extraBefore(e);
+      if (R <= vstart) break;
+      if (R <= vstart + lines.length) return { i: e, off: R - vstart };
+      i -= lines.length;
+    }
+    return { i, off: 0 };
+  }
+
   render() {
     // with no page yet but a known total (a jump that ran ahead of the
     // first page) the spacers are still sized and the pages requested
     if (!this.pages.size && !this.matched) return;
     const viewH = this.root.clientHeight;
     const scrollTop = this.root.scrollTop;
-    let first = Math.max(0, Math.floor(scrollTop / ROW) - OVERSCAN);
+    const totalRows = this.matched + [...this.expanded.values()].reduce((a, l) => a + l.length, 0);
+    // the window is a run of virtual rows; each maps to an entry or to
+    // one frame of an expanded entry
+    const R0 = Math.max(0, Math.floor(scrollTop / ROW) - OVERSCAN);
     const count = Math.ceil(viewH / ROW) + OVERSCAN * 2;
-    // expanded frames above shift the index: walk back to the entry index
-    let extraAbove = this.extraBefore(first);
-    first = Math.max(0, first - extraAbove);
-    const last = Math.min(this.matched, first + count);
+    const R1 = Math.min(totalRows, R0 + count);
+    const first = this.locate(R0).i;
+    const last = Math.min(this.matched, (R1 > R0 ? this.locate(R1 - 1).i : first) + 1);
 
     const needed = new Set();
     for (let i = first; i < last; i += PAGE) needed.add(Math.floor(i / PAGE));
@@ -495,23 +513,21 @@ export class Viewer {
     let rendered = 0;
     // aria-rowindex: the virtualized rows say where they sit in the whole
     // stream (8.18 n11), counting expanded frames as rows
-    let rowIndex = first + this.extraBefore(first) + 1;
+    let rowIndex = R0 + 1;
     const add = (r) => { r.setAttribute("aria-rowindex", String(rowIndex++)); this.body.appendChild(r); rendered++; };
-    for (let i = first; i < last; i++) {
+    for (let R = R0; R < R1; R++) {
+      const { i, off } = this.locate(R);
+      if (off > 0) { add(this.row(this.expanded.get(i)[off - 1], i, true)); continue; }
       const it = this.item(i);
-      if (!it) { add(this.placeholderRow()); continue; }
-      add(this.row(it, i, false));
-      const frames = this.expanded.get(i);
-      if (frames) for (const f of frames) add(this.row(f, i, true));
+      add(it ? this.row(it, i, false) : this.placeholderRow());
     }
     if (keep) {
       const again = keep.n ? this.body.querySelector(`.row[data-n="${keep.n}"] [data-id-token="${CSS.escape(keep.token)}"]`) : null;
       (again || this.root).focus({ preventScroll: true });
     }
-    const totalRows = this.matched + [...this.expanded.values()].reduce((a, l) => a + l.length, 0);
     this.root.setAttribute("aria-rowcount", String(totalRows));
-    this.top.style.height = (first + this.extraBefore(first)) * ROW + "px";
-    this.bottom.style.height = Math.max(0, totalRows - (first + this.extraBefore(first)) - rendered) * ROW + "px";
+    this.top.style.height = R0 * ROW + "px";
+    this.bottom.style.height = Math.max(0, totalRows - R0 - rendered) * ROW + "px";
     this.firstRendered = first;
   }
 
@@ -585,7 +601,9 @@ export class Viewer {
       fold.setAttribute("aria-expanded", String(open));
       fold.dataset.fold = String(entryIndex);
       fold.appendChild(svgIcon(open ? "i-chevron-down" : "i-chevron-right"));
-      fold.appendChild(document.createTextNode(open ? `${it.stack} frames` : `+${it.stack} frames`));
+      // the tail of a cut entry says so (9.2): its lines continue the entry above
+      const what = it.cont ? "frames, continued" : "frames";
+      fold.appendChild(document.createTextNode(open ? `${it.stack} ${what}` : `+${it.stack} ${what}`));
       cell(el("span", "fold-cell")).appendChild(fold);
     }
     return r;

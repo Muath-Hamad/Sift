@@ -139,16 +139,42 @@ func TestFoldSplitsAnEntryAtItsBound(t *testing.T) {
 	for i := 0; i < parse.MaxEntryLines+10; i++ {
 		feed("junk", lineInfo{})
 	}
-	// a frame in the same context after the bound is a new entry, not a fold
+	// a frame in the same context after the bound folds into the tail,
+	// which continues the entry (9.2): same level, tag, thread and time,
+	// marked Continued; a prose line in the same context is a new entry
 	feed("frame", lineInfo{ok: true, level: parse.LevelE, tag: "T", thread: "main", ts: "x", msg: "at a.b.C.d(C.java:1)"})
+	feed("prose", lineInfo{ok: true, level: parse.LevelE, tag: "T", thread: "main", ts: "x", msg: "and then something else"})
 	if err := f.flush(); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 3 || len(got[0].Lines) != parse.MaxEntryLines || len(got[1].Lines) != 11 || got[1].Tag != "" || got[1].TS != "" || got[2].Tag != "T" {
+	if len(got) != 3 || len(got[0].Lines) != parse.MaxEntryLines || len(got[1].Lines) != 12 || len(got[2].Lines) != 1 {
 		t.Fatalf("entries = %d: %d/%d lines", len(got), len(got[0].Lines), len(got[1].Lines))
 	}
-	if got[1].LineStart() != parse.MaxEntryLines+1 {
-		t.Errorf("the continuation starts at line %d", got[1].LineStart())
+	tail := got[1]
+	if !tail.Continued || tail.Level != parse.LevelE || tail.Tag != "T" || tail.Thread != "main" || tail.TS != "x" || !tail.HasStack || got[0].Continued || got[2].Continued {
+		t.Errorf("the tail = %+v", tail)
+	}
+	if tail.LineStart() != parse.MaxEntryLines+1 {
+		t.Errorf("the continuation starts at line %d", tail.LineStart())
+	}
+
+	// a trace whose frames are full lines (the Android shape) runs past
+	// the bound the same way: the entry that goes on is Continued and in
+	// the same context, so no rule reads it as a second exception
+	got, n = nil, 0
+	feed("head", lineInfo{ok: true, level: parse.LevelW, tag: "p", thread: "9362", ts: "t", naiveMs: 5, msg: "org.foo.BarException: boom"})
+	for i := 0; i < parse.MaxEntryLines+20; i++ {
+		feed("frame", lineInfo{ok: true, level: parse.LevelW, tag: "p", thread: "9362", ts: "t", naiveMs: 5, msg: "at a.b.C.d(C.java:1)"})
+	}
+	feed("next", lineInfo{ok: true, level: parse.LevelI, tag: "JobRunner", thread: "9362", ts: "t", naiveMs: 5, msg: "Job failed."})
+	if err := f.flush(); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || len(got[0].Lines) != parse.MaxEntryLines || len(got[1].Lines) != 21 || !got[1].Continued || got[1].Level != parse.LevelW || got[1].Tag != "p" || got[1].Thread != "9362" || !got[1].HasStack || got[2].Continued {
+		t.Fatalf("full-line frames: entries = %d, tail %+v", len(got), got[1])
+	}
+	if got[0].Continued || len(got[0].ExceptionChain) != 1 || len(got[1].ExceptionChain) != 0 {
+		t.Errorf("the head keeps the chain, the tail carries none: %v / %v", got[0].ExceptionChain, got[1].ExceptionChain)
 	}
 
 	// text: two half-megabyte lines fill an entry

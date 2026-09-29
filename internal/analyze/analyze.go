@@ -102,6 +102,11 @@ func newRun(eng *Engine, sub *store.Submission) *run {
 // Entry implements parse.EntrySink: every entry of both streams gets a
 // signature (§8.1) and is matched against the rules (§8.3).
 func (r *run) Entry(e *parse.Entry) error {
+	if e.Continued {
+		// the tail of a cut entry (task 9.2): the entry before it already
+		// carries the signature and any event; this is not a second one
+		return nil
+	}
 	ts := e.TSMs
 	if ts != 0 {
 		ts -= r.offsetMs

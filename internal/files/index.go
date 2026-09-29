@@ -52,6 +52,7 @@ const (
 	FlagHasStack         = 1 << 0
 	FlagFatal            = 1 << 1
 	FlagContinuationOnly = 1 << 2
+	FlagContinued        = 1 << 3 // the tail of a cut entry (task 9.2)
 )
 
 // LineRec locates one physical line in log.txt.
@@ -142,6 +143,9 @@ func (w *IndexWriter) Entry(e *parse.Entry) error {
 	}
 	if e.Level != parse.LevelMarker && e.Tag == "" && e.TS == "" {
 		rec.Flags |= FlagContinuationOnly
+	}
+	if e.Continued {
+		rec.Flags |= FlagContinued
 	}
 	entryIdx := uint32(len(w.entries))
 	w.entries = append(w.entries, rec)
