@@ -537,7 +537,7 @@ Acceptance: every box above is ticked by its issue, and the same four-stage acce
 - [ ] The remainder of a cut entry continues the entry (level, time, thread) and raises no second event; an expanded huge entry renders through the viewer's windowing.
 
 ### 9.3 Signature pages headed "[" (N8 · SIF-103)
-- [ ] A heading is always recognisable: the exception class, else the first literal words after any leading placeholders, else the tag.
+- [x] A heading is always recognisable: the exception class, else the first literal words after any leading placeholders, else the tag.
 
 ### 9.4 Timeline "All" hides the oldest reports (N10, N15 · SIF-104)
 - [ ] No report is silently absent from All (coarser buckets, or a note naming how many are not drawn); a multi-year axis carries the year.

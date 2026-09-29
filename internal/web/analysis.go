@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Muath-Hamad/sift/internal/auth"
@@ -677,15 +678,37 @@ func exceptionClass(normalized string) string {
 	return strings.TrimSpace(cls)
 }
 
-// literalLead is a normalized message up to its first placeholder, cut
-// to at most 60 bytes on a word boundary.
+// literalLead is the first literal words of a normalized message: from
+// the first word that carries three letters and no placeholder (so the
+// "[<job>][o5][<n>]" a job line opens with is skipped, task 9.3) up to
+// the next placeholder, the end of the sentence or an opening
+// parenthesis, at most 60 bytes on a word boundary, trailing punctuation
+// dropped. A message with no such word gives "" and the caller falls
+// back to the tag.
 func literalLead(normalized string) string {
 	if strings.HasPrefix(normalized, "exc: ") {
 		return ""
 	}
-	lead := normalized
+	start := -1
+	for _, loc := range wordRe.FindAllStringIndex(normalized, -1) {
+		w := normalized[loc[0]:loc[1]]
+		if phRe.MatchString(w) || letterCount(w) < 3 {
+			continue
+		}
+		start = loc[0]
+		break
+	}
+	if start < 0 {
+		return ""
+	}
+	lead := normalized[start:]
 	if loc := phRe.FindStringIndex(lead); loc != nil {
 		lead = lead[:loc[0]]
+	}
+	for _, stop := range []string{". ", " ("} {
+		if i := strings.Index(lead, stop); i > 0 && letterCount(lead[:i]) >= 3 {
+			lead = lead[:i]
+		}
 	}
 	if len(lead) > 60 {
 		lead = lead[:60]
@@ -696,7 +719,26 @@ func literalLead(normalized string) string {
 			lead = lead[:len(lead)-1]
 		}
 	}
-	return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(lead), ":,;=-"))
+	lead = strings.TrimSpace(strings.TrimRight(strings.TrimSpace(lead), ":,;=-.([{"))
+	if letterCount(lead) < 3 {
+		return ""
+	}
+	return lead
+}
+
+// wordRe splits a message into whitespace-separated words.
+var wordRe = regexp.MustCompile(`\S+`)
+
+// letterCount is how many letters a word holds — digits, brackets and
+// placeholders do not make a heading.
+func letterCount(s string) int {
+	n := 0
+	for _, r := range s {
+		if unicode.IsLetter(r) {
+			n++
+		}
+	}
+	return n
 }
 
 func signatureID(r *http.Request) (int64, bool) {

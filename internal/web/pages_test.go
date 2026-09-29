@@ -279,6 +279,18 @@ func TestSignatureFragments(t *testing.T) {
 		{store.SignatureStat{Tag: "p", Normalized: "Retrying <job> after <dur>"}, "Retrying"},
 		{store.SignatureStat{Tag: "JobRunner", Normalized: "<n>"}, "JobRunner"},
 		{store.SignatureStat{}, "Signature"},
+		// 9.3 (N8): a message that opens with placeholders and their
+		// brackets is headed by its first literal words, not by "["
+		{store.SignatureStat{Tag: "JobRunner", Normalized: "[<job>][o5][<n>] Job failed. (Time Since Submission: <dur>, Lifespan: <dur>, Run Attempt: <n>/<n>)"}, "Job failed"},
+		{store.SignatureStat{Tag: "h0", Normalized: "[<job>][c5] Already at the max instance count. Factory limit: <n>, Queue limit: <n>. Skipping."}, "Already at the max instance count"},
+		{store.SignatureStat{Tag: "JobRunner", Normalized: "[<job>][i1][<n>] Failing after surpassing its lifespan. (Time Since Submission: <dur>)"}, "Failing after surpassing its lifespan"},
+		{store.SignatureStat{Tag: "CallManager", Normalized: "RingRTC v2.<n>"}, "RingRTC v2"},
+		{store.SignatureStat{Tag: "SignalWebSocket", Normalized: "[identified] Connected!"}, "[identified] Connected!"},
+		{store.SignatureStat{Tag: "q", Normalized: "[<job>][<n>] <n>"}, "q"},
+		{store.SignatureStat{Tag: "k", Normalized: "[<job>][o5] onSubmit() (Time Since Submission: <dur>, Lifespan: <dur>, Run Attempt: <n>/<n>)"}, "onSubmit()"},
+		{store.SignatureStat{Tag: "p", Normalized: "exc: org.foo.BarException @ org.foo.Job.run"}, "BarException"},
+		{store.SignatureStat{Tag: "x", Normalized: "<n> ms: <n>"}, "x"},
+		{store.SignatureStat{Tag: "", Normalized: "[<job>] <n>"}, "Signature"},
 	} {
 		if got := sigName(c.st); got != c.want {
 			t.Errorf("sigName(%q) = %q, want %q", c.st.Normalized, got, c.want)

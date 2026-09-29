@@ -45,8 +45,9 @@ func TestSearchForPrefersTheTag(t *testing.T) {
 		// the words before the first placeholder, cut on a word boundary
 		{store.SignatureStat{Tag: "x", Normalized: long, Sample: long}, "Downloading the attachment for the conversation list and"},
 		// a one-letter tag and a sample that opens with another report's
-		// JOB:: id: the id is a placeholder, so nothing literal leads (8.22)
-		{store.SignatureStat{Tag: "p", Normalized: "[<job>][o5] Encountered a failing exception.", Sample: "[JOB::c0d2429f-c892][o5] Encountered a failing exception."}, ""},
+		// JOB:: id: the literal words after the placeholders lead (9.3;
+		// under 8.22 nothing did and the search box stayed empty)
+		{store.SignatureStat{Tag: "p", Normalized: "[<job>][o5] Encountered a failing exception.", Sample: "[JOB::c0d2429f-c892][o5] Encountered a failing exception."}, "Encountered a failing exception"},
 		{store.SignatureStat{Tag: "p", Normalized: "Retrying <job> after <dur>", Sample: "Retrying JOB::ab after 5 ms"}, "Retrying"},
 		// an exception: the outermost class, as its stack spells it
 		{store.SignatureStat{Tag: "p", Normalized: "exc: org.foo.BarException <- java.io.IOException @ org.foo.Job.run", Sample: "x"}, "org.foo.BarException"},
