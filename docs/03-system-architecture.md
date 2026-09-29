@@ -351,7 +351,7 @@ Rules compile at load and on change; an invalid regex is rejected at save time w
 
 ### 8.4 Rescan
 
-`POST /rescan` (all) or `POST /submissions/{id}/rescan`. Deletes events, signature occurrences and learned tag names (§8.6) for the affected submissions, replays entries from the sidecar through analysis, recomputes counters. Runs on the worker pool. Triggered manually from the Rules page after changes ("Apply to existing submissions") — never automatic, so editing rules stays instant.
+`POST /rescan` (all) or `POST /submissions/{id}/rescan`. Deletes events, signature occurrences and learned tag names (§8.6) for the affected submissions, replays entries from the sidecar through analysis, recomputes counters and the app versions the log's lines carry (`submissions.versions`, task 10.5). Runs on the worker pool. Triggered manually from the Rules page after changes ("Apply to existing submissions") — never automatic, so editing rules stays instant.
 
 ### 8.5 Mute / dismiss model
 
@@ -387,6 +387,7 @@ CREATE TABLE submissions (
   size_bytes      INTEGER NOT NULL,
   user_message    TEXT,
   feedback_reason TEXT,                       -- the Android feedback form's reason (10.2, migration 0008)
+  versions        TEXT,                       -- JSON [{"v","line","ts"}]: the versions the lines carry, in time order (10.5, 0011)
   platform        TEXT NOT NULL DEFAULT 'android',
   parse_status    TEXT NOT NULL,              -- queued|parsing|ready|failed
   parse_error     TEXT,

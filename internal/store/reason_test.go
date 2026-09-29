@@ -37,6 +37,10 @@ func TestFeedbackReason(t *testing.T) {
 	if n, err := db.migrate(ctx, 8); err != nil || n != 1 {
 		t.Fatalf("migrating from 0007 to 0008 applied %d (%v), want 0008 alone", n, err)
 	}
+	// the rest of the schema, which the store's reads expect
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]string{"01A": "Something's not working", "01B": "شيء لا يعمل"}
 	for _, id := range []string{"01A", "01B", "01C", "01D", "01E", "01F", "01G", "01H", "01I"} {
 		s, err := db.GetSubmission(ctx, id)

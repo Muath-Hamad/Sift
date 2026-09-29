@@ -581,7 +581,7 @@ The owner's next batch (2026-09-29): the shapes the real Android oracle shows an
 - [x] An *Except messages* pattern on rules (migration 0010), in the editor and the Match column; the "Error line" built-in leaves Android's two known start-up messages alone, and built-ins take the release's definition at every start. A message list, not a tag list: ART logs the jdwp line under the app's own process name, as it logs an out-of-memory error.
 
 ### 10.5 Say in the header when a log spans an app update (SIF-120)
-- [ ] The versions a log's lines carry, stored; a header row with the update and a link to its first line.
+- [x] The versions a log's lines carry, recorded by the analysis pass in time order (migration 0011) so a rescan fills older reports; a "Spans an update" header row linking each newer version's first line, and the viewer's Version select filled from them.
 
 ### 10.6 `make lint` fails loudly when staticcheck is missing, and the code passes it (SIF-116)
 - [ ] No silent skip; the install line in the README; the findings fixed.

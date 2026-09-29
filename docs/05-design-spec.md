@@ -274,6 +274,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 │ ┌ panel ────────────────────────────────────────────────────────────────────────────────────────────────┐ │
 │ │ Uploaded Sep 18 14:02   Log span Oct 5 13:10 – 13:19 EDT (UTC−4)   149,213 lines · 121,004 entries   │ │
 │ │ Crashes 0   Errors 0   Exceptions 1   Locale en_US   Installed 87 days   playProdRelease              │ │
+│ │ Spans an update 5.24.6 → 5.24.7   (when the lines carry more than one version; 5.24.7 links its first line) │ │
 │ │ "Attachments keep failing to download on wifi"                                                       │ │
 │ └──────────────────────────────────────────────────────────────────────────────────────────────────────┘ │
 │  Log   Logcat   Events 2   Sections   Jobs 3   Metrics                                                    │
@@ -292,6 +293,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 ```
 
 - The panel is collapsible (chevron) and remembers its state per session so the viewer can take the full height.
+- "Spans an update" (task 10.5) lists the app versions the log's lines carry, in the order they first wrote, joined by →; each version after the first links to `?line=N`, the first line it wrote, where the viewer opens with the cursor on it. The Version select offers the same versions before the first window of lines arrives.
 - The viewer region fills the remaining viewport height; the page itself does not scroll — only the viewer does.
 - "Events ▸" toggles a right-side list (not a drawer; it docks and narrows the viewer to keep both visible): each event = severity badge, kind, summary, line number; click scrolls the viewer; dismissed events shown when "Show dismissed" is on, in `--fg-3`.
 - Logcat tab reuses the viewer with the LOGCAT stream; marker lines `--------- beginning of main` render in `--fg-2` italic, full width. The tab exists only for submissions that have a LOGCAT stream (Android). iOS submissions show no Logcat tab — absent, not disabled.

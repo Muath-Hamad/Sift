@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -336,7 +337,9 @@ type Analysis struct {
 	Events     []NewEvent
 	// TagNames maps a short obfuscated tag to the source file the log's
 	// stack frames name for it (task 10.3).
-	TagNames       map[string]string
+	TagNames map[string]string
+	// Versions are the app versions the log's lines carry (task 10.5).
+	Versions       []VersionStart
 	CrashCount     int
 	ErrorCount     int
 	ExceptionCount int
@@ -414,8 +417,16 @@ func (d *DB) WriteAnalysis(ctx context.Context, id string, a *Analysis) error {
 			return fmt.Errorf("tag name: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE submissions SET crash_count = ?, error_count = ?, exception_count = ?, worst_severity = NULLIF(?, '') WHERE id = ?`,
-		a.CrashCount, a.ErrorCount, a.ExceptionCount, a.WorstSeverity, id); err != nil {
+	var versions any // NULL when the log carries none
+	if len(a.Versions) > 0 {
+		b, err := json.Marshal(a.Versions)
+		if err != nil {
+			return err
+		}
+		versions = string(b)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE submissions SET crash_count = ?, error_count = ?, exception_count = ?, worst_severity = NULLIF(?, ''), versions = ? WHERE id = ?`,
+		a.CrashCount, a.ErrorCount, a.ExceptionCount, a.WorstSeverity, versions, id); err != nil {
 		return fmt.Errorf("counters: %w", err)
 	}
 	return tx.Commit()
