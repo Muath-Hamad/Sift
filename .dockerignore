@@ -1,5 +1,7 @@
 .git
 bin
+dist
+sift-backup
 docs
 design
 testdata

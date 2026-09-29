@@ -72,20 +72,24 @@ The data lives in the named volume `sift-data` (compose calls it `<project>_sift
   docker compose cp sift:/data ./sift-backup
   docker compose start
   ```
-- **Restore**: stop, copy the backup into the volume *and give it to uid 65532* in one one-shot container (the Sift image has no shell, so a small one does it), then start. Skipping the `chown` leaves the files to root: Sift then cannot write its database and says so at start, and `restart: unless-stopped` retries forever.
+- **Restore**: let compose create the container and the volume if this machine has never run the stack (`create` is harmless when it has), stop, copy the backup into the volume *and give it to uid 65532* in one one-shot container (the Sift image has no shell, so a small one does it), then start. Skipping the `create` on a fresh machine makes the `docker run` create the volume itself, which compose then refuses to own ("volume … was not created by Docker Compose") and `docker compose start` finds no container to start. Skipping the `chown` leaves the files to root: Sift then cannot write its database and says so at start, and `restart: unless-stopped` retries forever.
   ```sh
+  docker compose create
   docker compose stop
   docker run --rm -v <project>_sift-data:/data -v "$PWD/sift-backup:/backup:ro" alpine \
     sh -c 'cp -a /backup/. /data/ && chown -R 65532:65532 /data'
   docker compose start
   ```
-- **Delete**: one submission from its page (*Delete* removes its rows and its files); everything with `docker compose down -v`, which removes the container and the volume.
+  In Git Bash on Windows, MSYS rewrites the `/backup` mount path ("cp: can't stat '/backup/.'"); run the `docker run` line with `MSYS_NO_PATHCONV=1` in front of it. Keep `./sift-backup` where it is: it is ignored by git and by the image build.
+- **Delete**: one submission from its page (*Delete* removes its rows and its files); everything with `docker compose down -v`, which removes the container and the volume compose created. A volume made by hand (a restore that ran its `docker run` before compose ever did) survives `down -v`: `docker volume rm <project>_sift-data` removes it.
 - **Upgrade**: `git pull`, then `make image && docker compose up -d` (`docker compose up -d --build` works too, but its image cannot name the commit on the Settings page). Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once (it clears dismissals, as above). A rescan re-reads events, not the header: if a release changed how the header card is parsed (device, OS, app version, feedback), those values stay as the older release read them until the report is uploaded again — delete it and upload it anew. *Rebuild missing indexes* repairs a submission whose sidecar index went missing.
 - **Keep the named volume.** Bind-mounting a host folder at `/data` works, but on Docker Desktop (Windows, macOS) it makes SQLite 20–40 times slower: the analysis page took 3.8–7.3 s on a bind mount against 123–181 ms on the named volume.
 - **Behind a TLS-inspecting proxy**: the first `docker compose up` builds the image and needs Docker Hub, `gcr.io` and `proxy.golang.org`. A proxy that re-signs TLS makes the builder's `go mod download` fail with `x509: certificate signed by unknown authority`. Build the binary on the host instead, whose Go trusts the machine's certificates, and put it in the release Dockerfile's final stage:
   ```sh
   mkdir -p dist/data
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/sift ./cmd/sift
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+    -ldflags="-s -w -X main.version=$(git describe --tags --always --dirty) -X github.com/Muath-Hamad/sift/internal/web.buildCommit=$(git rev-parse HEAD) -X github.com/Muath-Hamad/sift/internal/web.buildCommitTime=$(git log -1 --format=%cI)" \
+    -o dist/sift ./cmd/sift
   docker build -t sift:latest -f- dist <<'EOF'
   FROM gcr.io/distroless/static:nonroot
   COPY sift /sift
@@ -97,6 +101,7 @@ The data lives in the named volume `sift-data` (compose calls it `<project>_sift
   EOF
   docker compose up -d --no-build
   ```
+  The `-X` flags are what `make build` passes, so Settings › About names the tag and the commit; without them the image says `dev`. `dist/` is ignored by git and by the image build.
 
 ### Run directly
 

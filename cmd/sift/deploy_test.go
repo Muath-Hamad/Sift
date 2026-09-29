@@ -136,6 +136,51 @@ func TestBuildsStampTheCommit(t *testing.T) {
 	}
 }
 
+// TestReadmeOperatingRecipesWorkOnAFreshMachine pins 9.5 (SIF-108): the
+// restore recipe lets compose create the volume before the one-shot copy
+// (so a machine that never ran the stack ends with a volume compose owns
+// and a container `start` can start), delete-everything names the volume
+// a hand-made restore leaves behind, the Git Bash note is there, the
+// TLS-proxy build stamps the version and the commit like `make build`,
+// and the backup and dist directories stay out of git and the image.
+func TestReadmeOperatingRecipesWorkOnAFreshMachine(t *testing.T) {
+	readme, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := string(readme)
+	restore := strings.Index(r, "- **Restore**")
+	del := strings.Index(r, "- **Delete**")
+	if restore < 0 || del < restore {
+		t.Fatal("the README's Restore and Delete bullets are missing or out of order")
+	}
+	if create, stop := strings.Index(r[restore:del], "docker compose create"), strings.Index(r[restore:del], "docker compose stop"); create < 0 || stop < create {
+		t.Error("the restore recipe should run `docker compose create` before `docker compose stop`, so the volume is compose's on a fresh machine")
+	}
+	for _, want := range []string{"MSYS_NO_PATHCONV=1", "docker volume rm <project>_sift-data", `-X main.version=$(git describe --tags --always --dirty)`, ".buildCommit=$(git rev-parse HEAD)", ".buildCommitTime=$(git log -1 --format=%cI)"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("README lacks %q", want)
+		}
+	}
+	for f, wants := range map[string][]string{"../../.gitignore": {"/dist/", "/sift-backup/"}, "../../.dockerignore": {"dist", "sift-backup"}} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range wants {
+			found := false
+			for _, line := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+				if strings.TrimSpace(line) == w {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("%s does not list %s", f, w)
+			}
+		}
+	}
+}
+
 // TestDockerfileExposesTheComposePort keeps the image and compose on one
 // container port.
 func TestDockerfileExposesTheComposePort(t *testing.T) {
