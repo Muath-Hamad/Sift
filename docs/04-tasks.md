@@ -540,7 +540,7 @@ Acceptance: every box above is ticked by its issue, and the same four-stage acce
 - [x] A heading is always recognisable: the exception class, else the first literal words after any leading placeholders, else the tag.
 
 ### 9.4 Timeline "All" hides the oldest reports (N10, N15 · SIF-104)
-- [ ] No report is silently absent from All (coarser buckets, or a note naming how many are not drawn); a multi-year axis carries the year.
+- [x] No report is silently absent from All (coarser buckets, or a note naming how many are not drawn); a multi-year axis carries the year.
 
 ### 9.5 README ops: restore on a fresh machine, a TLS build that stamps its version (N9, N11 · SIF-108)
 - [x] `docker compose create` before the restore's copy, the volume named beside `down -v`, the Git Bash note; the TLS recipe passes `make build`'s `-X` flags; `dist/` and `sift-backup/` ignored.

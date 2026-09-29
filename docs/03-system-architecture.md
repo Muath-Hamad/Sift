@@ -560,7 +560,7 @@ Every route except `GET /login`, `POST /login`, `GET /static/*` and `GET /health
 
 ### JSON API (consumed by the JS modules)
 
-`GET /api/timeline?mode=upload|content&from&to&bucket=hour|day|week&tz&wkst&width` →
+`GET /api/timeline?mode=upload|content&from&to&bucket=hour|day|week|month&tz&wkst&width` →
 ```json
 {"buckets":[{"t":1633392000000,"clean":3,"low":1,"medium":0,"high":2,"critical":1,"ids":["01H…"]}], "bucket":"day"}
 ```

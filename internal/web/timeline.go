@@ -17,15 +17,17 @@ import (
 // millisecond of that local bucket's start, so `new Date(t)` in the same
 // browser reads back the right label.
 //
-//	GET /api/timeline?mode=upload|content&from=&to=&bucket=hour|day|week&tz=-240&wkst=1&width=1246
-//	  → {"bucket":"day","from":…,"to":…,"buckets":[{"t":…,"clean":…,"low":…,
+//	GET /api/timeline?mode=upload|content&from=&to=&bucket=hour|day|week|month&tz=-240&wkst=1&width=1246
+//	  → {"bucket":"day","from":…,"to":…,"dropped":0,"buckets":[{"t":…,"clean":…,"low":…,
 //	     "medium":…,"high":…,"critical":…,"total":…,"ids":[…]}]}
 //
 // `width` is the canvas width in CSS pixels. With it, and no explicit
 // bucket, the server picks the finest bucket whose columns all fit
 // (design spec §9: a column is at least 3 px plus a 2 px gap), so a long
-// "All" never clips its newest days off the right edge. When not even
-// weeks fit, the window keeps its newest end and drops the oldest weeks.
+// "All" never clips its newest days off the right edge: days, then weeks,
+// then months (task 9.4). When not even months fit, the window keeps its
+// newest end, drops the oldest months, and says how many submissions
+// that left out in `dropped`, so the canvas can say so too.
 
 const (
 	tlDayMs  = 86_400_000
@@ -78,16 +80,17 @@ func (b *timelineBucket) add(id, severity string) {
 }
 
 type timelineResponse struct {
-	Bucket  string           `json:"bucket"` // "hour" | "day" | "week"
-	From    int64            `json:"from"`   // first bucket start (aligned)
-	To      int64            `json:"to"`     // last bucket start (aligned)
+	Bucket  string           `json:"bucket"`  // "hour" | "day" | "week" | "month"
+	From    int64            `json:"from"`    // first bucket start (aligned)
+	To      int64            `json:"to"`      // last bucket start (aligned)
+	Dropped int              `json:"dropped"` // submissions older than the window, left out because not even months fit (9.4)
 	Buckets []timelineBucket `json:"buckets"`
 }
 
 // bucketer maps an instant to the start of its local bucket.
 type bucketer struct {
-	name string // "hour" | "day" | "week"
-	size int64  // ms; a week is a fixed seven days in a fixed-offset zone
+	name string // "hour" | "day" | "week" | "month"
+	size int64  // ms; a week is a fixed seven days in a fixed-offset zone; 0 for months, which vary
 	tz   int64  // ms east of UTC
 	wkst int64  // first weekday of a week, 0 = Sunday
 }
@@ -99,6 +102,8 @@ func newBucketer(name string, tz, wkst int64) bucketer {
 		b.size = tlHourMs
 	case "week":
 		b.size = tlWeekMs
+	case "month":
+		b.size = 0
 	default:
 		b.name, b.size = "day", tlDayMs
 	}
@@ -106,15 +111,57 @@ func newBucketer(name string, tz, wkst int64) bucketer {
 }
 
 func (b bucketer) key(ms int64) int64 {
-	if b.name == "week" {
+	switch b.name {
+	case "week":
 		return weekKey(ms, b.tz, b.wkst)
+	case "month":
+		return monthKey(ms, b.tz)
 	}
 	return bucketKey(ms, b.size, b.tz)
 }
 
+// next is the start of the bucket after the one starting at k.
+func (b bucketer) next(k int64) int64 {
+	if b.name == "month" {
+		return monthShift(k, b.tz, 1)
+	}
+	return k + b.size
+}
+
+// back is the start of the bucket n buckets before the one starting at k.
+func (b bucketer) back(k, n int64) int64 {
+	if b.name == "month" {
+		return monthShift(k, b.tz, -int(n))
+	}
+	return k - n*b.size
+}
+
 // columns is how many buckets the window [from, to] draws.
 func (b bucketer) columns(from, to int64) int64 {
+	if b.name == "month" {
+		a, z := localTime(b.key(from), b.tz), localTime(b.key(to), b.tz)
+		return int64((z.Year()-a.Year())*12+int(z.Month())-int(a.Month())) + 1
+	}
 	return (b.key(to)-b.key(from))/b.size + 1
+}
+
+// localTime is the instant ms read in the fixed offset tz, as a UTC
+// time.Time whose calendar fields are the local ones.
+func localTime(ms, tz int64) time.Time {
+	return time.UnixMilli(ms + tz).UTC()
+}
+
+// monthKey is the UTC millisecond of the start of the local month that
+// contains ms.
+func monthKey(ms, tz int64) int64 {
+	t := localTime(ms, tz)
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC).UnixMilli() - tz
+}
+
+// monthShift moves a month start by n months (n may be negative).
+func monthShift(k, tz int64, n int) int64 {
+	t := localTime(k, tz)
+	return time.Date(t.Year(), t.Month()+time.Month(n), 1, 0, 0, 0, 0, time.UTC).UnixMilli() - tz
 }
 
 // tlCapacity is how many columns fit a canvas width px wide, 0 when the
@@ -175,16 +222,20 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 		from = to - (tlMinFitDays-1)*tlDayMs
 	}
 
-	bk, from := chooseBucket(q.Get("bucket"), from, to, open, capacity, tz, wkst)
+	bk, from, clamped := chooseBucket(q.Get("bucket"), from, to, open, capacity, tz, wkst)
 
 	fromKey := bk.key(from)
 	toKey := bk.key(to)
 	byKey := map[int64]*timelineBucket{}
+	dropped := 0
 	for i := range rows {
 		row := &rows[i]
 		switch mode {
 		case "upload":
 			k := bk.key(row.UploadedAt)
+			if k < fromKey && clamped {
+				dropped++ // a submission the window had to leave out (9.4)
+			}
 			if k < fromKey || k > toKey {
 				continue
 			}
@@ -195,8 +246,11 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 			}
 			start := bk.key(row.ContentStart)
 			end := bk.key(row.ContentEnd)
+			if end < fromKey && clamped {
+				dropped++
+			}
 			n := 0
-			for k := start; k <= end && n < tlMaxBucketsPerRow; k += bk.size {
+			for k := start; k <= end && n < tlMaxBucketsPerRow; k = bk.next(k) {
 				n++
 				if k < fromKey || k > toKey {
 					continue
@@ -206,7 +260,7 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	resp := timelineResponse{Bucket: bk.name, From: fromKey, To: toKey, Buckets: make([]timelineBucket, 0, len(byKey))}
+	resp := timelineResponse{Bucket: bk.name, From: fromKey, To: toKey, Dropped: dropped, Buckets: make([]timelineBucket, 0, len(byKey))}
 	for _, b := range byKey {
 		resp.Buckets = append(resp.Buckets, *b)
 	}
@@ -215,35 +269,37 @@ func (s *Server) apiTimeline(w http.ResponseWriter, r *http.Request) {
 }
 
 // chooseBucket picks the bucket size for the window and returns it with
-// the window's (possibly clamped) start. An explicit hour/day/week is
-// honoured. Otherwise: hour for a chosen window of three days or less
-// (§12), day, then week — the first whose columns fit capacity. When not
-// even weeks fit, the start moves forward so the newest week is still
-// drawn (the oldest are the ones that fall off). "All" (open) never
-// starts at hours: its columns are days or longer, dated on the axis.
-func chooseBucket(explicit string, from, to int64, open bool, capacity, tz, wkst int64) (bucketer, int64) {
+// the window's start, clamped forward when the coarsest bucket still
+// overflows (the third result says so). An explicit hour/day/week/month
+// is honoured. Otherwise: hour for a chosen window of three days or less
+// (§12), day, week, then month (9.4) — the first whose columns fit
+// capacity. When not even months fit, the start moves forward so the
+// newest month is still drawn (the oldest are the ones that fall off,
+// and the response counts what they held). "All" (open) never starts at
+// hours: its columns are days or longer, dated on the axis.
+func chooseBucket(explicit string, from, to int64, open bool, capacity, tz, wkst int64) (bucketer, int64, bool) {
 	var names []string
 	switch explicit {
-	case "hour", "day", "week":
+	case "hour", "day", "week", "month":
 		names = []string{explicit}
 	default:
 		if !open && to-from <= 3*tlDayMs {
 			names = append(names, "hour")
 		}
-		names = append(names, "day", "week")
+		names = append(names, "day", "week", "month")
 	}
 	var bk bucketer
 	for _, n := range names {
 		bk = newBucketer(n, tz, wkst)
 		if capacity == 0 || bk.columns(from, to) <= capacity {
-			return bk, from
+			return bk, from, false
 		}
 	}
 	// the coarsest still overflows: keep the newest capacity columns
-	if newest := bk.key(to) - (capacity-1)*bk.size; newest > from {
-		from = newest
+	if newest := bk.back(bk.key(to), capacity-1); newest > from {
+		return bk, newest, true
 	}
-	return bk, from
+	return bk, from, false
 }
 
 // weekKey is the UTC millisecond of the start of the local week (first
