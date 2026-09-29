@@ -492,6 +492,17 @@ func (p *Pipeline) tryProcess(ctx context.Context, id string) bool {
 	}
 	status := "ready"
 	if err := p.process(ctx, id); err != nil {
+		if ctx.Err() != nil {
+			// shutdown cancelled the worker under this parse: the row stays
+			// 'parsing' for RequeueInterrupted at the next start, with its
+			// attempt counted, so a file that stops the process every time
+			// still ends failed after MaxParseAttempts (task 9.1)
+			slog.Info("parse interrupted by shutdown; it resumes at the next start", "id", id)
+			if p.onDone != nil {
+				p.onDone(id, "interrupted")
+			}
+			return true
+		}
 		status = "failed"
 		if serr := p.DB.SetParseStatus(context.WithoutCancel(ctx), id, "failed", err.Error()); serr != nil {
 			slog.Error("record failure", "id", id, "err", serr)
@@ -512,9 +523,10 @@ func (p *Pipeline) process(ctx context.Context, id string) (err error) {
 			slog.Error("parser panic", "id", id, "panic", r, "stack", string(debug.Stack()))
 			err = sentence("The parser crashed on this file. The server log has the details; please report it.", fmt.Errorf("panic: %v", r))
 		}
-		if err != nil {
+		if err != nil && ctx.Err() == nil {
 			// one line per failed parse: the sentence the admin reads and
-			// the raw error behind it (task 8.10)
+			// the raw error behind it (task 8.10); a parse the shutdown
+			// interrupted is not a failure and tryProcess says so
 			slog.Warn("parse failed", "id", id, "name", name, "reason", err.Error(), "err", Cause(err))
 		}
 	}()
