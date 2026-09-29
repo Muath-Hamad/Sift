@@ -130,6 +130,17 @@ export class Viewer {
     this.body.appendChild(el("div", "viewer-notice", text));
   }
 
+  // a filter set that leaves no entry says so, the way search says "No
+  // matches", with the way out beside it (task 9.10, N16)
+  emptyFilters() {
+    this.notice("No entries match these filters. ");
+    this.root.setAttribute("aria-rowcount", "0");
+    const clear = el("button", "btn btn-quiet btn-sm", "Clear filters"); clear.type = "button";
+    clear.addEventListener("click", () => this.clearFilters());
+    this.body.firstChild.dataset.emptyFilters = "1";
+    this.body.firstChild.appendChild(clear);
+  }
+
   // ---------- URL state ----------
   readURL() {
     const p = new URLSearchParams(location.search);
@@ -484,6 +495,13 @@ export class Viewer {
     // with no page yet but a known total (a jump that ran ahead of the
     // first page) the spacers are still sized and the pages requested
     if (!this.pages.size && !this.matched) return;
+    if (!this.matched && this.total > 0) {
+      // the notice stays put across renders: rebuilt on every scroll or
+      // resize tick, its button would be replaced between mousedown and
+      // mouseup and the click would land on nothing
+      if (!this.body.querySelector("[data-empty-filters]")) this.emptyFilters();
+      return;
+    }
     const viewH = this.root.clientHeight;
     const scrollTop = this.root.scrollTop;
     const totalRows = this.matched + [...this.expanded.values()].reduce((a, l) => a + l.length, 0);

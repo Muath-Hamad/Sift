@@ -185,3 +185,24 @@ func TestControlsReachableOnANarrowWindow(t *testing.T) {
 		}
 	}
 }
+
+// TestFiltersThatHideEverythingSaySo (task 9.10, N16): a filter set that
+// leaves no entry showed an empty grid under "0 of 340 entries"; it now
+// says so, the way search says "No matches", with Clear filters beside it.
+func TestFiltersThatHideEverythingSaySo(t *testing.T) {
+	s := newSession(t)
+	id := s.readyMock(t)
+	s.run(t, "opening the viewer filtered to a tag nothing carries", chromedp.Navigate(s.URL+"/submissions/"+id+"?tags=NoSuchTag"))
+	s.waitSelector(t, "the log viewer", "#viewer")
+	s.waitText(t, "the count", entryCount, "0 of 340 entries")
+	s.waitText(t, "the empty-filter sentence", `document.querySelector("#viewer .viewer-notice")?.firstChild?.textContent.trim() ?? ""`, "No entries match these filters.")
+	if got := s.str(t, `document.querySelector("#viewer").getAttribute("aria-rowcount")`); got != "0" {
+		t.Errorf("aria-rowcount = %q while nothing matches, want 0", got)
+	}
+	s.click(t, "Clear filters", "#viewer .viewer-notice button")
+	s.waitText(t, "the count after clearing", entryCount, "340 entries")
+	s.waitFor(t, "the rows to come back", `document.querySelectorAll("#viewer .rows .row[data-n]").length > 0 && !document.querySelector("#viewer .viewer-notice")`)
+	if got := s.str(t, `new URL(location.href).searchParams.get("tags") ?? ""`); got != "" {
+		t.Errorf("the URL still carries tags=%q after Clear filters", got)
+	}
+}

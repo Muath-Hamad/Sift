@@ -80,6 +80,10 @@ func TestTooManyLogsInOneZipIsRefused(t *testing.T) {
 	if rc.Err == nil || rc.Err.Error() != ErrTooManyLogs.Error() {
 		t.Errorf("receipt = %+v", rc)
 	}
+	// one limit in the sentence, the one that was crossed (task 9.10, N22)
+	if want := "Zip contains more than 16 logs, which is more than one report holds. Upload each report on its own."; ErrTooManyLogs.Error() != want {
+		t.Errorf("the sentence = %q, want %q", ErrTooManyLogs, want)
+	}
 }
 
 func mustOpen(t *testing.T, p string) *os.File {

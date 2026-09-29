@@ -109,7 +109,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("SIFT_ADMIN_PASSWORD is not set; Sift refuses to start without an admin password")
 	}
 	if rest, ok := strings.CutPrefix(c.AdminPassword, "bcrypt:"); ok && !strings.HasPrefix(rest, "$2") {
-		return Config{}, fmt.Errorf("SIFT_ADMIN_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…)")
+		return Config{}, fmt.Errorf("SIFT_ADMIN_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…). In .env, put the whole value in single quotes: unquoted, the $ signs in a hash are expanded away")
 	}
 
 	if v := getenv("SIFT_VIEWER_ACCESS"); v != "" {
@@ -128,7 +128,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD is set but SIFT_VIEWER_ACCESS is %s; set it to password to use it", c.ViewerAccess)
 	}
 	if rest, ok := strings.CutPrefix(c.ViewerPassword, "bcrypt:"); ok && !strings.HasPrefix(rest, "$2") {
-		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…)")
+		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD starts with bcrypt: but what follows is not a bcrypt hash (expected $2a$… or $2b$…). In .env, put the whole value in single quotes: unquoted, the $ signs in a hash are expanded away")
 	}
 	if c.ViewerPassword != "" && samePassword(c.ViewerPassword, c.AdminPassword) {
 		return Config{}, fmt.Errorf("SIFT_VIEWER_PASSWORD must differ from SIFT_ADMIN_PASSWORD, or every viewer is the admin")

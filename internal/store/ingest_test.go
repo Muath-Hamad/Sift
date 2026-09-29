@@ -62,18 +62,18 @@ func TestIngestLifecycle(t *testing.T) {
 	}
 
 	rep := &parse.Report{
-		Platform: parse.Android,
-		Sections: []parse.RawSection{{Ordinal: 0, Title: "SYSINFO", Body: "Time : 1"}, {Ordinal: 1, Title: "BLOCKED THREADS", Body: "None"}},
-		KV:       []parse.KV{{Section: "SYSINFO", Key: "Model", Value: "Pixel 4a"}, {Section: "SYSINFO", Key: "Model", Value: "Pixel 4a again"}},
-		Threads:  []parse.Thread{{ID: 1, Name: "main"}},
-		Metrics:  []parse.Metric{{Event: "e", Count: 2, P50: 1, P90: 2, P99: 3}, {Event: "e", Split: "s", P50: 1}},
-		Jobs:     []parse.Job{{ID: "JOB::1", FactoryKey: "F", IsRunning: true}},
-		Constraints: []parse.JobConstraint{{JobID: "JOB::1", FactoryKey: "NetworkConstraint"}},
+		Platform:     parse.Android,
+		Sections:     []parse.RawSection{{Ordinal: 0, Title: "SYSINFO", Body: "Time : 1"}, {Ordinal: 1, Title: "BLOCKED THREADS", Body: "None"}},
+		KV:           []parse.KV{{Section: "SYSINFO", Key: "Model", Value: "Pixel 4a"}, {Section: "SYSINFO", Key: "Model", Value: "Pixel 4a again"}},
+		Threads:      []parse.Thread{{ID: 1, Name: "main"}},
+		Metrics:      []parse.Metric{{Event: "e", Count: 2, P50: 1, P90: 2, P99: 3}, {Event: "e", Split: "s", P50: 1}},
+		Jobs:         []parse.Job{{ID: "JOB::1", FactoryKey: "F", IsRunning: true}},
+		Constraints:  []parse.JobConstraint{{JobID: "JOB::1", FactoryKey: "NetworkConstraint"}},
 		Dependencies: []parse.JobDependency{{JobID: "JOB::1", DependsOn: "JOB::0"}},
 		PowerHistory: []parse.PowerEvent{{At: 5, Event: "x"}},
-		Warnings: []parse.Warning{{Section: "SYSINFO", Line: 3, Reason: "bad"}},
-		Flags:    []string{"logcat_missing"},
-		Fields:   parse.Fields{SysinfoTime: 99, Manufacturer: "Google", Model: "Pixel 4a", OSVersion: "11", AppVersion: "5.24.7", AppVersionCode: 927, DaysInstalled: 87},
+		Warnings:     []parse.Warning{{Section: "SYSINFO", Line: 3, Reason: "bad"}},
+		Flags:        []string{"logcat_missing"},
+		Fields:       parse.Fields{SysinfoTime: 99, Manufacturer: "Google", Model: "Pixel 4a", OSVersion: "11", AppVersion: "5.24.7", AppVersionCode: 927, DaysInstalled: 87},
 		UTCOffsetMin: -240, ContentStart: 100, ContentEnd: 200, LineCount: 392, EntryCount: 47,
 	}
 	if err := db.StoreReport(ctx, "01A", rep); err != nil {
@@ -217,6 +217,10 @@ func TestInterruptedAttemptsAreCounted(t *testing.T) {
 	if attempts("01A") != 2 {
 		t.Errorf("01A attempts = %d, want 2", attempts("01A"))
 	}
+	// the first pass got as far as storing its report before the stop
+	if _, err := db.w.ExecContext(ctx, `UPDATE submissions SET line_count = 500, entry_count = 400, crash_count = 1, worst_severity = 'critical' WHERE id = '01A'`); err != nil {
+		t.Fatal(err)
+	}
 	ids, err := db.FailInterrupted(ctx, 2, "gave up.")
 	if err != nil || len(ids) != 1 || ids[0] != "01A" {
 		t.Fatalf("FailInterrupted = %v %v", ids, err)
@@ -224,6 +228,9 @@ func TestInterruptedAttemptsAreCounted(t *testing.T) {
 	s, _ := db.GetSubmission(ctx, "01A")
 	if s.ParseStatus != "failed" || s.ParseError != "gave up." || attempts("01A") != 0 {
 		t.Errorf("01A = %q %q, %d attempts", s.ParseStatus, s.ParseError, attempts("01A"))
+	}
+	if s.LineCount != 0 || s.EntryCount != 0 || s.CrashCount != 0 || s.WorstSeverity != "" {
+		t.Errorf("a failed row keeps figures from the interrupted parse: %d lines, %d entries, %d crashes, worst %q (task 9.10, N23)", s.LineCount, s.EntryCount, s.CrashCount, s.WorstSeverity)
 	}
 
 	// a finished parse starts the count again

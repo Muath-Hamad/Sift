@@ -30,9 +30,11 @@ func Cause(err error) string {
 	if err == nil {
 		return ""
 	}
+	// a sentence wrapped in a sentence (extract's damaged-zip error inside
+	// Receive's explain) still names the raw error underneath
 	var ue *UserError
-	if errors.As(err, &ue) && ue.Err != nil {
-		return ue.Err.Error()
+	for errors.As(err, &ue) && ue.Err != nil {
+		err = ue.Err
 	}
 	return err.Error()
 }

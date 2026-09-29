@@ -48,6 +48,11 @@ func TestPasswordPlainAndBcrypt(t *testing.T) {
 	if _, err := NewPassword("bcrypt:not-a-hash"); err == nil {
 		t.Error("invalid bcrypt hash accepted")
 	}
+	// a hash the shell cut short is the usual case; the sentence says why
+	// and what to do, not Go's "hashedSecret too short" (task 9.10, N22)
+	if _, err := NewPassword("bcrypt:$2a$10$short"); err == nil || !strings.Contains(err.Error(), "single quotes") || strings.Contains(err.Error(), "hashedSecret") {
+		t.Errorf("a short hash = %v, want the quoting hint", err)
+	}
 	if _, err := NewPassword(""); err == nil {
 		t.Error("empty password accepted")
 	}

@@ -410,6 +410,9 @@ Keyboard: `j`/`k` or arrows move the cursor row; `]`/`[` next/previous event; `E
 | No events | "No problems detected." (viewer events panel) |
 | All events dismissed | "2 dismissed events hidden — Show" |
 | Search no match | "No matches" (never "0 results found") |
+| Filters hide every entry | "No entries match these filters. — Clear filters" in the grid, the count still "0 of 340 entries" |
+| Upload rejected (damaged) | "Could not extract the log: the file is damaged or incomplete. Export the report again and upload it." — a zip or gzip cut short |
+| Parse interrupted twice | "Parsing this log was interrupted twice by the service stopping, so Sift set it aside. Retry to parse it once more; …" + Retry — never blames the log |
 | Search hidden by filter | "3 matches, 1 hidden by filters — Show all" |
 | Rescan running | "Rescanning 41 submissions… 12 done" |
 | Rules saved | "Saved. Apply to existing submissions to update past reports." |

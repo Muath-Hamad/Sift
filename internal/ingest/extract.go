@@ -34,7 +34,7 @@ var (
 	ErrNoLogInZip   = errors.New("Zip contains no debug log.")
 	ErrMultipleLogs = errors.New("Zip contains more than one log.")
 	ErrUnsafePath   = errors.New("Zip contains an unsafe path; refusing to read it.")
-	ErrTooManyLogs  = fmt.Errorf("Zip contains more than %d logs; a report holds at most five. Upload each report on its own.", MaxLogMembers)
+	ErrTooManyLogs  = fmt.Errorf("Zip contains more than %d logs, which is more than one report holds. Upload each report on its own.", MaxLogMembers)
 )
 
 // MaxLogMembers caps the logs one zip may hold (task 8.12, n40). An iOS
@@ -189,7 +189,10 @@ func extractGzip(p string, f *os.File, compressed int64, reg *parse.Registry, li
 func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result, error) {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
-		return nil, ErrNotLog
+		// the magic bytes said zip, so this is a zip that cannot be read
+		// — cut short in transfer, most often — not a file of another
+		// kind (task 9.10, N17)
+		return nil, sentence(msgDamaged, err)
 	}
 	// zr stays open for the members; closed on error or by Result.Close.
 

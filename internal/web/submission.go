@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Muath-Hamad/sift/internal/auth"
@@ -155,6 +157,7 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 		}
 		p.ThreadOptions = append(p.ThreadOptions, threadOption{Value: threadFilterValue(t.TID, t.Name), Label: label})
 	}
+	sort.SliceStable(p.ThreadOptions, func(i, j int) bool { return threadRank(p.ThreadOptions[i]) < threadRank(p.ThreadOptions[j]) })
 	// the logs a zip carried (task 2i.7); one log is the file itself
 	logs, err := db.LogsFor(ctx, id)
 	if err != nil {
@@ -421,8 +424,30 @@ type threadOption struct {
 // parse.MainThreadID, not as its tid; every other thread goes by its id
 // (8.15).
 func threadFilterValue(tid int64, name string) string {
-	if name == "main" {
-		return "main"
+	if name == "main" || uint32(tid)&(1<<31) != 0 {
+		// a named process (iOS: main, NSE, SAE) goes by its name — the
+		// sidecar keys it by parse.ThreadID's hash of that name, and the
+		// filter hashes it the same way — so the URL reads ?thread=NSE,
+		// not a number nobody can read (task 9.10, N18)
+		return name
 	}
 	return fmt.Sprint(tid)
+}
+
+// threadRank orders the Thread filter's options: main first, then the
+// iOS processes in the anatomy's order (NSE, SAE), then any other named
+// thread; numbered threads keep their tid order after them.
+func threadRank(o threadOption) int {
+	switch o.Value {
+	case "main":
+		return 0
+	case "NSE":
+		return 1
+	case "SAE":
+		return 2
+	}
+	if _, err := strconv.ParseInt(o.Value, 10, 64); err != nil {
+		return 3
+	}
+	return 4
 }

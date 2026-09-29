@@ -191,8 +191,9 @@ func (p *Pipeline) VerifyIndexes(ctx context.Context) (checked, rebuilt int, err
 const MaxParseAttempts = 2
 
 // msgCrashLoop is the sentence a submission gets when it was being parsed
-// every time the service stopped.
-const msgCrashLoop = "Parsing this log stopped the service twice, so Sift gave up on it. The file may be malformed or too large to parse; the server log has the details. Retry to try once more."
+// every time the service stopped. It does not blame the log: an operator
+// stopping the service twice mid-parse reads the same (task 9.10, N23).
+const msgCrashLoop = "Parsing this log was interrupted twice by the service stopping, so Sift set it aside. Retry to parse it once more; if the service stops during the parse again, the server log says why."
 
 // Stop lets running jobs finish (bounded by ctx) and returns.
 func (p *Pipeline) Stop(ctx context.Context) {
