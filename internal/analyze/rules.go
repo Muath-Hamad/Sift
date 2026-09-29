@@ -38,6 +38,7 @@ func Rank(sev string) int {
 type Compiled struct {
 	store.Rule
 	tag, msg *regexp.Regexp
+	except   *regexp.Regexp // messages the rule never fires on (10.4)
 }
 
 // Compile validates a rule and compiles its patterns. The error is a
@@ -79,6 +80,13 @@ func Compile(r store.Rule) (*Compiled, error) {
 			return nil, patternError("Message pattern", err, r.MsgRegex)
 		}
 		c.msg = re
+	}
+	if r.MsgExcludeRegex != "" {
+		re, err := regexp.Compile(r.MsgExcludeRegex)
+		if err != nil {
+			return nil, patternError("Except pattern", err, r.MsgExcludeRegex)
+		}
+		c.except = re
 	}
 	return c, nil
 }
@@ -171,12 +179,15 @@ func (c *Compiled) matches(en *parse.Entry) bool {
 	if c.tag != nil && !c.tag.MatchString(en.Tag) {
 		return false
 	}
-	if c.msg != nil {
+	if c.msg != nil || c.except != nil {
 		text := en.Msg
 		if c.MatchContinuations {
 			text = folded(en)
 		}
-		if !c.msg.MatchString(text) {
+		if c.msg != nil && !c.msg.MatchString(text) {
+			return false
+		}
+		if c.except != nil && c.except.MatchString(text) {
 			return false
 		}
 	}
@@ -222,6 +233,9 @@ func (c *Compiled) MatchSection(title, body string) bool {
 		return false
 	}
 	body = strings.TrimSpace(body)
+	if c.except != nil && c.except.MatchString(body) {
+		return false
+	}
 	if c.msg != nil {
 		return c.msg.MatchString(body)
 	}
@@ -250,7 +264,7 @@ func Builtins() []store.Rule {
 		{Name: "ANR", Kind: "anr", Scope: "logcat", Platform: android, MsgRegex: "ANR in ", Severity: "critical"},
 		{Name: "Blocked threads", Kind: "blocked", Scope: "section", Platform: android, TagRegex: "BLOCKED THREADS", Severity: "high"},
 		{Name: "Exception with stack", Kind: "exception", Scope: "logger", HasStack: &yes, Severity: "high"},
-		{Name: "Error line", Kind: "error", Scope: "both", LevelIn: "E", HasStack: &no, Severity: "medium"},
+		{Name: "Error line", Kind: "error", Scope: "both", LevelIn: "E", HasStack: &no, MsgExcludeRegex: androidSystemNoise, Severity: "medium"},
 		{Name: "Job failed", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "JobRunner", MsgRegex: "Job failed", Severity: "low"},
 		{Name: "Job permanently failed", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "JobRunner", MsgRegex: "Job failed with a permanent", Severity: "medium"},
 		{Name: "WebSocket disconnect storm", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "SignalWebSocket", MsgRegex: "Disconnected", MinCount: 10, Severity: "low"},
@@ -278,6 +292,17 @@ func Builtins() []store.Rule {
 	}
 	return rules
 }
+
+// androidSystemNoise is what Android and its libraries write at E inside
+// a healthy app's process, which the "Error line" built-in leaves alone
+// (task 10.4): one anchored message per line, with who writes it. It is a
+// list of messages and not of tags on purpose: ART logs the jdwp line
+// under the app's own process name, and under that name it also logs an
+// out-of-memory error that must still count.
+var androidSystemNoise = strings.Join([]string{
+	`^Not starting debugger since process cannot load the jdwp agent`, // ART, at every start of a build that is not debuggable
+	`^Unable to cancel authentication\. BiometricFragment not found`,  // androidx.biometric, a prompt closed before it showed
+}, "|")
 
 func has(set []string, v string) bool {
 	for _, s := range set {

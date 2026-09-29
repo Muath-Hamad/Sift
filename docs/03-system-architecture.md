@@ -310,7 +310,7 @@ Built-in rules are rows in `rules` with `builtin=1`, seeded at first start. They
 | 3 | ANR | anr | logcat | message contains `ANR in ` | critical |
 | 4 | Blocked threads | blocked | section | `BLOCKED THREADS` ≠ `None` | high |
 | 5 | Exception with stack | exception | logger | entry `has_stack` | high if level E, medium if W, low otherwise |
-| 6 | Error line | error | both | level `E` and not `has_stack` | medium |
+| 6 | Error line | error | both | level `E` and not `has_stack`, except the two messages Android writes at E in every healthy app: ART's `Not starting debugger since process cannot load the jdwp agent` and androidx.biometric's `Unable to cancel authentication. BiometricFragment not found` (`msg_exclude_regex`, task 10.4) | medium |
 | 7 | Job failed | rule | logger | tag `JobRunner` and message matches `Job failed` | low |
 | 8 | Job permanently failed | rule | logger | tag `JobRunner` and message matches `Job failed with a permanent` | medium |
 | 9 | WebSocket disconnect storm | rule | logger | tag `SignalWebSocket` and message contains `Disconnected` — event only if ≥ 10 occurrences in the file (threshold rule) | low |
@@ -324,7 +324,7 @@ Built-in rules are rows in `rules` with `builtin=1`, seeded at first start. They
 | 17 | Push registration failed | rule | logger | message starts `GCM reregistration failed` — the tag is the job's obfuscated class, so the message alone (task 10.1) | medium |
 | 18 | WebSocket reconnect churn | rule | logger | tag `IncomingMessageObserver` and message starts `Making websocket connection` — event only if ≥ 10 occurrences in the file (threshold rule; task 10.1) | low |
 
-Rows 1–4, 7–9 and 16–18 carry `platform='android'`; rows 10–15 carry `platform='ios'` (task 5.3i, shapes from `docs/reference/ios-debuglog-anatomy.md` §9–10 and the 5.21.0.54 source); rows 5 and 6 are platform-neutral and reach both. iOS has no row for native crashes, hangs or watchdog kills, which leave nothing in the log, and an iOS crash entry also satisfies row 5, so it is reported once as a crash and once as an exception (§8.3). Seeding writes whichever built-ins are missing by name, so a release that adds rows reaches an existing install at its next start.
+Rows 1–4, 7–9 and 16–18 carry `platform='android'`; rows 10–15 carry `platform='ios'` (task 5.3i, shapes from `docs/reference/ios-debuglog-anatomy.md` §9–10 and the 5.21.0.54 source); rows 5 and 6 are platform-neutral and reach both. iOS has no row for native crashes, hangs or watchdog kills, which leave nothing in the log, and an iOS crash entry also satisfies row 5, so it is reported once as a crash and once as an exception (§8.3). Seeding writes whichever built-ins are missing by name and brings those already there to the release's definition, leaving on or off as the admin set it, so a release that adds or changes rows reaches an existing install at its next start (task 10.4); the log names a changed built-in, and *Rescan all* applies it to the reports on file.
 
 Each event stores `line_start`, `line_end` (entry range), `signature_id`, `rule_id`, `severity`, `summary` (first 200 chars of the message), and `ts_ms`.
 
@@ -339,6 +339,7 @@ rule
   level_in    subset of V D I W E (empty = any)
   tag_regex   optional, anchored
   msg_regex   optional, RE2 syntax, unanchored
+  msg_exclude_regex  optional, RE2 syntax, unanchored: an entry whose message matches never fires the rule (task 10.4)
   has_stack   null | true | false
   min_count   default 1; threshold rules emit one event referencing the first occurrence
   severity    critical | high | medium | low
@@ -346,7 +347,7 @@ rule
   builtin     bool
 ```
 
-Rules compile at load and on change; an invalid regex is rejected at save time with the compiler's message. Evaluation is per entry: all enabled rules whose scope includes the entry's section and whose predicates all pass emit an event. One entry can produce multiple events (e.g. exception + job failed). Rule matching uses the entry's first line for `msg_regex` unless `match_continuations=true`, in which case the folded text is used.
+Rules compile at load and on change; an invalid regex is rejected at save time with the compiler's message. Evaluation is per entry: all enabled rules whose scope includes the entry's section and whose predicates all pass emit an event. One entry can produce multiple events (e.g. exception + job failed). Rule matching uses the entry's first line for `msg_regex` and `msg_exclude_regex` unless `match_continuations=true`, in which case the folded text is used; a section rule tests both against the section's body.
 
 ### 8.4 Rescan
 
@@ -516,6 +517,7 @@ CREATE TABLE rules (
   scope       TEXT NOT NULL,
   level_in    TEXT NOT NULL DEFAULT '',       -- e.g. "WE"
   tag_regex   TEXT, msg_regex TEXT,
+  msg_exclude_regex TEXT,                      -- migration 0010: messages the rule never fires on
   has_stack   INTEGER,                         -- NULL|0|1
   match_continuations INTEGER NOT NULL DEFAULT 0,
   min_count   INTEGER NOT NULL DEFAULT 1,

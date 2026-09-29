@@ -67,19 +67,21 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 		return ""
 	}
 
-	const events = 12 // six of 5.3 and the six 10.1's rules add (lines 743–754)
+	const events = 10 // four of 5.3 left after 10.4, and the six 10.1's rules add (lines 743–754)
 	if n := rows(); n != events {
 		t.Fatalf("the mock produced %d events, want %d", n, events)
 	}
 
-	// The tab lists all six, each with a line link and a Dismiss button.
+	// The tab lists all ten, each with a line link and a Dismiss button;
+	// the two LOGCAT lines Android writes itself (467, 609) are not among
+	// them since 10.4.
 	first := tab("")
 	if got := countRows(first); got != events {
 		t.Fatalf("the events tab lists %d events, want %d:\n%s", got, events, first)
 	}
 	for _, want := range []string{
 		`data-fragment="events-list"`,
-		`data-line="924"`, `data-line="935"`, `data-line="467"`,
+		`data-line="924"`, `data-line="935"`, `data-line="744"`,
 		`>line 924</button>`,
 		`rule “Job failed”`,
 		`name="note"`,
@@ -89,6 +91,9 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 		if !strings.Contains(first, want) {
 			t.Errorf("the events tab lacks %q", want)
 		}
+	}
+	if strings.Contains(first, `data-line="467"`) || strings.Contains(first, `data-line="609"`) {
+		t.Error("the events tab still lists Android's own start-up noise")
 	}
 	if strings.Contains(first, ` style="`) {
 		t.Error("inline style attribute present; CSP default-src 'self' blocks them")
@@ -119,7 +124,7 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if trig := res.Header.Get("HX-Trigger"); !strings.Contains(trig, "submission-updated") {
 		t.Errorf("HX-Trigger = %q, want submission-updated", trig)
 	} else {
-		for _, want := range []string{`"hidden_dismissed":1`, `"default_count":11`, `"shown":false`, fmt.Sprintf(`"event":%d`, jobFailed)} {
+		for _, want := range []string{`"hidden_dismissed":1`, `"default_count":9`, `"shown":false`, fmt.Sprintf(`"event":%d`, jobFailed)} {
 			if !strings.Contains(trig, want) {
 				t.Errorf("HX-Trigger = %q, want %s", trig, want)
 			}
@@ -129,8 +134,8 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if got := countRows(body); got != 0 {
 		t.Errorf("after dismissing, the answer holds %d rows, want none", got)
 	}
-	if !strings.Contains(body, `id="events-tab-total" hx-swap-oob="true">11<`) {
-		t.Errorf("the list's own count was not refreshed to 11:\n%s", body)
+	if !strings.Contains(body, `id="events-tab-total" hx-swap-oob="true">9<`) {
+		t.Errorf("the list's own count was not refreshed to 9:\n%s", body)
 	}
 	if got := countRows(tab("")); got != events-1 {
 		t.Errorf("after dismissing, the tab lists %d events, want %d", got, events-1)
@@ -141,8 +146,8 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if strings.Contains(body, `data-line="935"`) {
 		t.Error("the dismissed event is still listed")
 	}
-	if !strings.Contains(body, `hx-swap-oob="innerHTML:#events-tab-button .count">11<`) {
-		t.Error("the tab strip's count was not refreshed to 11")
+	if !strings.Contains(body, `hx-swap-oob="innerHTML:#events-tab-button .count">9<`) {
+		t.Error("the tab strip's count was not refreshed to 9")
 	}
 
 	// It is gone from the viewer's gutter and from the tab strip too.
@@ -150,7 +155,7 @@ func TestEventsTabDismissAndMute(t *testing.T) {
 	if g := gutter(935); g != "[]" {
 		t.Errorf("the dismissed event is still in the gutter: %s", g)
 	}
-	if !strings.Contains(p, `Events <span class="count">11</span>`) {
+	if !strings.Contains(p, `Events <span class="count">9</span>`) {
 		t.Error("the tab strip still counts the dismissed event")
 	}
 	if n := rows(); n != events {

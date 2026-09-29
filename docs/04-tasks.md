@@ -578,7 +578,7 @@ The owner's next batch (2026-09-29): the shapes the real Android oracle shows an
 - [x] `tag → source name` learned per parse (two- and three-character names only, clashes dropped) and shown beside the tag in the viewer, the related-lines drawer, the analysis rows, the tags panel and the signature page. Signatures stay keyed on the tag (DECISIONS 2026-09-30).
 
 ### 10.4 Keep Android system noise in LOGCAT out of the worst-severity badge (SIF-119)
-- [ ] An **Ignore tags** regex on rules; the "Error line" built-in ignores the known system sources.
+- [x] An *Except messages* pattern on rules (migration 0010), in the editor and the Match column; the "Error line" built-in leaves Android's two known start-up messages alone, and built-ins take the release's definition at every start. A message list, not a tag list: ART logs the jdwp line under the app's own process name, as it logs an out-of-memory error.
 
 ### 10.5 Say in the header when a log spans an app update (SIF-120)
 - [ ] The versions a log's lines carry, stored; a header row with the update and a link to its first line.

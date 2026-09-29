@@ -76,7 +76,7 @@ func TestSettingsStorageAndRebuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if counts.Submissions != 1 || counts.Events != 12 || counts.Signatures == 0 || counts.BuiltinRules == 0 || counts.CustomRules != 0 {
+	if counts.Submissions != 1 || counts.Events != 10 || counts.Signatures == 0 || counts.BuiltinRules == 0 || counts.CustomRules != 0 {
 		t.Fatalf("counts = %+v", counts)
 	}
 

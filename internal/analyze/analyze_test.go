@@ -150,8 +150,9 @@ const (
 // three jobs that outlived their lifespan (743, 749, 753) with the push
 // registration failure each reports on its next line (744, 750, 754);
 // zero crashes, worst medium. The LOGCAT stream also carries two E lines
-// (the jdwp agent at 467, BiometricPromptCompat at 609), which §8.2's
-// error rule reports. Twelve events in all.
+// (the jdwp agent at 467, BiometricPromptCompat at 609) that Android
+// itself writes in a healthy app; since 10.4 the error rule leaves them
+// alone. Ten events in all.
 func TestMockEvents(t *testing.T) {
 	h := newHarness(t)
 	sub := h.ingest(t, "mock.txt", readFile(t, mockPath))
@@ -198,10 +199,10 @@ func TestMockEvents(t *testing.T) {
 			t.Errorf("the churn rule fired on two connections: %+v", e)
 		}
 	}
-	if len(k["error"]) != 2 || k["error"][0].Section != 1 || k["error"][0].LineStart != 467 || k["error"][1].LineStart != 609 {
-		t.Errorf("error events = %+v (want the two logcat E lines)", k["error"])
+	if len(k["error"]) != 0 {
+		t.Errorf("error events = %+v; the two logcat E lines are Android's own noise (10.4)", k["error"])
 	}
-	if sub.WorstSeverity != "medium" || sub.CrashCount != 0 || sub.ExceptionCount != 3 || sub.ErrorCount != 2 {
+	if sub.WorstSeverity != "medium" || sub.CrashCount != 0 || sub.ExceptionCount != 3 || sub.ErrorCount != 0 {
 		t.Errorf("counters: worst=%q crash=%d exc=%d err=%d", sub.WorstSeverity, sub.CrashCount, sub.ExceptionCount, sub.ErrorCount)
 	}
 	// the event's timestamp is the resolved instant of line 924 (13:02:30.485 +03:00)
@@ -639,8 +640,8 @@ func TestAndroidMockFiresNoIOSRule(t *testing.T) {
 	if n := h.count(t, `SELECT COUNT(*) FROM events e JOIN rules r ON r.id = e.rule_id WHERE e.submission_id = ? AND r.platform = 'ios'`, sub.ID); n != 0 {
 		t.Errorf("%d events from iOS rules on an Android log", n)
 	}
-	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 12 {
-		t.Errorf("android mock events = %d, want the 12 of TestMockEvents", n)
+	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 10 {
+		t.Errorf("android mock events = %d, want the 10 of TestMockEvents", n)
 	}
 }
 

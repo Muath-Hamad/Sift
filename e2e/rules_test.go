@@ -119,3 +119,44 @@ func rowActions(name string) string {
 		return [...row.querySelectorAll(".row-actions .btn")].map(b => b.textContent.trim()).join(",");
 	})()`
 }
+
+// TestRuleExceptFieldInTheEditor (task 10.4): the editor's "Except
+// messages" field refuses a pattern that does not compile under itself,
+// Save comes back once it is fixed, and the saved rule's Match column
+// names what it leaves alone.
+func TestRuleExceptFieldInTheEditor(t *testing.T) {
+	s := newSession(t)
+	s.login(t)
+	s.run(t, "opening the rules page", chromedp.Navigate(s.URL+"/rules"))
+	s.waitSelector(t, "the rules table", "#rules-list")
+	s.mustContain(t, "the Error line built-in", "except msg ^Not starting debugger since process cannot load the jdwp agent")
+
+	s.click(t, "opening a new rule", `.title-row .btn-primary`)
+	s.waitSelector(t, "the rule editor", "#rule-editor form")
+	s.run(t, "filling the editor in",
+		chromedp.SendKeys("#r-name", "Job failures", chromedp.ByID),
+		chromedp.SendKeys("#r-msg", `^Job failed`, chromedp.ByID),
+		chromedp.SendKeys("#r-except", `retryable(`, chromedp.ByID),
+	)
+	settled(t, s, "the editor before saving")
+	s.click(t, "saving a rule with a bad except pattern", `#rule-editor button[type="submit"]`)
+	s.waitSelector(t, "the except error", "#rule-editor .notice-error")
+	if msg := strings.TrimSpace(s.str(t, `document.querySelector("#r-except").parentElement.querySelector(".notice-error").textContent`)); !strings.HasPrefix(msg, "Except pattern: missing closing ) in") {
+		t.Errorf("the error under the except field reads %q", msg)
+	}
+	if got := s.str(t, `document.querySelector("#r-except").getAttribute("aria-invalid")`); got != "true" {
+		t.Errorf(`#r-except aria-invalid = %q, want "true"`, got)
+	}
+	s.mustContain(t, "the invalid editor", "Fix the except regex to save.")
+	stage(t, s.tab, "except-error")
+
+	s.run(t, "correcting the except pattern",
+		chromedp.Clear("#r-except", chromedp.ByID),
+		chromedp.SendKeys("#r-except", `retryable`, chromedp.ByID),
+	)
+	s.waitFor(t, "Save to come back", `!document.querySelector('#rule-editor button[type="submit"]').disabled`)
+	settled(t, s, "the re-validated editor")
+	s.click(t, "saving the corrected rule", `#rule-editor button[type="submit"]`)
+	s.waitSelector(t, "the saved notice", "#rules-pane .notice-ok")
+	s.mustContain(t, "the saved rule's Match column", "except msg retryable")
+}

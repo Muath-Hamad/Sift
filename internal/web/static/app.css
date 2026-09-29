@@ -684,3 +684,5 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
 /* 10.3: the name a report's stack frames give an obfuscated tag reads
    beside the tag, quieter than it */
 .tag-name { color: var(--fg-2); }
+/* 10.4: a field's one-line explanation under its input */
+.field > .hint { font: var(--t-sm) var(--font-ui); color: var(--fg-2); }

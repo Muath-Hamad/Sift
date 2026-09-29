@@ -73,13 +73,14 @@ type ruleForm struct {
 	Levels             []levelChip
 	TagRegex           string
 	MsgRegex           string
+	MsgExcludeRegex    string // messages the rule never fires on (10.4)
 	HasStack           string // "" any, "yes", "no"
 	MatchContinuations bool
 	MinCount           string // as typed, so a bad value comes back
 	Enabled            bool
 
 	Err   string // the sentence analyze.Validate gave, or a field's own
-	Field string // name | tag | msg | min | platform | "" for general
+	Field string // name | tag | msg | except | min | platform | "" for general
 	Hint  string // what to do about it, in the editor's action row
 
 	// Recheck is the URL the editor re-validates itself with while it is
@@ -246,6 +247,10 @@ func matchSummary(r store.Rule) string {
 	}
 	if r.Platform != "" {
 		p = append(p, r.Platform+" only")
+	}
+	// last: an except pattern can be long, and the cell truncates (10.4)
+	if r.MsgExcludeRegex != "" {
+		p = append(p, "except msg "+r.MsgExcludeRegex)
 	}
 	if len(p) == 0 {
 		return "every entry in scope"
@@ -434,7 +439,7 @@ func blankForm(csrf string) *ruleForm {
 func formFromRule(r store.Rule, csrf string) *ruleForm {
 	f := &ruleForm{
 		ID: r.ID, Name: r.Name, Kind: r.Kind, Scope: r.Scope, Platform: r.Platform,
-		Severity: r.Severity, TagRegex: r.TagRegex, MsgRegex: r.MsgRegex,
+		Severity: r.Severity, TagRegex: r.TagRegex, MsgRegex: r.MsgRegex, MsgExcludeRegex: r.MsgExcludeRegex,
 		MatchContinuations: r.MatchContinuations, MinCount: strconv.Itoa(max(r.MinCount, 1)),
 		Enabled: r.Enabled, CSRF: csrf,
 	}
@@ -458,7 +463,7 @@ func formFromValues(v url.Values, csrf string) *ruleForm {
 	f := &ruleForm{
 		Name: strings.TrimSpace(v.Get("name")), Kind: v.Get("kind"), Scope: v.Get("scope"),
 		Platform: v.Get("platform"), Severity: v.Get("severity"),
-		TagRegex: v.Get("tag_regex"), MsgRegex: v.Get("msg_regex"), HasStack: v.Get("has_stack"),
+		TagRegex: v.Get("tag_regex"), MsgRegex: v.Get("msg_regex"), MsgExcludeRegex: v.Get("msg_exclude_regex"), HasStack: v.Get("has_stack"),
 		MatchContinuations: v.Get("match_continuations") != "",
 		MinCount:           strings.TrimSpace(v.Get("min_count")),
 		Enabled:            v.Get("enabled") != "0",
@@ -510,7 +515,7 @@ func (f *ruleForm) fill() {
 func (f *ruleForm) rule() store.Rule {
 	r := store.Rule{
 		ID: f.ID, Name: f.Name, Kind: f.Kind, Scope: f.Scope, Platform: f.Platform,
-		TagRegex: f.TagRegex, MsgRegex: f.MsgRegex, Severity: f.Severity,
+		TagRegex: f.TagRegex, MsgRegex: f.MsgRegex, MsgExcludeRegex: f.MsgExcludeRegex, Severity: f.Severity,
 		MatchContinuations: f.MatchContinuations, Enabled: f.Enabled,
 	}
 	var lv strings.Builder
@@ -569,6 +574,8 @@ func fieldFor(msg string) string {
 		return "msg"
 	case strings.HasPrefix(msg, "Tag pattern:"):
 		return "tag"
+	case strings.HasPrefix(msg, "Except pattern:"):
+		return "except"
 	case strings.HasPrefix(msg, "Minimum count"):
 		return "min"
 	case strings.HasPrefix(msg, "Platform"):
@@ -581,6 +588,7 @@ var fieldHints = map[string]string{
 	"name":     "Give the rule a name to save.",
 	"tag":      "Fix the tag regex to save.",
 	"msg":      "Fix the message regex to save.",
+	"except":   "Fix the except regex to save.",
 	"min":      "Fix the minimum count to save.",
 	"platform": "Choose a platform to save.",
 }
