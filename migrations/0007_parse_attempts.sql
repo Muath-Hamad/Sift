@@ -1,4 +1,4 @@
--- 0006: count the parses a submission has started (task 8.11).
+-- 0007: count the parses a submission has started (task 8.11).
 --
 -- A worker claims a queued submission by setting it parsing; a process
 -- killed mid-parse leaves it parsing, and the next start requeues it. A

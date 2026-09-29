@@ -13,7 +13,7 @@ Measured 2026-09-08 on the owner's development Mac (Apple silicon, macOS 26.6, G
 | Timeline (1 000 submissions) | ≤ 50 ms | **1 ms** median in every shape: upload and content mode, all time, 90 days, 7 days by hour | `TestAnalysisPageBudget` on the `testdata/gen` dataset (1 000 submissions, 189 162 signatures, 198 537 occurrences) |
 | Analysis page | ≤ 300 ms | **138 ms** default (last 30 days), 189 ms all time, 191 ms by occurrences, 213 ms with muted shown, 98 ms filtered by version, 128 ms by device; signature page 4 ms | `TestAnalysisPageBudget` |
 | Idle RSS after 10 minutes | ≤ 30 MB | **21.8 MB** after 11 minutes serving nothing (fresh data dir, two workers) | `ps -o rss` on the running binary |
-| Image size | ≤ 20 MB | binary **13.6 MB** (static, `-s -w`) on the Mac. Measured 2026-09-19 (below): Linux binary **14,680,224 B**, image **17,051,862 B** (17.05 MB) — inside the budget | `make size` |
+| Image size | ≤ 20 MB | binary **13.6 MB** (static, `-s -w`) on the Mac. Measured 2026-09-19 (below): Linux binary **14,835,872 B**, image **17,207,510 B** (17.21 MB) — inside the budget | `make size` |
 | Upload of 100 × 3 MB zips | no per-file failure due to memory | not a timed budget; each upload streams to a temp file under the size cap and parses on the worker pool, and the 15 MB runs above show the per-file cost | — |
 
 ## Re-measured 2026-09-19 (v1 acceptance: the container, and Windows)
@@ -22,13 +22,28 @@ The acceptance screening ran the release image under Docker Desktop and the bina
 
 | Operation | Budget (§17) | Measured 2026-09-19 |
 |---|---|---|
-| Image size | ≤ 20 MB | **17,051,862 B** (17.05 MB, decimal); the Linux binary inside it **14,680,224 B** |
+| Image size | ≤ 20 MB | **17,207,510 B** (17.21 MB, decimal) on the Phase 8 build; the Linux binary inside it **14,835,872 B**, the native Windows exe 15,213,568 B. (The first screening measured 17,051,862 B and 14,680,224 B on the pre-Phase 8 build.) |
 | Idle RSS | ≤ 30 MB | **18.1 MB** |
 | Ingest a 15 MB log, upload → ready | ≤ 3 s | **1.5–1.8 s** |
 | Analysis page, 1,000 submissions | ≤ 300 ms | **191 ms** p95 |
-| In-file regex search, pathological pattern | ≤ 150 ms | **366 ms** worst case — a documented miss: Go's regexp is linear-time, so it never hangs, and ordinary queries stay ≤ 12 ms (`docs/DECISIONS.md`, 2026-09-19) |
+| In-file regex search, pathological pattern | ≤ 150 ms | **393 ms** p95, 398 ms max, re-measured quiet on the Phase 8 build (366 ms when first measured) — a documented miss: Go's regexp is linear-time, so it never hangs, and ordinary queries stay ≤ 12 ms (`docs/DECISIONS.md`, 2026-09-19) |
 
 `make size` prints bytes and decimal megabytes (1 MB = 1,000,000 bytes), the unit of the image budget; before 2026-09-19 it printed MiB labelled "MB".
+
+## Re-measured 2026-09-19 (acceptance round 2, quiet machine) and 2026-09-29
+
+Round 2 measured the Phase 8 build again with nothing else running:
+
+| Operation | Budget (§17) | Measured |
+|---|---|---|
+| Idle RSS | ≤ 30 MB | **19,968 kB** in the container after 40 min; **29,324 kB** native on Windows (near the budget — tracked as 9.8, SIF-107; the budget is read against the container). On the owner's Mac, 2026-09-29: 21,664 kB after a 16 MB parse and 3½ idle minutes |
+| Ingest a 15 MB log, upload → ready | ≤ 3 s | **1.68–1.71 s** Android, **1.86–1.99 s** iOS |
+| Viewer window (200 entries) | ≤ 30 ms | **≤ 7 ms** p95 |
+| Analysis page, 1,000 submissions | ≤ 300 ms | **≤ 184 ms** p95 (8.24 runs the tags query alongside the rest) |
+| Timeline, 1,000 submissions | ≤ 50 ms | **≤ 3.6 ms** p95 |
+| Image size, arm64 | ≤ 20 MB | **26,455,969 B** on an Apple-silicon Docker Desktop, binary 14,384,562 B (2026-09-29): the arm64 `distroless/static` base carries `tzdata` and `tzdata-legacy` layers (2.24 MB + 2.15 MB) the amd64 one does not. The budget is read against the amd64 container, the deployment target, which is 17.21 MB above |
+
+**Events are paged (8.19).** The figures in the first table were taken before the submission page and the viewer read events a window at a time. Before 8.19 the submission page carried every event twice and the viewer's data block a third time, and every lines-API window loaded them all for the gutter: the reference 15 MB iOS submission (99,923 entries, 8,461 events) was a **12.8 MB** page, and a 15 MB Android log with 100,000 events a **155 MB** page with **273–287 ms** windows. After 8.19 the same iOS page is **268,561 B**, the event-dense Android page **272,884 B**, and its 200-entry windows **3.0–4.0 ms** (8.2 ms filtered to W and E, 3.7 ms by line; the next-event query under 1 ms). Neither the page nor a window grows with the log's event count any more (`TestReferenceIOSSubmissionPageSize`, `TestEventDenseViewerBudget`).
 
 ## Reading the memory numbers
 
