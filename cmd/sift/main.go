@@ -31,6 +31,7 @@ var version = "dev"
 
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	reclaim := flag.Bool("reclaim", false, "reclaim the free space in the database and exit; stop the service first")
 	flag.Parse()
 
 	if *showVersion {
@@ -48,6 +49,13 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *reclaim {
+		if err := reclaimNow(ctx, cfg); err != nil {
+			fmt.Fprintln(os.Stderr, "sift:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(ctx, cfg, nil); err != nil {
 		fmt.Fprintln(os.Stderr, "sift:", err)
 		os.Exit(1)
@@ -90,13 +98,6 @@ func run(ctx context.Context, cfg config.Config, ready func(addr string)) error 
 	applied, err := db.Migrate(ctx)
 	if err != nil {
 		return fmt.Errorf("database migration failed: %v", err)
-	}
-	// deletes never shrink the file; reclaim the space once it is worth it
-	// (task 8.12, c11)
-	if ran, err := db.ReclaimSpace(ctx); err != nil {
-		slog.Warn("could not reclaim free space in the database", "err", err)
-	} else if ran {
-		slog.Info("reclaimed free space in the database")
 	}
 	ver, _ := db.Version(ctx)
 	slog.Info("database ready", "path", db.Path, "schema", ver, "migrations_applied", applied)
@@ -145,6 +146,23 @@ func run(ctx context.Context, cfg config.Config, ready func(addr string)) error 
 	errCh := make(chan error, 1)
 	go func() { errCh <- httpServer.Serve(ln) }()
 
+	// deletes never shrink the file; once it is worth it the space is
+	// reclaimed now, with the listener up, so /healthz and every read
+	// answer while the VACUUM runs and a health check never mistakes it
+	// for a start that failed (tasks 8.12 c11, 9.9). A shutdown interrupts
+	// it — VACUUM is atomic, and the next start tries again — and the
+	// database is closed only after it has let go.
+	reclaimCtx, stopReclaim := context.WithCancel(ctx)
+	reclaimed := make(chan struct{})
+	go func() {
+		defer close(reclaimed)
+		reclaimSpace(reclaimCtx, db)
+	}()
+	defer func() {
+		stopReclaim()
+		<-reclaimed
+	}()
+
 	select {
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -158,6 +176,44 @@ func run(ctx context.Context, cfg config.Config, ready func(addr string)) error 
 			slog.Warn("http shutdown", "err", err)
 		}
 		pipe.Stop(shutdownCtx)
+	}
+	return nil
+}
+
+// reclaimSpace is the startup reclaim: a variable so the boot test can
+// hold it open and prove the service answers meanwhile.
+var reclaimSpace = func(ctx context.Context, db *store.DB) {
+	_, err := db.ReclaimSpace(ctx)
+	switch {
+	case err == nil:
+	case errors.Is(err, store.ErrTooLargeToReclaim):
+		slog.Warn(err.Error()+"; stop the service and run `sift -reclaim` when a pause suits (README, Reclaim space)", "path", db.Path)
+	case ctx.Err() != nil:
+		slog.Info("the reclaim was interrupted by the shutdown; it runs again at the next start")
+	default:
+		slog.Warn("could not reclaim free space in the database", "err", err)
+	}
+}
+
+// reclaimNow is `sift -reclaim`: the VACUUM on request, whatever the
+// free-page count, for the database ReclaimSpace left to the operator.
+// The service must be stopped: its writes would wait on the lock and then
+// fail, and so might this.
+func reclaimNow(ctx context.Context, cfg config.Config) error {
+	dataDir, err := files.New(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	if err := dataDir.CheckWritable(); err != nil {
+		return err
+	}
+	db, err := store.Open(dataDir.DBPath())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.Reclaim(ctx); err != nil {
+		return fmt.Errorf("could not reclaim free space in %s: %v", db.Path, err)
 	}
 	return nil
 }

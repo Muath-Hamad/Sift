@@ -555,7 +555,7 @@ Acceptance: every box above is ticked by its issue, and the same four-stage acce
 - [x] The lines API sends a cut line with the parser's marker and the viewer says so; the native idle figure measured and recorded.
 
 ### 9.9 The startup VACUUM blocks the service silently (N14 · SIF-109)
-- [ ] A log line before the reclaim, `/healthz` answering throughout, a size bound above which the operator runs it.
+- [x] A log line before the reclaim, `/healthz` answering throughout, a size bound above which the operator runs it.
 
 ### 9.10 Copy and cosmetics (N16–N20, N22, N23 · SIF-110)
 - [ ] The empty-filter sentence, the truncated-zip sentence, thread names in the URL and in spec order, the pitch's rescan wording, the `time_unresolved` badge in words, the two refusal messages, neutral wording after an interrupted parse.

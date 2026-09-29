@@ -63,7 +63,7 @@ Dependency direction: `web → {ingest, analyze} → parse`. `ingest`, `analyze`
 4. Apply migrations in order from embedded `migrations/*.sql`; record in `schema_migrations`.
 5. Seed built-in rules if `rules` has no `builtin=1` rows (idempotent).
 6. Requeue any submission with `parse_status IN ('queued','parsing')` (crash recovery).
-7. Start worker pool. Start HTTP server. Handle SIGTERM: stop accepting, drain workers (≤ 30 s), close DB.
+7. Start worker pool. Start HTTP server. Then, with the listener up, reclaim free space in the database when a quarter of it (and at least 4 MB) is free pages and it is under 512 MB (`store.ReclaimSpace`, tasks 8.12 and 9.9): the log names the size before the VACUUM, reads go on through the read pool, writes wait; above the bound the log says so and `sift -reclaim` does it when the operator chooses. Handle SIGTERM: stop accepting, drain workers (≤ 30 s), interrupt a running reclaim, close DB.
 
 **Worker pool.** Unbuffered channel of submission ids; N goroutines. Each job: `parsing` → parse → write sidecar → analyze → `ready`, or `failed` with `parse_error`. A job holds at most one file's parse state in memory; entries are streamed to the sidecar writer and to the analyzer, not accumulated.
 
