@@ -12,7 +12,20 @@ const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const WEEK = 7 * DAY;
 const BODY = 142; // px available for bars: 160 canvas − 18 for x labels
-const SIZE = { hour: HOUR, day: DAY, week: WEEK };
+const MONTH = 30 * DAY; // a month's nominal width; real month starts come from nextT
+const SIZE = { hour: HOUR, day: DAY, week: WEEK, month: MONTH };
+
+// nextT is the start of the bucket after the one starting at t: a fixed
+// step for hours, days and weeks, the next calendar month for months
+// (9.4), in the browser's own zone like the server's keys.
+function nextT(t, bucket, dir = 1) {
+  if (bucket === "month") {
+    const d = new Date(t);
+    d.setMonth(d.getMonth() + dir);
+    return d.getTime();
+  }
+  return t + dir * (SIZE[bucket] || DAY);
+}
 const TIP_DELAY = 300; // ms before a column's tooltip shows (design spec §6)
 
 // weekStart is the weekday the viewer's locale begins a week on, 0 =
@@ -120,7 +133,10 @@ Timeline.prototype.render = function () {
     return;
   }
   const size = SIZE[d.bucket] || DAY;
+  const bucket = SIZE[d.bucket] ? d.bucket : "day";
   const byT = new Map(d.buckets.map((b) => [b.t, b]));
+  // a range that crosses a year is dated with it (9.4)
+  const multiYear = new Date(d.from).getFullYear() !== new Date(d.to).getFullYear();
   let max = 1;
   for (const b of d.buckets) max = Math.max(max, b.total);
 
@@ -131,13 +147,16 @@ Timeline.prototype.render = function () {
   this.root.appendChild(maxLine);
 
   // one column per bucket across the whole window, empties included, so
-  // the grid spacing is even
-  const count = Math.round((d.to - d.from) / size) + 1;
+  // the grid spacing is even; the starts are walked, since months vary
+  const starts = [];
+  for (let t = d.from, guard = 0; t <= d.to && guard < 5000; t = nextT(t, bucket), guard++) starts.push(t);
+  this.starts = starts;
+  const count = starts.length;
   const step = labelStep(count, this.root.clientWidth, size);
   const [sel0, sel1] = this.selection(size);
   this.cols = [];
   for (let i = 0; i < count; i++) {
-    const t = d.from + i * size;
+    const t = starts[i];
     const date = new Date(t);
     const monthStart = isMonthStart(date, size);
     const col = el("div", "tl-col" + (monthStart ? " month" : ""));
@@ -158,7 +177,7 @@ Timeline.prototype.render = function () {
       // overflows sideways (8.20)
       const edge = i === 0 ? " start" : i + step >= count ? " end" : "";
       // the first day label carries its month, so even a short axis is dated
-      const text = i === 0 && size === DAY ? fmtDay(date) : axisLabel(date, size);
+      const text = i === 0 && size === DAY ? (multiYear ? fmtDayYear(date) : fmtDay(date)) : axisLabel(date, size, multiYear, i === 0);
       col.appendChild(el("span", "x" + edge, text));
     }
     this.root.appendChild(col);
@@ -170,6 +189,10 @@ Timeline.prototype.render = function () {
   // an axis with no submissions still shows the sentence, centered (§9)
   if (!d.buckets.length) {
     this.root.appendChild(el("div", "tl-empty", "No submissions in this range"));
+  }
+  // what not even month columns could fit is said, not hidden (9.4)
+  if (d.dropped > 0) {
+    this.root.appendChild(el("div", "tl-note", `${d.dropped} older ${d.dropped === 1 ? "report" : "reports"} not shown`));
   }
 
   // the translucent selection band over the selected columns
@@ -200,14 +223,28 @@ Timeline.prototype.countSelected = function (byT, sel0, sel1) {
 // from/to overlaps, or [null,null] when a preset (whole range) is active.
 // Overlap, not containment: a day chosen elsewhere still lights the week
 // column that holds it.
-Timeline.prototype.selection = function (size) {
+Timeline.prototype.selection = function () {
   const from = Number(this.param("from")) || 0;
   const to = Number(this.param("to")) || 0;
   if (!from || !to || to <= from) return [null, null];
-  const base = this.data.from;
-  const first = base + Math.floor((from - base) / size) * size;
-  const last = base + Math.floor((to - 1 - base) / size) * size;
-  return [first, last];
+  return [this.alignT(from), this.alignT(to - 1)];
+};
+
+// alignT is the start of the drawn bucket that holds t (the first one
+// for anything earlier); stepT the start dir buckets away; endT the end
+// of the bucket starting at t. All three read the walked starts, so
+// months, whose widths vary, behave like the fixed sizes.
+Timeline.prototype.alignT = function (t) {
+  const starts = this.starts || [];
+  let r = starts.length ? starts[0] : (this.data ? this.data.from : t);
+  for (const s of starts) { if (s <= t) r = s; else break; }
+  return r;
+};
+Timeline.prototype.stepT = function (t, dir) {
+  return nextT(t, this.data ? this.data.bucket : "day", dir);
+};
+Timeline.prototype.endT = function (t) {
+  return nextT(t, this.data ? this.data.bucket : "day", 1);
 };
 
 Timeline.prototype.renderSelectedLine = function (n) {
@@ -222,7 +259,8 @@ Timeline.prototype.renderSelectedLine = function (n) {
   this.selLine.hidden = false;
   this.selLine.textContent = "";
   const a = new Date(from), b = new Date(to - 1);
-  const label = sameDay(a, b) ? fmtDay(a) : fmtDay(a) + " – " + fmtDay(b);
+  const f = this.multiYear() ? fmtDayYear : fmtDay;
+  const label = sameDay(a, b) ? f(a) : f(a) + " – " + f(b);
   this.selLine.appendChild(document.createTextNode(`Selected: ${label} · ${n} ${n === 1 ? "submission" : "submissions"}`));
   const clear = el("button", "btn btn-quiet btn-sm", "Clear");
   clear.type = "button";
@@ -247,7 +285,7 @@ Timeline.prototype.select = function (from, to) {
   if (!this.view) this.view = this.shown ? { from: this.shown.from, to: this.shown.to } : { from: 0, to: 0 };
   const d = this.data;
   if (d && d.from) {
-    const lo = d.from, hi = d.to + this.bucketSize();
+    const lo = d.from, hi = this.endT(d.to);
     let shift = 0;
     if (from < lo) shift = from - lo;
     else if (to > hi) shift = to - hi;
@@ -290,6 +328,10 @@ Timeline.prototype.fire = function () {
 
 Timeline.prototype.bucketSize = function () {
   return (this.data && SIZE[this.data.bucket]) || DAY;
+};
+Timeline.prototype.multiYear = function () {
+  const d = this.data;
+  return !!(d && d.from && d.to && new Date(d.from).getFullYear() !== new Date(d.to).getFullYear());
 };
 
 Timeline.prototype.colAt = function (clientX) {
@@ -408,8 +450,7 @@ Timeline.prototype.bind = function () {
 // grow the selection either way and shrink it back.
 Timeline.prototype.arrow = function (dir, extend, from, to) {
   const s = this.bucketSize();
-  const base = this.data.from;
-  const align = (t) => base + Math.floor((t - base) / s) * s;
+  const align = (t) => this.alignT(t);
   let anchor = null, focus = null;
   if (from && to) {
     const k = this.kb;
@@ -422,10 +463,10 @@ Timeline.prototype.arrow = function (dir, extend, from, to) {
     }
   }
   if (anchor !== null && extend) {
-    focus += dir * s;
+    focus = this.stepT(focus, dir);
   } else {
     let start;
-    if (anchor !== null) start = (dir < 0 ? Math.min(anchor, focus) : Math.max(anchor, focus)) + dir * s;
+    if (anchor !== null) start = this.stepT(dir < 0 ? Math.min(anchor, focus) : Math.max(anchor, focus), dir);
     else start = dir < 0 ? this.data.to : this.data.from;
     anchor = focus = start;
   }
@@ -433,7 +474,7 @@ Timeline.prototype.arrow = function (dir, extend, from, to) {
   const last = align(Date.now());
   anchor = Math.max(0, Math.min(anchor, last));
   focus = Math.max(0, Math.min(focus, last));
-  const a = Math.min(anchor, focus), b = Math.max(anchor, focus) + s;
+  const a = Math.min(anchor, focus), b = this.endT(Math.max(anchor, focus));
   this.kb = { anchor, focus, size: s, from: a, to: b };
   this.select(a, b);
 };
@@ -447,7 +488,7 @@ Timeline.prototype.hideTip = function () {
 Timeline.prototype.showTooltip = function (col, clientX) {
   const t = Number(col.dataset.t);
   const b = (this.data.buckets || []).find((x) => x.t === t);
-  const label = bucketLabel(new Date(t), this.bucketSize());
+  const label = bucketLabel(new Date(t), this.data ? this.data.bucket : "day", this.multiYear());
   let text = label + " · ";
   if (!b || !b.total) {
     text += "no submissions";
@@ -469,8 +510,9 @@ Timeline.prototype.showTooltip = function (col, clientX) {
 // ---- small date helpers, all in the browser's own zone ----
 function labelStep(count, width, size) {
   // at most ~14 labels, fewer on a narrow canvas, so they never overlap;
-  // a week label ("Sep 14") needs more room than a day number
-  const room = size === WEEK ? 56 : 32;
+  // a week or month label ("Sep 14", "Oct 2021") needs more room than a
+  // day number
+  const room = size >= WEEK ? 60 : 32;
   const most = Math.max(1, Math.min(14, Math.floor((width || 0) / room) || 14));
   return Math.max(1, Math.ceil(count / most));
 }
@@ -489,8 +531,10 @@ function unclutter(labels) {
     prev = { x, r };
   });
 }
-// isMonthStart: the bucket holds the first of a month (the stronger tick)
+// isMonthStart: the bucket holds the first of a month (the stronger tick);
+// for month columns the stronger tick is January
 function isMonthStart(date, size) {
+  if (size === MONTH) return date.getMonth() === 0;
   if (size === WEEK) {
     const last = new Date(date.getTime() + 6 * DAY);
     return date.getDate() === 1 || last.getMonth() !== date.getMonth();
@@ -498,22 +542,42 @@ function isMonthStart(date, size) {
   if (size === HOUR) return date.getHours() === 0 && date.getDate() === 1;
   return date.getDate() === 1;
 }
-function axisLabel(date, size) {
-  if (size === WEEK) return fmtDay(date);
+// axisLabel: on a multi-year axis the first label and every January carry
+// the year (9.4); month columns read "Oct 2021", then "Nov", "Dec", "Jan 2022"
+function axisLabel(date, size, multiYear, first) {
+  if (size === MONTH) return first || date.getMonth() === 0 ? fmtMonthYear(date) : fmtMonth(date);
+  if (size === WEEK) {
+    const jan = date.getMonth() === 0 && date.getDate() <= 7;
+    return multiYear && (first || jan) ? fmtDayYear(date) : fmtDay(date);
+  }
   if (size === HOUR) return date.getHours() === 0 ? fmtDay(date) : String(date.getHours());
-  return date.getDate() === 1 ? date.toLocaleString(undefined, { month: "short" }) : String(date.getDate());
+  if (date.getDate() === 1) return multiYear && date.getMonth() === 0 ? fmtMonthYear(date) : fmtMonth(date);
+  return String(date.getDate());
 }
 // bucketLabel names one bucket in the tooltip and the selected line
-function bucketLabel(date, size) {
-  if (size === WEEK) return "Week of " + fmtDay(date);
-  if (size === HOUR) return fmtHour(date);
-  return fmtDay(date);
+function bucketLabel(date, bucket, multiYear) {
+  if (bucket === "month") return fmtMonthYear(date);
+  if (bucket === "week") return "Week of " + (multiYear ? fmtDayYear(date) : fmtDay(date));
+  if (bucket === "hour") return fmtHour(date);
+  return multiYear ? fmtDayYear(date) : fmtDay(date);
 }
+// dates are English and 24-hour everywhere in the UI, whatever the
+// browser's locale (round 1 saw Arabic month names in Firefox)
+const LOCALE = "en-US";
 function fmtDay(d) {
-  return d.toLocaleString(undefined, { month: "short", day: "numeric" });
+  return d.toLocaleString(LOCALE, { month: "short", day: "numeric" });
+}
+function fmtDayYear(d) {
+  return d.toLocaleString(LOCALE, { month: "short", day: "numeric", year: "numeric" });
+}
+function fmtMonth(d) {
+  return d.toLocaleString(LOCALE, { month: "short" });
+}
+function fmtMonthYear(d) {
+  return d.toLocaleString(LOCALE, { month: "short", year: "numeric" });
 }
 function fmtHour(d) {
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  return d.toLocaleString(LOCALE, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 function sameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();

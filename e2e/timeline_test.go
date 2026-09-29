@@ -181,6 +181,47 @@ func TestTimelineLongRange(t *testing.T) {
 	stage(t, s.tab, "long-range-phone")
 }
 
+// TestTimelineMultiYearShowsEveryReportAndTheYear (9.4, N10 and N15):
+// "All" over five years of uploads takes month columns, so every report
+// is drawn at desktop and at phone width with no sideways scroll, the
+// axis carries the year, and the tooltip names the month; on a canvas
+// too narrow even for months the newest stay and a note says how many
+// older reports are not shown.
+func TestTimelineMultiYearShowsEveryReportAndTheYear(t *testing.T) {
+	s := newSession(t)
+	s.login(t)
+	seedTimeline(t, s, 0, -800, -1800)
+
+	const bars = `document.querySelectorAll('#timeline .tl-col i').length`
+	const note = `(document.querySelector('#timeline .tl-note') || {}).textContent || ""`
+	s.run(t, "opening All", chromedp.Navigate(s.URL+"/"))
+	s.waitFor(t, "the newest column is drawn inside the canvas", newestVisible)
+	s.waitFor(t, "every report drawn", bars+` === 3 && `+note+` === ""`)
+	s.waitFor(t, "a year on the axis", `[...document.querySelectorAll('#timeline .tl-col .x')].some((x) => !x.hidden && /\b20\d\d\b/.test(x.textContent))`)
+	s.run(t, "hovering the newest column", chromedp.Evaluate(`(() => {
+		const cols = document.querySelectorAll('#timeline .tl-col');
+		const c = cols[cols.length - 1];
+		const r = c.getBoundingClientRect();
+		c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width/2, clientY: r.top + 10 }));
+	})()`, nil))
+	s.waitFor(t, "a month tooltip with its year", `(() => { const tt = document.querySelector('#timeline .tooltip'); return tt && !tt.hidden && /^[A-Z][a-z]{2} 20\d\d · 1 submission/.test(tt.textContent); })()`)
+	stage(t, s.tab, "multi-year")
+
+	// phone width: still months, still every report
+	before := s.num(t, `document.querySelector('#timeline').clientWidth`)
+	s.run(t, "narrowing to a phone", chromedp.EmulateViewport(390, 800))
+	s.waitFor(t, "the canvas narrowed", `document.querySelector('#timeline').clientWidth < `+strconv.Itoa(before))
+	s.waitFor(t, "the newest column is still drawn at phone width", newestVisible)
+	s.waitFor(t, "every report still drawn at phone width", bars+` === 3 && `+note+` === ""`)
+	s.waitFor(t, "no sideways scroll", `(() => { const r = document.querySelector('#timeline'); return r.scrollWidth <= r.clientWidth; })()`)
+	stage(t, s.tab, "multi-year-phone")
+
+	// narrower than months can fit: the oldest report falls off and the canvas says so
+	s.run(t, "narrowing past what months fit", chromedp.EmulateViewport(230, 800))
+	s.waitFor(t, "the note names the report not shown", note+` === "1 older report not shown" && `+bars+` === 2`)
+	s.waitFor(t, "the newest column is still drawn", newestVisible)
+}
+
 // TestTimelineSingleDay: "All" when every upload shares one day draws a
 // dated week of day columns with the busy day at the right edge, not one
 // hour-wide slab across the panel labelled "1" (8.21, n16).

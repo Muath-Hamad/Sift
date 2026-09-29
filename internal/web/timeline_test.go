@@ -252,25 +252,29 @@ func TestTimelineFitsWidth(t *testing.T) {
 		t.Errorf("All without width = %q, want day", out.Bucket)
 	}
 
-	for _, width := range []int{1246, 390} {
-		out, _ = getTimeline(t, s, c, "mode=upload&tz=0&width="+itoa64(int64(width)))
-		cols := (out.To-out.From)/tlWeekMs + 1
-		if out.Bucket != "week" {
-			t.Errorf("width %d: bucket %q, want week", width, out.Bucket)
+	// a desktop panel fits two years of weeks; a phone panel does not and
+	// gets months (9.4) — nothing is dropped either way
+	for _, tc := range []struct {
+		width  int
+		bucket string
+	}{{1246, "week"}, {390, "month"}} {
+		out, _ = getTimeline(t, s, c, "mode=upload&tz=0&width="+itoa64(int64(tc.width)))
+		bk := newBucketer(tc.bucket, 0, 1)
+		if out.Bucket != tc.bucket {
+			t.Errorf("width %d: bucket %q, want %s", tc.width, out.Bucket, tc.bucket)
 		}
-		if cols > tlCapacity(width) {
-			t.Errorf("width %d: %d columns, capacity %d", width, cols, tlCapacity(width))
+		if cols := bk.columns(out.From, out.To); cols > tlCapacity(tc.width) {
+			t.Errorf("width %d: %d columns, capacity %d", tc.width, cols, tlCapacity(tc.width))
 		}
 		if len(out.Buckets) == 0 {
-			t.Fatalf("width %d: no buckets", width)
+			t.Fatalf("width %d: no buckets", tc.width)
 		}
 		last := out.Buckets[len(out.Buckets)-1]
-		if last.T != out.To || last.Critical != 1 || weekKey(newest, 0, 1) != out.To {
-			t.Errorf("width %d: newest bucket %+v, to %d; want the critical upload in the last column", width, last, out.To)
+		if last.T != out.To || last.Critical != 1 || bk.key(newest) != out.To {
+			t.Errorf("width %d: newest bucket %+v, to %d; want the critical upload in the last column", tc.width, last, out.To)
 		}
-		oldestShown := bucketAtT(out, weekKey(base, 0, 1)) != nil
-		if want := width == 1246; oldestShown != want {
-			t.Errorf("width %d: oldest week shown = %v, want %v", width, oldestShown, want)
+		if bucketAtT(out, bk.key(base)) == nil || out.Dropped != 0 {
+			t.Errorf("width %d: the oldest upload is missing (dropped=%d)", tc.width, out.Dropped)
 		}
 	}
 
@@ -288,6 +292,77 @@ func TestTimelineFitsWidth(t *testing.T) {
 	out, _ = getTimeline(t, s, c, itoaQuery(map[string]string{"mode": "upload", "tz": "0", "from": i64(newest - day), "to": i64(newest), "width": "1246"}))
 	if out.Bucket != "hour" {
 		t.Errorf("1-day window = %q, want hour", out.Bucket)
+	}
+}
+
+// TestTimelineMonthBucketsAndOlderReportsNote (9.4, N10): a five-year
+// corpus takes month columns where weeks would not fit, aligned to local
+// month starts, with every submission drawn; when not even months fit,
+// the newest months stay and the response counts what fell off, so the
+// canvas can say so instead of hiding it. 7d, 30d and 90d presets are
+// untouched.
+func TestTimelineMonthBucketsAndOlderReportsNote(t *testing.T) {
+	s, c := newPipelineServer(t)
+	at := func(y int, m time.Month, d int) int64 { return time.Date(y, m, d, 12, 0, 0, 0, time.UTC).UnixMilli() }
+	insertTL(t, s, "01TL0000000000000000000090", at(2021, time.October, 3), at(2021, time.October, 3), at(2021, time.October, 5), "low")
+	insertTL(t, s, "01TL0000000000000000000091", at(2024, time.October, 23), at(2024, time.October, 23), at(2024, time.October, 23), "medium")
+	insertTL(t, s, "01TL0000000000000000000092", at(2026, time.June, 1), at(2026, time.May, 30), at(2026, time.June, 2), "high")
+	insertTL(t, s, "01TL0000000000000000000093", at(2026, time.September, 29), at(2026, time.September, 29), at(2026, time.September, 29), "critical")
+	drawn := func(out timelineResponse) int {
+		n := 0
+		for _, b := range out.Buckets {
+			n += b.Total
+		}
+		return n
+	}
+
+	// 258 weeks need more than a desktop panel's 255 columns: months, 60 of them
+	for _, width := range []int{1280, 390} {
+		out, code := getTimeline(t, s, c, "mode=upload&tz=0&width="+itoa64(int64(width)))
+		if code != 200 || out.Bucket != "month" || out.Dropped != 0 || drawn(out) != 4 {
+			t.Fatalf("width %d: %d bucket=%q dropped=%d drawn=%d, want months with every submission", width, code, out.Bucket, out.Dropped, drawn(out))
+		}
+		if out.From != at(2021, time.October, 1)-12*tlHourMs || out.To != at(2026, time.September, 1)-12*tlHourMs {
+			t.Errorf("width %d: from %d to %d, want the local month starts", width, out.From, out.To)
+		}
+		for _, b := range out.Buckets {
+			if monthKey(b.T, 0) != b.T {
+				t.Errorf("width %d: bucket %d is not a month start", width, b.T)
+			}
+		}
+		if cols := newBucketer("month", 0, 1).columns(out.From, out.To); cols != 60 || cols > tlCapacity(width) {
+			t.Errorf("width %d: %d month columns, capacity %d", width, cols, tlCapacity(width))
+		}
+	}
+
+	// 150 px fits 29 columns: the newest 29 months (May 2024 on) stay, the
+	// 2021 upload falls off and is counted
+	out, _ := getTimeline(t, s, c, "mode=upload&tz=0&width=150")
+	if out.Bucket != "month" || out.Dropped != 1 || drawn(out) != 3 {
+		t.Errorf("150 px: bucket=%q dropped=%d drawn=%d, want months, 1 dropped, 3 drawn", out.Bucket, out.Dropped, drawn(out))
+	}
+	if cols := newBucketer("month", 0, 1).columns(out.From, out.To); cols != tlCapacity(150) || out.To != at(2026, time.September, 1)-12*tlHourMs {
+		t.Errorf("150 px: %d columns to %d, want exactly the capacity ending on the newest month", cols, out.To)
+	}
+
+	// content mode: a span across a month boundary lands in both months; months step by the calendar
+	out, _ = getTimeline(t, s, c, "mode=content&tz=0&width=390")
+	if out.Bucket != "month" || bucketAtT(out, monthKey(at(2026, time.May, 30), 0)) == nil || bucketAtT(out, monthKey(at(2026, time.June, 2), 0)) == nil {
+		t.Errorf("content months: %+v", out)
+	}
+	if m := newBucketer("month", 0, 1); m.next(monthKey(at(2024, time.December, 15), 0)) != monthKey(at(2025, time.January, 15), 0) || m.back(monthKey(at(2025, time.January, 15), 0), 13) != monthKey(at(2023, time.December, 15), 0) {
+		t.Error("month stepping does not cross the year")
+	}
+	// a viewer east of UTC keeps its own month starts
+	if k := monthKey(at(2024, time.October, 31)+13*tlHourMs, 3*tlHourMs); k != time.Date(2024, time.November, 1, 0, 0, 0, 0, time.UTC).UnixMilli()-3*tlHourMs {
+		t.Errorf("monthKey at UTC+3 = %d", k)
+	}
+
+	// presets are unchanged: 30 days at desktop width are days
+	now := at(2026, time.September, 29)
+	out, _ = getTimeline(t, s, c, itoaQuery(map[string]string{"mode": "upload", "tz": "0", "from": i64(now - 30*tlDayMs), "to": i64(now), "width": "1246"}))
+	if out.Bucket != "day" || out.Dropped != 0 {
+		t.Errorf("30d preset = %q dropped %d, want day", out.Bucket, out.Dropped)
 	}
 }
 

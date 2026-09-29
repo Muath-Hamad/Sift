@@ -607,6 +607,8 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
    has more day columns than fit; presets keep the common case legible. */
 .timeline-canvas { overflow: hidden; }
 .timeline-canvas .tl-col.sel { background: var(--bg-2); }
+/* what the widest bucket could not fit is said, not hidden (9.4) */
+.timeline-canvas .tl-note { position: absolute; top: 4px; left: 6px; color: var(--fg-2); font: var(--t-sm) var(--font-ui); pointer-events: none; }
 /* 8.20: the server picks hour/day/week buckets so every column fits, but
    a label ("Sep 14") is wider than a narrow column: keep it on one line,
    centred on its column, and pin the edge labels inside the canvas. */
