@@ -584,7 +584,7 @@ The owner's next batch (2026-09-29): the shapes the real Android oracle shows an
 - [x] The versions a log's lines carry, recorded by the analysis pass in time order (migration 0011) so a rescan fills older reports; a "Spans an update" header row linking each newer version's first line, and the viewer's Version select filled from them.
 
 ### 10.6 `make lint` fails loudly when staticcheck is missing, and the code passes it (SIF-116)
-- [ ] No silent skip; the install line in the README; the findings fixed.
+- [x] No silent skip: `make lint` stops with the install command when staticcheck is missing, finds it where `go install` puts it, and checks the e2e code too; the install line in the README and docs/02; the unused code it found removed; ST1005 alone turned off in `staticcheck.conf`, with the reason.
 
 ---
 

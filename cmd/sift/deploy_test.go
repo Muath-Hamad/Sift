@@ -2,6 +2,8 @@ package main
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -137,6 +139,55 @@ func TestBuildsStampTheCommit(t *testing.T) {
 }
 
 // TestReadmeOperatingRecipesWorkOnAFreshMachine pins 9.5 (SIF-108): the
+// TestLintNeedsStaticcheck (task 10.6): `make lint` used to print
+// "staticcheck not installed; skipped" and pass. It now stops first, with
+// the install command, when staticcheck cannot be found; its
+// configuration turns off only ST1005, with the reason.
+func TestLintNeedsStaticcheck(t *testing.T) {
+	mk, err := os.ReadFile("../../Makefile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the lint target's commands: the tab-indented lines under "lint:"
+	var recipe []string
+	in := false
+	for _, l := range strings.Split(string(mk), "\n") {
+		switch {
+		case l == "lint:":
+			in = true
+		case in && strings.HasPrefix(l, "\t"):
+			recipe = append(recipe, l)
+		case in:
+			in = false
+		}
+	}
+	r := strings.Join(recipe, "\n")
+	if len(recipe) == 0 || strings.Contains(strings.ToLower(r), "skip") || !strings.Contains(r, "exit 1") || !strings.Contains(r, `-tags e2e ./e2e/...`) {
+		t.Errorf("the lint recipe should stop without staticcheck and check the e2e code too:\n%s", r)
+	}
+	conf, err := os.ReadFile("../../staticcheck.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(conf), `checks = ["inherit", "-ST1005"]`) || !strings.Contains(string(conf), "sentences") {
+		t.Errorf("staticcheck.conf should turn off ST1005 alone, with the reason:\n%s", conf)
+	}
+
+	makeBin, err := exec.LookPath("make")
+	if err != nil {
+		t.Skip("make is not on PATH")
+	}
+	cmd := exec.Command(makeBin, "-s", "lint", "STATICCHECK="+filepath.Join(t.TempDir(), "no-staticcheck"))
+	cmd.Dir = "../.."
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("make lint passed without staticcheck:\n%s", out)
+	}
+	if !strings.Contains(string(out), "make lint needs staticcheck, which is not installed. Install it with: go install honnef.co/go/tools/cmd/staticcheck@latest") {
+		t.Errorf("make lint without staticcheck said:\n%s", out)
+	}
+}
+
 // restore recipe lets compose create the volume before the one-shot copy
 // (so a machine that never ran the stack ends with a volume compose owns
 // and a container `start` can start), delete-everything names the volume
