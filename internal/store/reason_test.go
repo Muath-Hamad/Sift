@@ -34,8 +34,8 @@ func TestFeedbackReason(t *testing.T) {
 	insert("01H", "android", "zip", " — nothing before the dash")          // no reason at all
 	insert("01I", "android", "zip", "")
 
-	if n, err := db.Migrate(ctx); err != nil || n != 1 {
-		t.Fatalf("Migrate after 0007 = %d %v, want 0008 alone", n, err)
+	if n, err := db.migrate(ctx, 8); err != nil || n != 1 {
+		t.Fatalf("migrating from 0007 to 0008 applied %d (%v), want 0008 alone", n, err)
 	}
 	want := map[string]string{"01A": "Something's not working", "01B": "شيء لا يعمل"}
 	for _, id := range []string{"01A", "01B", "01C", "01D", "01E", "01F", "01G", "01H", "01I"} {

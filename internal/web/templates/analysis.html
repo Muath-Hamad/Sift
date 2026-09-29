@@ -42,7 +42,7 @@
     {{if .Tags}}
     <div class="table-wrap"><table class="table">
       <thead><tr><th>Tag</th><th class="num">Files</th><th class="num">Total</th></tr></thead>
-      <tbody>{{range .Tags}}<tr><td class="trunc" title="{{.Tag}}">{{.Tag}}</td><td class="num">{{n .Files}}</td><td class="num">{{n .Total}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .Tags}}<tr><td class="trunc" title="{{.Tag}}{{with .Name}} ({{.}}){{end}}">{{.Tag}}{{with .Name}} <span class="tag-name">({{.}})</span>{{end}}</td><td class="num">{{n .Files}}</td><td class="num">{{n .Total}}</td></tr>{{end}}</tbody>
     </table></div>
     {{else}}<p class="empty">No tags in this range.</p>{{end}}
   </div>

@@ -653,13 +653,17 @@ func searchFor(st store.SignatureStat) string {
 }
 
 // sigName is the signature page's heading: the exception's outermost
-// class, else the message's first literal words, else the tag.
+// class, else the message's first literal words, else the name its
+// reports' frames give the tag (10.3), else the tag.
 func sigName(st store.SignatureStat) string {
 	if cls := exceptionClass(st.Normalized); cls != "" {
 		return lastSegment(cls)
 	}
 	if lead := literalLead(st.Normalized); lead != "" {
 		return lead
+	}
+	if st.TagName != "" {
+		return st.TagName
 	}
 	if t := strings.TrimSpace(st.Tag); t != "" {
 		return t

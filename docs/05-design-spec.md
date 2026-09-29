@@ -369,6 +369,7 @@ This is the part that must be pixel-careful.
 .thr               color: var(--fg-2); width: 6ch; margin-right:8px   /* [25] or [main]; 6ch so [main] stays pre-aligned */
 .lvl               width: 1ch; margin-right:8px; font-weight:600; color = --lvl-* by class .lvl-V … .lvl-E
 .tag               color: inherit from level, opacity .85; margin-right:4px; after it a ":" in --fg-2
+.tag-name          inside .tag: " (UpdateApkJob)", the name the report's stack frames give an obfuscated tag (10.3); --fg-2
 .msg               color = --lvl-* by class; overflow hidden; text-overflow: ellipsis   /* wrap toggle available */
 .frame             continuation/stack rows: .msg gets padding-left 4ch and opacity .75
 .fold              chevron + "+3 frames" in --fg-2 at end of a folded entry; click expands in place

@@ -350,7 +350,7 @@ Rules compile at load and on change; an invalid regex is rejected at save time w
 
 ### 8.4 Rescan
 
-`POST /rescan` (all) or `POST /submissions/{id}/rescan`. Deletes events and signature occurrences for the affected submissions, replays entries from the sidecar through analysis, recomputes counters. Runs on the worker pool. Triggered manually from the Rules page after changes ("Apply to existing submissions") — never automatic, so editing rules stays instant.
+`POST /rescan` (all) or `POST /submissions/{id}/rescan`. Deletes events, signature occurrences and learned tag names (§8.6) for the affected submissions, replays entries from the sidecar through analysis, recomputes counters. Runs on the worker pool. Triggered manually from the Rules page after changes ("Apply to existing submissions") — never automatic, so editing rules stays instant.
 
 ### 8.5 Mute / dismiss model
 
@@ -359,6 +359,16 @@ Rules compile at load and on change; an invalid regex is rejected at save time w
 - **Disable a rule**: stops producing events on future parses/rescans; existing events remain until rescan.
 
 "Show muted/dismissed" toggles exist on every list. Nothing is ever deleted by these actions.
+
+### 8.6 Learned tag names
+
+An obfuscated Android build gives its classes names of a letter or two, and a class logs under its simple name, so LOGGER tags read `g7`, `o5`, `p`. A stack frame keeps the source file: `at x3.g7.u(UpdateApkJob.java:3)` says the class `x3.g7` was compiled from `UpdateApkJob.java`. The analysis pass records, per submission, `tag → name` in `tag_names` (migration 0009) for every tag the log carries whose frames name it, under these rules (task 10.3):
+
+- only names of two or three characters, a letter then letters or digits: the build names classes package by package and reuses single letters in every package (the Android oracle's `p` is BaseJob in its frames and another class where it logs `onOpen()`);
+- only a source file that reads as a class name, never `SourceFile`;
+- a name whose frames give two files or two packages is left out.
+
+The name is shown beside the tag, never instead of it: the viewer's tag cell reads `g7 (UpdateApkJob)` (the lines API's `tagName`), and the analysis page's rows, tags panel and signature page carry it when **every** submission under the filter that holds the row learned the same name — the letters change with every build. It is not part of a signature: whether a log happens to hold the revealing frame must not split one problem into two. Deobfuscating exactly would need the build's `mapping.txt`.
 
 ---
 
@@ -491,6 +501,13 @@ CREATE TABLE signature_occurrences (
   PRIMARY KEY (signature_id, submission_id)
 );
 CREATE INDEX ix_sigocc_sub ON signature_occurrences(submission_id);
+
+CREATE TABLE tag_names (                       -- §8.6, migration 0009
+  submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  tag           TEXT NOT NULL,                 -- a short obfuscated class name, e.g. g7
+  name          TEXT NOT NULL,                 -- the source file its frames name, e.g. UpdateApkJob
+  PRIMARY KEY (submission_id, tag)
+);
 
 CREATE TABLE rules (
   id          INTEGER PRIMARY KEY,

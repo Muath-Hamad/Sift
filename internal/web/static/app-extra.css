@@ -202,3 +202,6 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
    instead of only under 1024 px, and stays the design's 40 px while its
    controls fit */
 .filter-bar { flex-wrap: wrap; height: auto; min-height: var(--filter-h); }
+/* 10.3: the name a report's stack frames give an obfuscated tag reads
+   beside the tag, quieter than it */
+.tag-name { color: var(--fg-2); }

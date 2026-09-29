@@ -184,7 +184,7 @@
   <td class="num">{{n .Files}}</td>
   <td class="num">{{n .Total}}</td>
   <td class="lvl-cell lvl-{{.Level}}">{{.Level}}</td>
-  <td class="nowrap">{{.Tag}}</td>
+  <td class="nowrap">{{.Tag}}{{with .TagName}} <span class="tag-name" title="As the stack frames of the reports it occurs in name it">({{.}})</span>{{end}}</td>
   <td class="trunc mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{if .Text}}{{.Text}}{{else}}<span class="dim">(empty message)</span>{{end}}</a></td>
   <td class="row-actions">{{template "signature-mute" .}}</td>
 </tr>{{end}}
@@ -198,7 +198,7 @@
   <td class="num">{{n .Files}}</td>
   <td class="num">{{n .Total}}</td>
   <td class="lvl-cell lvl-{{.Level}}">{{.Level}}</td>
-  <td class="exc-cell mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{with .Exc.Chain}}{{.}}{{else}}{{.Text}}{{end}}</a>{{if or .Exc.Frame .Tag}}<span class="exc-frame">{{if .Exc.Frame}}at {{.Exc.Frame}}{{end}}{{if and .Exc.Frame .Tag}} · {{end}}{{.Tag}}</span>{{end}}</td>
+  <td class="exc-cell mono" title="{{.Title}}"><a href="{{.Href}}"{{if .Muted}} class="dim"{{end}}>{{with .Exc.Chain}}{{.}}{{else}}{{.Text}}{{end}}</a>{{if or .Exc.Frame .Tag}}<span class="exc-frame">{{if .Exc.Frame}}at {{.Exc.Frame}}{{end}}{{if and .Exc.Frame .Tag}} · {{end}}{{.Tag}}{{with .TagName}} <span class="tag-name">({{.}})</span>{{end}}</span>{{end}}</td>
   <td class="row-actions">{{template "signature-mute" .}}</td>
 </tr>{{end}}
 
@@ -218,7 +218,7 @@
   <dl class="kv kv-sig">
     <dt>Sample</dt><dd class="pre-wrap lvl-{{.Sig.Level}}">{{.Sig.Sample}}</dd>
     <dt>Normalized</dt><dd>{{.Sig.Full}}</dd>
-    <dt>Tag</dt><dd class="mono">{{if .Sig.Tag}}{{.Sig.Tag}}{{else}}none{{end}}</dd>
+    <dt>Tag</dt><dd class="mono">{{if .Sig.Tag}}{{.Sig.Tag}}{{with .Sig.TagName}} <span class="tag-name">({{.}}, as the stack frames of the reports it occurs in name it)</span>{{end}}{{else}}none{{end}}</dd>
     <dt>Kind</dt><dd>{{.Kind}}</dd>
   </dl>
   <div class="meta">

@@ -575,7 +575,7 @@ The owner's next batch (2026-09-29): the shapes the real Android oracle shows an
 - [x] `feedback_reason` stored on its own (migration 0008, backfilled from "reason — comment" messages) and a `reason=` select on the list; the filter bar wraps when its controls do not fit. The row keeps its "reason — comment" quote.
 
 ### 10.3 Learn the real names of obfuscated tags from stack frames (SIF-118)
-- [ ] `tag → source name` learned per parse, shown beside the tag, signatures keyed on the name.
+- [x] `tag → source name` learned per parse (two- and three-character names only, clashes dropped) and shown beside the tag in the viewer, the related-lines drawer, the analysis rows, the tags panel and the signature page. Signatures stay keyed on the tag (DECISIONS 2026-09-30).
 
 ### 10.4 Keep Android system noise in LOGCAT out of the worst-severity badge (SIF-119)
 - [ ] An **Ignore tags** regex on rules; the "Error line" built-in ignores the known system sources.

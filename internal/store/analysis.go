@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 )
 
@@ -299,8 +300,11 @@ type NewEvent struct {
 
 // Analysis is what one pass over a submission produces (§8).
 type Analysis struct {
-	Signatures     []SignatureOcc
-	Events         []NewEvent
+	Signatures []SignatureOcc
+	Events     []NewEvent
+	// TagNames maps a short obfuscated tag to the source file the log's
+	// stack frames name for it (task 10.3).
+	TagNames       map[string]string
 	CrashCount     int
 	ErrorCount     int
 	ExceptionCount int
@@ -368,6 +372,16 @@ func (d *DB) WriteAnalysis(ctx context.Context, id string, a *Analysis) error {
 			return fmt.Errorf("event: %w", err)
 		}
 	}
+	tags := make([]string, 0, len(a.TagNames))
+	for t := range a.TagNames {
+		tags = append(tags, t)
+	}
+	sort.Strings(tags)
+	for _, t := range tags {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO tag_names (submission_id, tag, name) VALUES (?, ?, ?)`, id, t, a.TagNames[t]); err != nil {
+			return fmt.Errorf("tag name: %w", err)
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE submissions SET crash_count = ?, error_count = ?, exception_count = ?, worst_severity = NULLIF(?, '') WHERE id = ?`,
 		a.CrashCount, a.ErrorCount, a.ExceptionCount, a.WorstSeverity, id); err != nil {
 		return fmt.Errorf("counters: %w", err)
@@ -385,6 +399,7 @@ func clearAnalysis(ctx context.Context, tx *sql.Tx, id string) error {
 		   FROM signature_occurrences AS o WHERE o.signature_id = signatures.id AND o.submission_id = ?`,
 		`DELETE FROM signature_occurrences WHERE submission_id = ?`,
 		`DELETE FROM events WHERE submission_id = ?`,
+		`DELETE FROM tag_names WHERE submission_id = ?`,
 	}
 	for _, q := range steps {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
@@ -392,6 +407,28 @@ func clearAnalysis(ctx context.Context, tx *sql.Tx, id string) error {
 		}
 	}
 	return nil
+}
+
+// TagNamesFor is what a submission's stack frames name its short tags
+// (task 10.3), tag → name; nil when they name none.
+func (d *DB) TagNamesFor(ctx context.Context, id string) (map[string]string, error) {
+	rows, err := d.r.QueryContext(ctx, `SELECT tag, name FROM tag_names WHERE submission_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out map[string]string
+	for rows.Next() {
+		var tag, name string
+		if err := rows.Scan(&tag, &name); err != nil {
+			return nil, err
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[tag] = name
+	}
+	return out, rows.Err()
 }
 
 // ReadyIDs lists parsed submissions, newest first, for rescan-all.
