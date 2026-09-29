@@ -190,6 +190,131 @@ func (p *parkedParser) Parse(r io.Reader, sink parse.EntrySink) (*parse.Report, 
 	return p.inner.Parse(r, sink)
 }
 
+// parkedAfterParser parses in full and then stops, so the test can cancel
+// the worker's context between the parse and the store step — the moment
+// a SIGTERM lands when a parse is nearly done (task 9.1). Releasing park
+// lets the pipeline carry on with the cancelled context.
+type parkedAfterParser struct {
+	inner   parse.Parser
+	once    sync.Once
+	started chan struct{}
+	park    chan struct{}
+}
+
+func (p *parkedAfterParser) Parse(r io.Reader, sink parse.EntrySink) (*parse.Report, error) {
+	rep, err := p.inner.Parse(r, sink)
+	p.once.Do(func() {
+		close(p.started)
+		<-p.park
+	})
+	return rep, err
+}
+
+// TestSigtermAfterTheParseLeavesTheJobQueuedNotFailed (task 9.1): a
+// shutdown that cancels the worker after the parse and before the report
+// is stored must not mark the submission failed — the store step fails on
+// the cancelled context, but the row stays 'parsing' for the next start
+// to requeue, and it reaches ready by itself.
+func TestSigtermAfterTheParseLeavesTheJobQueuedNotFailed(t *testing.T) {
+	root, err := os.MkdirTemp("", "sift-sigterm-after-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	dir, err := files.New(filepath.Join(root, "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(dir.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ctx := context.Background()
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	parked := &parkedAfterParser{inner: android.NewParser(android.Options{}), started: make(chan struct{}), park: make(chan struct{})}
+	slow := parse.NewRegistry()
+	if err := slow.Register(parse.Registration{Platform: parse.Android, Sniff: android.Sniff, New: func() parse.Parser { return parked }}); err != nil {
+		t.Fatal(err)
+	}
+	p := New(db, dir, slow, 1, 64<<20, DefaultLimits)
+	done := make(chan string, 4)
+	p.onDone = func(id, status string) {
+		select {
+		case done <- id + ":" + status:
+		default:
+		}
+	}
+	runCtx, kill := context.WithCancel(ctx)
+	if err := p.Start(runCtx); err != nil {
+		t.Fatal(err)
+	}
+	rc := receiveFile(t, &harness{p: p, db: db, dir: dir}, mockZip)
+	if rc.Err != nil || rc.ID == "" {
+		t.Fatalf("receipt = %+v", rc)
+	}
+	select {
+	case <-parked.started:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the parse never finished")
+	}
+
+	// SIGTERM lands now: the context is cancelled while the worker holds a
+	// finished parse; the drain times out because the worker is parked
+	kill()
+	sctx, c := context.WithTimeout(ctx, 300*time.Millisecond)
+	p.Stop(sctx)
+	c()
+	close(parked.park) // the worker goes on to the store step with the cancelled context
+	select {
+	case got := <-done:
+		if got != rc.ID+":interrupted" {
+			t.Fatalf("the interrupted job finished as %s, want interrupted", got)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the worker never reported the interrupted parse")
+	}
+	st, reason, err := db.SubmissionStatus(ctx, rc.ID)
+	if err != nil || st != "parsing" || reason != "" {
+		t.Fatalf("status after the interrupted store step = %q %q (%v), want parsing with no sentence", st, reason, err)
+	}
+
+	// the next start requeues it and takes it to ready by itself
+	done2 := make(chan string, 4)
+	p2 := New(db, dir, registry(t), 1, 64<<20, DefaultLimits)
+	p2.onDone = func(id, status string) {
+		select {
+		case done2 <- id + ":" + status:
+		default:
+		}
+	}
+	ctx2, cancel2 := context.WithCancel(ctx)
+	defer cancel2()
+	if err := p2.Start(ctx2); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		sctx, c := context.WithTimeout(context.Background(), 5*time.Second)
+		defer c()
+		p2.Stop(sctx)
+	})
+	select {
+	case got := <-done2:
+		if got != rc.ID+":ready" {
+			t.Errorf("the resumed job finished as %s", got)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the resumed job never ran")
+	}
+	sub, err := db.GetSubmission(ctx, rc.ID)
+	if err != nil || sub.ParseStatus != "ready" || sub.EntryCount != 540 {
+		t.Errorf("after resuming: %+v (%v)", sub, err)
+	}
+}
+
 // TestSigtermDuringParseLeavesTheJobQueuedAndItResumes: a process killed
 // mid-parse leaves the row 'parsing' with nobody to finish it. The next
 // start requeues it and a worker takes it to ready.
