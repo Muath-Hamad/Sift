@@ -623,6 +623,17 @@ func (ix *Index) Locate(f Filter, n int) (entry, position int, ok bool) {
 func ReadLines(log io.ReaderAt, recs []LineRec) ([]string, error) {
 	out := make([]string, len(recs))
 	for i, r := range recs {
+		// a line the parser cut (parse.MaxLine and over) is served cut the
+		// same way, head plus marker (task 9.8): the raw file keeps every
+		// byte for the download, but no window carries a 20 MB line
+		if r.Length >= parse.MaxLine {
+			buf := make([]byte, parse.LongLineText)
+			if _, err := log.ReadAt(buf, int64(r.Offset)); err != nil && !errors.Is(err, io.EOF) {
+				return nil, fmt.Errorf("read line at %d: %w", r.Offset, err)
+			}
+			out[i] = string(buf) + parse.LongLineMarker(int(r.Length))
+			continue
+		}
 		buf := make([]byte, r.Length)
 		if _, err := log.ReadAt(buf, int64(r.Offset)); err != nil && !errors.Is(err, io.EOF) {
 			return nil, fmt.Errorf("read line at %d: %w", r.Offset, err)

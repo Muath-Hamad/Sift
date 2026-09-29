@@ -36,7 +36,7 @@ Round 2 measured the Phase 8 build again with nothing else running:
 
 | Operation | Budget (§17) | Measured |
 |---|---|---|
-| Idle RSS | ≤ 30 MB | **19,968 kB** in the container after 40 min; **29,324 kB** native on Windows (near the budget — tracked as 9.8, SIF-107; the budget is read against the container). On the owner's Mac, 2026-09-29: 21,664 kB after a 16 MB parse and 3½ idle minutes |
+| Idle RSS | ≤ 30 MB | **19,968 kB** in the container after 40 min; **29,324 kB** native on Windows (near the budget — tracked as 9.8, SIF-107; the budget is read against the container). On the owner's Mac, 2026-09-29: 21,664 kB after a 16 MB parse and 3½ idle minutes; **26,128 kB** from a fresh start on an empty data directory, read at 45 s and again at 90 s (N13, task 9.8). The native figures sit 6–9 MB above the container's for the same binary doing the same nothing — the platform's share of the runtime, not the service's — so the budget is read against the container and nothing in the service changes |
 | Ingest a 15 MB log, upload → ready | ≤ 3 s | **1.68–1.71 s** Android, **1.86–1.99 s** iOS |
 | Viewer window (200 entries) | ≤ 30 ms | **≤ 7 ms** p95 |
 | Analysis page, 1,000 submissions | ≤ 300 ms | **≤ 184 ms** p95 (8.24 runs the tags query alongside the rest) |

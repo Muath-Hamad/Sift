@@ -81,7 +81,16 @@ func (s *LineScanner) split(data []byte, atEOF bool) (int, []byte, error) {
 func (s *LineScanner) endLong(n, nl int) []byte {
 	total := s.longLen + n
 	s.Length, s.Advance = total, total+nl
-	tok := append(s.long, " …[line truncated: "+strconv.Itoa(total)+" bytes]"...)
+	tok := append(s.long, LongLineMarker(total)...)
 	s.long, s.longLen = nil, 0
 	return tok
+}
+
+// LongLineMarker is what follows the LongLineText-byte head of a line of
+// total bytes wherever the line is shown cut: the parser writes it into
+// the entry's text, and files.ReadLines writes the same when it serves
+// the line from the raw file (task 9.8), so the viewer and the sidecar
+// agree and no request carries a 20 MB line.
+func LongLineMarker(total int) string {
+	return " …[line truncated: " + strconv.Itoa(total) + " bytes]"
 }

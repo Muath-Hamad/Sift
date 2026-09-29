@@ -552,7 +552,7 @@ Acceptance: every box above is ticked by its issue, and the same four-stage acce
 - [x] Focus after "Show more events" and after a list row's *Keep*; the Sign in link carries `next`; drag-copy yields raw lines; a match inside a folded stack is revealed; the timeline's role and name; the seven contrast pairs; English 24-hour times on the timeline; controls reachable at 390 px, 768 px and 200 % zoom.
 
 ### 9.8 A line over 1 MB is served whole; native idle RSS near the budget (N12, N13 · SIF-107)
-- [ ] The lines API sends a cut line with the parser's marker and the viewer says so; the native idle figure measured and recorded.
+- [x] The lines API sends a cut line with the parser's marker and the viewer says so; the native idle figure measured and recorded.
 
 ### 9.9 The startup VACUUM blocks the service silently (N14 · SIF-109)
 - [ ] A log line before the reclaim, `/healthz` answering throughout, a size bound above which the operator runs it.
