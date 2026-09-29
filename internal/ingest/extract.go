@@ -425,16 +425,6 @@ type readCloser struct {
 	io.Closer
 }
 
-type multiCloser []io.Closer
-
-func (m multiCloser) Close() error {
-	var errs []error
-	for _, c := range m {
-		errs = append(errs, c.Close())
-	}
-	return errors.Join(errs...)
-}
-
 // finderArtefact is a member the Mac Finder adds when it zips a folder:
 // the AppleDouble copies under __MACOSX/ ("._" prefixed, resource forks
 // and metadata, binary). They belong to no export, and one is a small

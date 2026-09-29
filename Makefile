@@ -43,9 +43,19 @@ test: css
 cover-gaps: test
 	@$(GO) tool cover -func=$(COVER) | awk '$$3 == "0.0%"' | sed 's/github.com\/Muath-Hamad\/sift\///'
 
+# staticcheck is required, not optional (task 10.6): a lint that skipped
+# itself when the tool was missing let chains pass unchecked. It is found
+# on PATH or where `go install` puts it; its configuration is
+# staticcheck.conf. The browser tests sit behind the e2e tag and are
+# vetted and checked too.
+STATICCHECK ?= $(or $(shell command -v staticcheck 2>/dev/null),$(shell $(GO) env GOPATH)/bin/staticcheck$(EXE))
+
 lint:
+	@test -x "$(STATICCHECK)" || { echo "make lint needs staticcheck, which is not installed. Install it with: go install honnef.co/go/tools/cmd/staticcheck@latest"; exit 1; }
 	$(GO) vet ./...
-	@if command -v staticcheck >/dev/null 2>&1; then staticcheck ./...; else echo "staticcheck not installed; skipped"; fi
+	$(GO) vet -tags e2e ./e2e/...
+	"$(STATICCHECK)" ./...
+	"$(STATICCHECK)" -tags e2e ./e2e/...
 
 # Loads .env if present, then runs the server from source.
 run:

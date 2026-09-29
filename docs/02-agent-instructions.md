@@ -117,7 +117,7 @@ Keep packages small and dependency direction one-way: `web → {ingest, analyze}
 make build      # CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/sift ./cmd/sift
 make test       # go test -coverpkg=./internal/...,./cmd/... -coverprofile=cover.out ./... && scripts/coverage-gate.sh cover.out
 make cover-gaps # the functions no test reaches
-make lint       # go vet ./... && staticcheck ./... (if available)
+make lint       # go vet and staticcheck, the e2e tag included; fails when staticcheck is missing (go install honnef.co/go/tools/cmd/staticcheck@latest)
 make run        # go run ./cmd/sift with .env loaded
 make image      # docker build -t sift:dev .
 make size       # print binary size and image size — run after every task that adds a dependency

@@ -138,4 +138,4 @@ The Settings page shows the configuration the service is running with, the stora
 
 ## Working on it
 
-`docs/02-agent-instructions.md` is the build contract; `docs/04-tasks.md` is the ordered plan; the queue is in Linear, and every piece of work is an issue there before it starts. `make build test lint` must pass before anything is done — `make test` also fails when a package's test coverage drops under its floor — and `make e2e` drives the real UI in a headless browser. Pull `main` before you branch; ship tests with every change.
+`docs/02-agent-instructions.md` is the build contract; `docs/04-tasks.md` is the ordered plan; the queue is in Linear, and every piece of work is an issue there before it starts. `make build test lint` must pass before anything is done — `make test` also fails when a package's test coverage drops under its floor, and `make lint` runs `go vet` and staticcheck, which it needs installed (`go install honnef.co/go/tools/cmd/staticcheck@latest`) — and `make e2e` drives the real UI in a headless browser. Pull `main` before you branch; ship tests with every change.

@@ -61,10 +61,9 @@ type app struct {
 	Pipeline *ingest.Pipeline
 }
 
-func startApp(t *testing.T) *app { return startAppWith(t, nil) }
-
-// startAppWith is startApp with a hand on the configuration, for tests
-// that need a non-default mode (viewer access, task 1.2).
+// startAppWith starts the app on a fresh data directory, with a hand on
+// the configuration for tests that need a non-default mode (viewer
+// access, task 1.2); nil keeps the defaults.
 func startAppWith(t *testing.T, mutate func(*config.Config)) *app {
 	t.Helper()
 	dataDir := filepath.Join(t.TempDir(), "data")
