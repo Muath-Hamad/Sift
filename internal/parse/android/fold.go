@@ -89,9 +89,17 @@ func (f *folder) line(ln parse.Line, li lineInfo) error {
 
 	case !li.ok:
 		if f.cur != nil && f.full() {
+			// the entry is at its bound: the rest continues in an entry
+			// that keeps its level, tag, thread and time (tasks 8.11, 9.2)
+			prev := f.cur
 			if err := f.flush(); err != nil {
 				return err
 			}
+			f.cur = &parse.Entry{Section: f.section, Level: prev.Level, Fatal: prev.Fatal, Tag: prev.Tag, Thread: prev.Thread,
+				Version: prev.Version, TS: prev.TS, TSMs: prev.TSMs, Msg: ln.Text, Lines: []parse.Line{ln}, Continued: true}
+			f.kind, f.text = kindContinuation, len(ln.Text)
+			f.absorbFrame(ln.Text)
+			return nil
 		}
 		if f.cur == nil {
 			f.cur = &parse.Entry{Section: f.section, Level: parse.LevelV, Msg: ln.Text, Lines: []parse.Line{ln}}
@@ -103,13 +111,26 @@ func (f *folder) line(ln parse.Line, li lineInfo) error {
 		return nil
 	}
 
-	if f.cur != nil && f.kind != kindMarker && !f.full() && f.sameContext(li) {
+	if f.cur != nil && f.kind != kindMarker && f.sameContext(li) {
 		if frameRe.MatchString(li.msg) {
+			if f.full() {
+				// the trace runs past the bound: it goes on in an entry
+				// marked Continued, which the analyzer counts as nothing
+				// new (task 9.2)
+				if err := f.flush(); err != nil {
+					return err
+				}
+				f.cur = &parse.Entry{Section: f.section, Level: li.level, Fatal: li.fatal, Tag: li.tag, Thread: li.thread, Version: li.version,
+					TS: li.ts, TSMs: li.naiveMs, Msg: li.msg, Lines: []parse.Line{ln}, Continued: true}
+				f.kind, f.text = kindFrame, len(ln.Text)
+				f.absorbFrame(li.msg)
+				return nil
+			}
 			f.add(ln)
 			f.absorbFrame(li.msg)
 			return nil
 		}
-		if f.kind == kindProse && excHeaderRe.MatchString(li.msg) {
+		if f.kind == kindProse && !f.full() && excHeaderRe.MatchString(li.msg) {
 			f.add(ln)
 			f.cur.ExceptionChain = append(f.cur.ExceptionChain, headerChain(li.msg)...)
 			return nil

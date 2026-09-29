@@ -31,10 +31,12 @@ func (s Sentence) Error() string { return string(s) }
 // line that does not match the grammar continues the open entry, so a
 // malformed file — or a fork whose lines stop matching — could otherwise
 // fold millions of lines into one entry and hold them all. An entry that
-// reaches either bound is closed, and the lines after it start a
-// continuation-only entry of their own: every line keeps its number and
-// offset in the sidecar, so nothing the viewer shows is lost. Real entries
-// (a stack trace, a crash report) stay far below both.
+// reaches either bound is closed, and the lines after it continue in an
+// entry marked Continued that keeps the first one's level, tag, thread
+// and time (task 9.2): every line keeps its number and offset in the
+// sidecar, so nothing the viewer shows is lost, and the log's counts do
+// not move. Real entries (a stack trace, a crash report) stay far below
+// both.
 const (
 	MaxEntryLines = 4096
 	MaxEntryText  = 1 << 20 // bytes of line text
@@ -127,6 +129,12 @@ type Entry struct {
 	HasStack       bool
 	ExceptionChain []string // fully qualified class names, outermost first
 	TopAppFrame    string   // first frame under the app prefix, if any
+
+	// Continued marks the tail of an entry that reached MaxEntryLines or
+	// MaxEntryText (task 9.2): it carries the level, tag, thread and time
+	// of the entry before it, and it is no occurrence of its own — the
+	// analyzer gives it neither a signature nor an event.
+	Continued bool
 }
 
 // LineStart is the 1-based file line of the entry's first line.

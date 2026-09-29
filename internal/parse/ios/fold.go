@@ -72,10 +72,16 @@ func (f *folder) line(ln parse.Line) error {
 	if !ok {
 		if f.cur != nil && f.full() {
 			// the entry is at its bound: the rest continues in an entry
-			// of its own (task 8.11)
+			// that keeps its level, tag, thread and time (tasks 8.11, 9.2)
+			prev := f.cur
 			if err := f.flush(); err != nil {
 				return err
 			}
+			f.cur = &parse.Entry{Section: parse.SectionLogger, Level: prev.Level, Tag: prev.Tag, Thread: prev.Thread, Version: prev.Version,
+				TS: prev.TS, TSMs: prev.TSMs, Msg: ln.Text, Lines: []parse.Line{ln}, Continued: true}
+			f.curMs, f.text = prev.TSMs, len(ln.Text)
+			f.absorbFrame(ln.Text)
+			return nil
 		}
 		if f.cur == nil {
 			// a file that opens mid-entry: keep the line as its own entry

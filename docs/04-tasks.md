@@ -534,7 +534,7 @@ Acceptance: every box above is ticked by its issue, and the same four-stage acce
 - [x] A cancelled worker context leaves the row `parsing` for the next start to requeue, the attempt still counted; the SIGTERM test parks after the parse.
 
 ### 9.2 The tail of an entry cut at 4 096 lines becomes a stray entry (N2, N3 · SIF-102)
-- [ ] The remainder of a cut entry continues the entry (level, time, thread) and raises no second event; an expanded huge entry renders through the viewer's windowing.
+- [x] The remainder of a cut entry continues the entry (level, time, thread) and raises no second event; an expanded huge entry renders through the viewer's windowing.
 
 ### 9.3 Signature pages headed "[" (N8 · SIF-103)
 - [x] A heading is always recognisable: the exception class, else the first literal words after any leading placeholders, else the tag.

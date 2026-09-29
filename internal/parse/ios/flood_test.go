@@ -128,8 +128,13 @@ func TestFoldSplitsAnEntryAtItsBound(t *testing.T) {
 	if err := f.flush(); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || len(got[0].Lines) != parse.MaxEntryLines || len(got[1].Lines) != 5 || got[1].TS != "" {
+	if len(got) != 2 || len(got[0].Lines) != parse.MaxEntryLines || len(got[1].Lines) != 5 {
 		t.Fatalf("entries = %d", len(got))
+	}
+	// the tail continues the entry (9.2): the same level, tag and time,
+	// marked Continued
+	if tail := got[1]; !tail.Continued || tail.TS != got[0].TS || tail.Level != got[0].Level || tail.Tag != got[0].Tag || got[0].Continued {
+		t.Errorf("the tail = %+v, head %+v", got[1], got[0])
 	}
 	if got[1].LineStart() != parse.MaxEntryLines+1 {
 		t.Errorf("the continuation starts at line %d", got[1].LineStart())
