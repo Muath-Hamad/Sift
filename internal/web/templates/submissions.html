@@ -41,6 +41,8 @@
     <label class="select"><span class="label">OS</span><select name="os" aria-label="OS"><option value="">any</option>{{range .Options.OSes}}<option{{if eq . $.Filter.OS}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
     <label class="select"><span class="label">Device</span><select name="device" aria-label="Device"><option value="">any</option>{{range .Options.Devices}}<option{{if eq . $.Filter.Device}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
     <label class="select"><span class="label">Severity</span><select name="severity" aria-label="Severity"><option value="">any</option>{{range $s := list "critical" "high" "medium" "low" "clean"}}<option value="{{$s}}"{{if eq $s $.Filter.Severity}} selected{{end}}>{{$s}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    {{/* the Android feedback form's reason (10.2); shown once a report carries one */}}
+    {{if or .Options.Reasons .Filter.Reason}}<label class="select"><span class="label">Reason</span><select name="reason" aria-label="Reason"><option value="">any</option>{{range .Options.Reasons}}<option{{if eq . $.Filter.Reason}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>{{end}}
     <span class="spacer"></span>
     <span class="count" id="list-count">{{.List.Total}} {{plural .List.Total "submission" "submissions"}}</span>
   </div>

@@ -81,8 +81,11 @@ type Result struct {
 	Container Container
 	Platform  parse.Platform
 	Message   string
-	Members   []Member
-	closer    io.Closer
+	// Reason is the reason picked in the Android feedback form, when the
+	// message came from a Feedback.txt that carries one (task 10.2).
+	Reason  string
+	Members []Member
+	closer  io.Closer
 }
 
 // Close releases what Extract holds open. It is safe to call more than once:
@@ -253,9 +256,9 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 		return nil, ErrMultipleLogs
 	}
 
-	message := ""
+	message, reason := "", ""
 	if msgFile != nil {
-		message = readMessage(msgFile, lim)
+		message, reason = readMessage(msgFile, lim)
 	}
 
 	members := make([]Member, 0, len(logs))
@@ -267,7 +270,7 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 			Open: func() (io.ReadCloser, error) { return openMember(l.f, l.gz, lim) },
 		})
 	}
-	return &Result{Container: Zip, Platform: plat, Message: message, Members: members, closer: zr}, nil
+	return &Result{Container: Zip, Platform: plat, Message: message, Reason: reason, Members: members, closer: zr}, nil
 }
 
 // openMember opens one log member: gunzipped if it is gzip, size-guarded
@@ -326,15 +329,15 @@ func isMessageCandidate(m *zip.File, lim Limits) bool {
 	return ext == ".txt" || ext == ".md" || ext == ""
 }
 
-func readMessage(m *zip.File, lim Limits) string {
+func readMessage(m *zip.File, lim Limits) (message, reason string) {
 	rc, err := m.Open()
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer rc.Close()
 	b, err := io.ReadAll(io.LimitReader(rc, lim.MaxMessage+1))
 	if err != nil || int64(len(b)) > lim.MaxMessage || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
-		return ""
+		return "", ""
 	}
 	return messageText(string(b))
 }
@@ -344,16 +347,17 @@ func readMessage(m *zip.File, lim Limits) string {
 // "Reason: <the category the user picked>" and "Comment:" followed by
 // what they typed, in whatever language. The message shown is the reason
 // and the comment joined with a dash, as the owner asked (2026-09-08);
-// any other member is its text, trimmed.
+// any other member is its text, trimmed. The reason also comes back on
+// its own, for the list's Reason filter (task 10.2).
 var feedbackBanner = regexp.MustCompile(`^=+ *FEEDBACK *=+$`)
 
-func messageText(text string) string {
+func messageText(text string) (message, reason string) {
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
 	first, rest, _ := strings.Cut(text, "\n")
 	if !feedbackBanner.MatchString(strings.TrimSpace(first)) {
-		return text
+		return text, ""
 	}
-	var reason, comment string
+	var comment string
 	inComment := false
 	for _, line := range strings.Split(rest, "\n") {
 		switch {
@@ -372,11 +376,11 @@ func messageText(text string) string {
 	comment = strings.TrimSpace(comment)
 	switch {
 	case reason != "" && comment != "":
-		return reason + " — " + comment
+		return reason + " — " + comment, reason
 	case comment != "":
-		return comment
+		return comment, ""
 	}
-	return reason
+	return reason, reason
 }
 
 // safeMemberPath rejects absolute paths, Windows drive letters, and any

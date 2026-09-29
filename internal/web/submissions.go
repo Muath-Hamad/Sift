@@ -44,6 +44,7 @@ func listParams(r *http.Request) listQuery {
 	f.OS = q.Get("os")
 	f.Device = q.Get("device")
 	f.Severity = oneOf(q.Get("severity"), "clean", "low", "medium", "high", "critical")
+	f.Reason = strings.TrimSpace(q.Get("reason"))
 	f.Query = strings.TrimSpace(q.Get("q"))
 	f.Page = intParam(q.Get("page"), 1)
 	if f.Page < 1 {
@@ -123,6 +124,7 @@ func (lq listQuery) Values(page int) url.Values {
 	set("os", lq.OS)
 	set("device", lq.Device)
 	set("severity", lq.Severity)
+	set("reason", lq.Reason)
 	set("q", lq.Query)
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
@@ -135,7 +137,7 @@ func (lq listQuery) Values(page int) url.Values {
 
 // Active is whether any narrowing filter is set (the empty state differs).
 func (lq listQuery) Active() bool {
-	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Query != "" || lq.Range != "all"
+	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Reason != "" || lq.Query != "" || lq.Range != "all"
 }
 
 // ListData is what the list fragment renders.

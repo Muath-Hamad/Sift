@@ -36,6 +36,7 @@ type ListFilter struct {
 	OS       string // "Android 11" / "iOS 15.1", as the OS column shows it
 	Device   string // "Google Pixel 4a", manufacturer and model
 	Severity string // clean|low|medium|high|critical
+	Reason   string // the Android feedback form's reason, exactly (10.2)
 	Query    string // LIKE over user_message and original_name
 	Page     int    // 1-based
 	PageSize int    // default 50
@@ -122,6 +123,9 @@ func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, er
 	default:
 		add(`worst_severity = ?`, f.Severity)
 	}
+	if f.Reason != "" {
+		add(`feedback_reason = ?`, f.Reason)
+	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		like := "%" + escapeLike(q) + "%"
 		add(`(COALESCE(user_message,'') LIKE ? ESCAPE '\' OR original_name LIKE ? ESCAPE '\')`, like, like)
@@ -156,6 +160,7 @@ type FilterOptions struct {
 	Versions []string
 	OSes     []string // "Android 11", "iOS 15.1"
 	Devices  []string // "Google Pixel 4a"
+	Reasons  []string // the feedback form's reasons on file (10.2)
 }
 
 // SubmissionFilterOptions lists what the parsed submissions actually
@@ -170,6 +175,9 @@ func (d *DB) SubmissionFilterOptions(ctx context.Context) (*FilterOptions, error
 		return nil, err
 	}
 	if o.Devices, err = d.strings(ctx, `SELECT DISTINCT TRIM(COALESCE(manufacturer,'') || ' ' || COALESCE(model,'')) AS dev FROM submissions WHERE dev != '' ORDER BY dev`); err != nil {
+		return nil, err
+	}
+	if o.Reasons, err = d.strings(ctx, `SELECT DISTINCT feedback_reason FROM submissions WHERE feedback_reason IS NOT NULL AND feedback_reason != '' ORDER BY 1`); err != nil {
 		return nil, err
 	}
 	return o, nil

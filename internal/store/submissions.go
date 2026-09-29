@@ -22,8 +22,11 @@ type Submission struct {
 	UserMessage   string
 	Platform      string
 	ParseStatus   string
-	ParseError    string
-	ParsedAt      int64
+	// FeedbackReason is the reason picked in the Android feedback form
+	// (task 10.2), empty when the report had none.
+	FeedbackReason string
+	ParseError     string
+	ParsedAt       int64
 
 	SysinfoTime    int64
 	Manufacturer   string
@@ -59,7 +62,8 @@ const submissionCols = `id, uploaded_at, original_name, container_type, sha256, 
 	COALESCE(build_variant,''), COALESCE(locale,''), COALESCE(days_installed,0), COALESCE(first_version,0),
 	COALESCE(package,''), COALESCE(trace_url,''),
 	COALESCE(content_start,0), COALESCE(content_end,0), COALESCE(utc_offset_min,0),
-	line_count, entry_count, crash_count, error_count, exception_count, COALESCE(worst_severity,''), flags`
+	line_count, entry_count, crash_count, error_count, exception_count, COALESCE(worst_severity,''), flags,
+	COALESCE(feedback_reason,'')`
 
 func scanSubmission(row interface{ Scan(...any) error }) (*Submission, error) {
 	var s Submission
@@ -73,6 +77,7 @@ func scanSubmission(row interface{ Scan(...any) error }) (*Submission, error) {
 		&s.Package, &s.TraceURL,
 		&s.ContentStart, &s.ContentEnd, &s.UTCOffsetMin,
 		&s.LineCount, &s.EntryCount, &s.CrashCount, &s.ErrorCount, &s.ExceptionCount, &s.WorstSeverity, &flags,
+		&s.FeedbackReason,
 	)
 	if err != nil {
 		return nil, err

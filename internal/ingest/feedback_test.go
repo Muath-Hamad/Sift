@@ -30,8 +30,22 @@ func TestMessageTextReadsTheFeedbackFile(t *testing.T) {
 		{"empty", "", ""},
 	}
 	for _, c := range cases {
-		if got := messageText(c.in); got != c.want {
+		if got, _ := messageText(c.in); got != c.want {
 			t.Errorf("%s: messageText(%q) = %q, want %q", c.name, c.in, got, c.want)
+		}
+	}
+	// the reason comes back on its own for the list's filter (task 10.2):
+	// only from the feedback form, with or without a comment
+	for in, want := range map[string]string{
+		"======== FEEDBACK =========\nReason: Something's not working\nComment:\nslow\n": "Something's not working",
+		"======== FEEDBACK =========\nReason: Other\nComment: it crashed twice\n":        "Other",
+		"======== FEEDBACK =========\r\nReason:  Other \r\nComment:\r\n":                 "Other",
+		"======== FEEDBACK =========\nReason:\nComment:\nfirst line\n":                   "",
+		"Reason: R\nComment: C\n": "", // no banner: not the form
+		"just notes":              "",
+	} {
+		if _, got := messageText(in); got != want {
+			t.Errorf("messageText(%q) reason = %q, want %q", in, got, want)
 		}
 	}
 }

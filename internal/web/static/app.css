@@ -676,3 +676,8 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
 }
 /* 8.18: the keyboard overlay is a dialog with its own Close button */
 .kbd-overlay .panel > .btn { margin-top: var(--s-3); }
+/* 10.2: the list's sixth select (Reason) no longer fits one row at 1280 px
+   beside the device names real reports carry; the bar wraps at every width
+   instead of only under 1024 px, and stays the design's 40 px while its
+   controls fit */
+.filter-bar { flex-wrap: wrap; height: auto; min-height: var(--filter-h); }

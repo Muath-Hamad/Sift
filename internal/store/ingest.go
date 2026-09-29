@@ -21,8 +21,12 @@ type NewSubmission struct {
 	SHA256        string
 	SizeBytes     int64
 	UserMessage   string
-	Platform      string
-	Logs          []NewLog
+	// FeedbackReason is the reason picked in the Android feedback form,
+	// when the upload carried one (task 10.2); UserMessage still leads
+	// with it.
+	FeedbackReason string
+	Platform       string
+	Logs           []NewLog
 }
 
 // NewLog is one log inside a received upload (2i.7): its member name, or
@@ -46,9 +50,9 @@ func (d *DB) InsertSubmission(ctx context.Context, s NewSubmission) error {
 	}
 	defer tx.Rollback() //nolint:errcheck
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO submissions (id, uploaded_at, original_name, container_type, sha256, size_bytes, user_message, platform, parse_status)
-		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, 'queued')`,
-		s.ID, s.UploadedAt, s.OriginalName, s.ContainerType, s.SHA256, s.SizeBytes, s.UserMessage, s.Platform); err != nil {
+		INSERT INTO submissions (id, uploaded_at, original_name, container_type, sha256, size_bytes, user_message, feedback_reason, platform, parse_status)
+		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, 'queued')`,
+		s.ID, s.UploadedAt, s.OriginalName, s.ContainerType, s.SHA256, s.SizeBytes, s.UserMessage, s.FeedbackReason, s.Platform); err != nil {
 		return err
 	}
 	for i, l := range s.Logs {

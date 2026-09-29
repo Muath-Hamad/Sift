@@ -112,6 +112,54 @@ func TestSubmissionsListFilters(t *testing.T) {
 	}
 }
 
+// TestSubmissionsListReasonFilter (task 10.2): the Android feedback form's
+// reason is a filter of its own, offered from the reasons on file, kept by
+// the pager and the refresh link, and a report without one is not hidden
+// while the filter is "any".
+func TestSubmissionsListReasonFilter(t *testing.T) {
+	s, c := newPipelineServer(t)
+	ids := seedList(t, s)
+	A, B, C, D := ids[0], ids[1], ids[2], ids[3]
+	if _, err := s.deps.DB.Writer().ExecContext(context.Background(),
+		`UPDATE submissions SET feedback_reason = CASE id WHEN ? THEN 'Something''s not working' WHEN ? THEN 'Other' END`, A, D); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"", []string{A, B, C, D}},
+		{"reason=" + url.QueryEscape("Something's not working"), []string{A}},
+		{"reason=Other", []string{D}},
+		{"reason=Other&platform=ios", nil},
+		{"reason=" + url.QueryEscape("Feature request"), nil},
+	} {
+		if got := rowIDs(getList(t, s, c, tc.query)); strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("?%s → %v, want %v", tc.query, got, tc.want)
+		}
+	}
+	if body := getList(t, s, c, "reason="+url.QueryEscape("Feature request")); !strings.Contains(body, "No submissions match these filters.") {
+		t.Error("a reason no report carries should show the filtered empty state")
+	}
+	// the refresh and next-page links keep the reason
+	if body := getList(t, s, c, "reason=Other&limit=1"); !strings.Contains(body, "reason=Other") {
+		t.Errorf("the list's links drop the reason: %s", body)
+	}
+
+	page := readBody(do(t, s, "GET", "/submissions?reason=Other", opts{cookie: c}))
+	want := `<select name="reason" aria-label="Reason"><option value="">any</option><option selected>Other</option><option>Something&#39;s not working</option></select>`
+	if !strings.Contains(page, want) {
+		t.Errorf("the Reason select should offer the reasons on file with the current one selected; page has %s", between(page, `name="reason"`, `</select>`))
+	}
+	// no report with a reason, no select
+	if _, err := s.deps.DB.Writer().ExecContext(context.Background(), `UPDATE submissions SET feedback_reason = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if page := readBody(do(t, s, "GET", "/submissions", opts{cookie: c})); strings.Contains(page, `name="reason"`) {
+		t.Error("the Reason select is shown with no reason on file")
+	}
+}
+
 func TestSubmissionsListRows(t *testing.T) {
 	s, c := newPipelineServer(t)
 	ids := seedList(t, s)

@@ -121,6 +121,9 @@ func TestExtractMockZip(t *testing.T) {
 	if res.Message != "Something's not working — Messages arrive late unless I open the app" {
 		t.Errorf("message = %q", res.Message)
 	}
+	if res.Reason != "Something's not working" {
+		t.Errorf("reason = %q, want the feedback form's", res.Reason)
+	}
 	if len(res.Members) != 1 || res.Members[0].Name != "DebugLogs.txt" {
 		t.Errorf("members = %+v, want the one DebugLogs.txt", res.Members)
 	}
