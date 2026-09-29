@@ -267,7 +267,7 @@ Acceptance: a zip shaped like the real report becomes one ready submission whose
 ### 2i.8 App frame for iOS stacks
 *Created 2026-09-08 at the owner's request (SIF-73).*
 - [x] With `SIFT_IOS_APP_PREFIX` unset or unmatched, `top_app_frame` is the first frame whose image is not a system image, before falling back to the first frame. *(Apple's dynamic libraries, dyld and the system frameworks are system images; the app executable under any name and the app's own frameworks count as the app.)*
-- [ ] The owner sets `SIFT_IOS_APP_PREFIX` to the app target's Product Name in the instance's `.env`; the value is never committed.
+- [x] The owner sets `SIFT_IOS_APP_PREFIX` to the app target's Product Name in the instance's `.env`; the value is never committed. *(Owner decision 2026-09-19, closed 2026-09-29: it stays unset until a real uncaught-exception log arrives — the first non-Apple frame already answers correctly.)*
 
 Acceptance: the synthetic crash fixture's `top_app_frame` is `-[ConversationViewController updateNavigationTitle]` with the prefix unset and with the prefix `App`.
 
@@ -308,8 +308,8 @@ Acceptance: renders the mock; the `trace_url` is shown as text, not a link (offl
 Acceptance: filtered offset semantics tested (offset counts matched entries); `fold=0` on a stack entry returns each frame as its own item; 200-entry window on a 15 MB file ≤ 30 ms.
 
 ### 4.3 Viewer
-- [ ] `viewer.js` per §13: virtualized list, level toggles, tag and thread filters, version filter, section tabs share the viewer, stack folding with expand, gutter events, `[`/`]` navigation, events side panel, thread hover names, copy raw lines.
-- [ ] Row rendering via `textContent` only; classes per design spec.
+- [x] `viewer.js` per §13: virtualized list, level toggles, tag and thread filters, version filter, section tabs share the viewer, stack folding with expand, gutter events, `[`/`]` navigation, events side panel, thread hover names, copy raw lines.
+- [x] Row rendering via `textContent` only; classes per design spec.
 
 Acceptance: manual checklist in the PR description covering each interaction on the mock and on a generated 15 MB file; scrolling stays smooth (no more than ~300 DOM rows at any time); toggling `D` off changes `matched` and keeps the current top entry in view when possible.
 
@@ -457,34 +457,34 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 - [x] The keyboard walk waits for the timeline and keys controls on stable attributes; the search budget test's plain and case-insensitive queries match.
 
 ### 8.3 Sign-in: open redirect through `next` (M2 · SIF-79)
-- [ ] `safeNext` accepts only a same-site path.
+- [x] `safeNext` accepts only a same-site path.
 
 ### 8.4 Auth and config: bcrypt viewer password, limiter note (n5, n42 · SIF-80)
-- [ ] A viewer password that verifies as the admin's is refused; the limiter's per-address bucket is documented.
+- [x] A viewer password that verifies as the admin's is refused; the limiter's per-address bucket is documented.
 
 ### 8.5 Compose: `SIFT_PORT` in `.env` (M3 · SIF-81)
-- [ ] The container listens on 8080 whatever `.env` says; `SIFT_PORT` is the host port.
+- [x] The container listens on 8080 whatever `.env` says; `SIFT_PORT` is the host port.
 
 ### 8.6 README: container operations that work as written (M4, n21, n22, n41 · SIF-82)
-- [ ] Backup, restore (ownership), upgrade, delete, bcrypt quoting, named volumes, TLS-proxy builds; an unwritable data directory fails with a sentence.
+- [x] Backup, restore (ownership), upgrade, delete, bcrypt quoting, named volumes, TLS-proxy builds; an unwritable data directory fails with a sentence.
 
 ### 8.7 Rescans drop dismissals: warn where it happens (M5 · SIF-83)
-- [ ] Owner decision: warn and waive — a warning beside every rescan trigger, README and pitch reworded.
+- [x] Owner decision: warn and waive — a warning beside every rescan trigger, README and pitch reworded.
 
 ### 8.8 Fixtures keep infrastructure identifiers (M13 · SIF-84)
-- [ ] Owner decision: keep as is — recorded in DECISIONS.
+- [x] Owner decision: keep as is — recorded in DECISIONS.
 
 ### 8.9 Docs and decisions (n24, n25, n26, n38, c1 · SIF-85)
-- [ ] Docs drift fixed, the Build row stamped, pitch claims worded honestly, PERF.md numbers, the regex miss and the owner's 2026-09-19 decisions in DECISIONS.
+- [x] Docs drift fixed, the Build row stamped, pitch claims worded honestly, PERF.md numbers, the regex miss and the owner's 2026-09-19 decisions in DECISIONS.
 
 ### 8.10 Errors reach the admin as sentences (M12, n1 · SIF-86)
-- [ ] No raw Go error or server path in an upload row; one log line per rejected, duplicate or failed upload.
+- [x] No raw Go error or server path in an upload row; one log line per rejected, duplicate or failed upload.
 
 ### 8.11 One malformed file can crash-loop the service (M14 · SIF-87)
-- [ ] Bounded per-entry text in both parsers; a submission interrupted repeatedly ends failed.
+- [x] Bounded per-entry text in both parsers; a submission interrupted repeatedly ends failed.
 
 ### 8.12 Ingest, parse and storage edge cases (n2, n3, n4, n20, n23, n35, n36, n37, n39, n40, c5, c11 · SIF-88)
-- [ ] Each edge case fixed with its test.
+- [x] Each edge case fixed with its test.
 
 ### 8.13 Viewer: level chips show their state (M7 · SIF-89)
 - [x] The rule editor's chip rule no longer matches the viewer's chips.
@@ -519,7 +519,48 @@ Acceptance: `make test` prints per-package coverage and fails under a floor; no 
 ### 8.23 (post-v1) Prune signatures nothing references (SIF-99)
 - [ ] Owner decision: after v1.0.0 — do not start before the tag.
 
+### 8.24 Analysis page sits on §17's 300 ms budget (SIF-100)
+- [x] The tags query runs alongside the rest of the page's queries; 184 ms p95 at 1 000 submissions.
+
 Acceptance: every box above is ticked by its issue, and the same four-stage acceptance, run again on the result, finds no Major.
+
+---
+
+## Phase 9 — v1 acceptance round 2 fixes
+
+*Created 2026-09-19 from acceptance round 2 on `main` @ `2b702c2` (report: the round-2 artifact linked from each issue): the four stages ran again on the Phase 8 result and found one Major and twenty-two Minor and Cosmetic findings (N1–N23). Each task is one Linear issue (SIF-101 … SIF-110) whose description holds the repro, the suspected cause and the acceptance. Worked from 2026-09-29 by the owner's agent at the owner's request; every issue closes with its tests and a green gated run.*
+
+### 9.1 A graceful shutdown during a parse leaves the submission failed (N1 · SIF-101)
+- [x] A cancelled worker context leaves the row `parsing` for the next start to requeue, the attempt still counted; the SIGTERM test parks after the parse.
+
+### 9.2 The tail of an entry cut at 4 096 lines becomes a stray entry (N2, N3 · SIF-102)
+- [ ] The remainder of a cut entry continues the entry (level, time, thread) and raises no second event; an expanded huge entry renders through the viewer's windowing.
+
+### 9.3 Signature pages headed "[" (N8 · SIF-103)
+- [ ] A heading is always recognisable: the exception class, else the first literal words after any leading placeholders, else the tag.
+
+### 9.4 Timeline "All" hides the oldest reports (N10, N15 · SIF-104)
+- [ ] No report is silently absent from All (coarser buckets, or a note naming how many are not drawn); a multi-year axis carries the year.
+
+### 9.5 README ops: restore on a fresh machine, a TLS build that stamps its version (N9, N11 · SIF-108)
+- [x] `docker compose create` before the restore's copy, the volume named beside `down -v`, the Git Bash note; the TLS recipe passes `make build`'s `-X` flags; `dist/` and `sift-backup/` ignored.
+
+### 9.6 Doc drift after the Phase 8 merges (N21 · SIF-105)
+- [x] Phase 8 boxes ticked, 8.24 and this section added, the migration header and the 8.11 decision say 0007, PERF carries round 2's numbers and the events-paging figures, the regex figure is the measured one.
+
+### 9.7 Viewer and page follow-ups (N4–N7 and round 1's partly fixed items · SIF-106)
+- [ ] Focus after "Show more events" and after a list row's *Keep*; the Sign in link carries `next`; drag-copy yields raw lines; a match inside a folded stack is revealed; the timeline's role and name; the seven contrast pairs; English 24-hour times on the timeline; controls reachable at 390 px, 768 px and 200 % zoom.
+
+### 9.8 A line over 1 MB is served whole; native idle RSS near the budget (N12, N13 · SIF-107)
+- [ ] The lines API sends a cut line with the parser's marker and the viewer says so; the native idle figure measured and recorded.
+
+### 9.9 The startup VACUUM blocks the service silently (N14 · SIF-109)
+- [ ] A log line before the reclaim, `/healthz` answering throughout, a size bound above which the operator runs it.
+
+### 9.10 Copy and cosmetics (N16–N20, N22, N23 · SIF-110)
+- [ ] The empty-filter sentence, the truncated-zip sentence, thread names in the URL and in spec order, the pitch's rescan wording, the `time_unresolved` badge in words, the two refusal messages, neutral wording after an interrupted parse.
+
+Acceptance: every box above is ticked by its issue with its tests, and the acceptance stages, run again on the result, find no Major.
 
 ---
 
