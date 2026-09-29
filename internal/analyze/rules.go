@@ -228,9 +228,9 @@ func (c *Compiled) MatchSection(title, body string) bool {
 	return body != "" && !strings.EqualFold(body, "None")
 }
 
-// Builtins are the §8.2 rules: the nine Android ones of task 5.3 and the
-// six iOS ones of 5.3i, seeded at start (SeedRules writes whichever are
-// missing). Rules whose match is Android grammar carry platform android,
+// Builtins are the §8.2 rules: the nine Android ones of task 5.3, the
+// six iOS ones of 5.3i and the three Android ones of 10.1, seeded at
+// start (SeedRules writes whichever are missing). Rules whose match is Android grammar carry platform android,
 // iOS shapes carry ios; the two whose predicates are shape only (a stack,
 // a level) apply to every platform. §8.2's "or a logcat entry with the
 // fatal flag" clause of the Java-crash rule lives in the native-crash
@@ -254,6 +254,14 @@ func Builtins() []store.Rule {
 		{Name: "Job failed", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "JobRunner", MsgRegex: "Job failed", Severity: "low"},
 		{Name: "Job permanently failed", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "JobRunner", MsgRegex: "Job failed with a permanent", Severity: "medium"},
 		{Name: "WebSocket disconnect storm", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "SignalWebSocket", MsgRegex: "Disconnected", MinCount: 10, Severity: "low"},
+		// the shapes the real oracle shows behind "messages arrive late unless
+		// I open the app" (task 10.1): a job that ran past its lifespan gives
+		// up for good, the push registration job says so on the next line
+		// under its obfuscated class as the tag (so the message alone), and
+		// the websocket is opened again and again
+		{Name: "Job lifespan exceeded", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "JobRunner", MsgRegex: "Failing after surpassing its lifespan", Severity: "low"},
+		{Name: "Push registration failed", Kind: "rule", Scope: "logger", Platform: android, MsgRegex: `^GCM reregistration failed`, Severity: "medium"},
+		{Name: "WebSocket reconnect churn", Kind: "rule", Scope: "logger", Platform: android, TagRegex: "IncomingMessageObserver", MsgRegex: `^Making websocket connection`, MinCount: 10, Severity: "low"},
 		// iOS (5.3i)
 		{Name: "Uncaught exception", Kind: "crash", Scope: "logger", Platform: ios, TagRegex: "AppDelegate", MsgRegex: `^exception: `, Severity: "critical"},                                  // AppDelegate.m uncaughtExceptionHandler, folded with its stack (anatomy §9)
 		{Name: "Assertion failed", Kind: "rule", Scope: "logger", Platform: ios, LevelIn: "E", MsgRegex: `^Assertion failed`, Severity: "medium"},                                             // owsFailDebug in a release build (anatomy §9)

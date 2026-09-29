@@ -564,6 +564,30 @@ Acceptance: every box above is ticked by its issue with its tests, and the accep
 
 ---
 
+## Phase 10 — after round 2: what the real log asked for
+
+The owner's next batch (2026-09-29): the shapes the real Android oracle shows and three small follow-ups, each its own Linear issue. The header's app label (the owner's open question) is not here.
+
+### 10.1 Built-in Android rules for the shapes the real log shows (SIF-111)
+- [x] "Job lifespan exceeded", "Push registration failed" and "WebSocket reconnect churn" seeded like every built-in; the oracle's analysis carries the first two.
+
+### 10.2 Filter the submissions list by the feedback reason (SIF-117)
+- [ ] `feedback_reason` stored on its own, a `reason=` select on the list, the row's label.
+
+### 10.3 Learn the real names of obfuscated tags from stack frames (SIF-118)
+- [ ] `tag → source name` learned per parse, shown beside the tag, signatures keyed on the name.
+
+### 10.4 Keep Android system noise in LOGCAT out of the worst-severity badge (SIF-119)
+- [ ] An **Ignore tags** regex on rules; the "Error line" built-in ignores the known system sources.
+
+### 10.5 Say in the header when a log spans an app update (SIF-120)
+- [ ] The versions a log's lines carry, stored; a header row with the update and a link to its first line.
+
+### 10.6 `make lint` fails loudly when staticcheck is missing, and the code passes it (SIF-116)
+- [ ] No silent skip; the install line in the README; the findings fixed.
+
+---
+
 ## Later (not in v1 — do not start)
 
 - Startup-metrics trend chart from `metrics`.

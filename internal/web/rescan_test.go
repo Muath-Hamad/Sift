@@ -25,12 +25,12 @@ func TestRescanOnMock(t *testing.T) {
 	id := uploadMock(t, s, c)
 
 	before, _, err := s.deps.DB.EventsFor(ctx, id, store.AllEvents)
-	if err != nil || len(before) != 6 {
+	if err != nil || len(before) != 12 {
 		t.Fatalf("events after upload = %d (%v)", len(before), err)
 	}
 	// the page shows them
-	if body := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c})); !strings.Contains(body, `Events <span class="count">6</span>`) {
-		t.Error("the submission page does not count the 6 events")
+	if body := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c})); !strings.Contains(body, `Events <span class="count">12</span>`) {
+		t.Error("the submission page does not count the 12 events")
 	}
 
 	res := do(t, s, "POST", "/submissions/"+id+"/rescan", opts{cookie: c, htmx: true})
@@ -56,7 +56,7 @@ func TestRescanOnMock(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	after, _, _ := s.deps.DB.EventsFor(ctx, id, store.AllEvents)
-	if len(after) != 6 || after[0].ID <= before[len(before)-1].ID {
+	if len(after) != 12 || after[0].ID <= before[len(before)-1].ID {
 		t.Errorf("events after rescan: %+v", after)
 	}
 

@@ -146,9 +146,12 @@ const (
 
 // TestMockEvents is the 5.3 acceptance on the mock: three exceptions with
 // a stack (the W one at line 924 medium, the two I-level RateLimit traces
-// low), one "Job failed" rule event (low, line 935), zero crashes, worst
-// medium. The LOGCAT stream also carries two E lines (the jdwp agent at
-// 467, BiometricPromptCompat at 609), which §8.2's error rule reports.
+// low), one "Job failed" rule event (low, line 935) and, since 10.1, the
+// three jobs that outlived their lifespan (743, 749, 753) with the push
+// registration failure each reports on its next line (744, 750, 754);
+// zero crashes, worst medium. The LOGCAT stream also carries two E lines
+// (the jdwp agent at 467, BiometricPromptCompat at 609), which §8.2's
+// error rule reports. Twelve events in all.
 func TestMockEvents(t *testing.T) {
 	h := newHarness(t)
 	sub := h.ingest(t, "mock.txt", readFile(t, mockPath))
@@ -175,8 +178,25 @@ func TestMockEvents(t *testing.T) {
 	if exc.LineStart != 924 || exc.LineEnd != 933 || exc.SignatureID == 0 || exc.RuleName != "Exception with stack" {
 		t.Errorf("exception event = %+v", exc)
 	}
-	if len(k["rule"]) != 1 || k["rule"][0].RuleName != "Job failed" || k["rule"][0].Severity != "low" || k["rule"][0].LineStart != 935 {
-		t.Errorf("rule events = %+v", k["rule"])
+	wantRules := map[int64][2]string{
+		935: {"Job failed", "low"},
+		743: {"Job lifespan exceeded", "low"}, 749: {"Job lifespan exceeded", "low"}, 753: {"Job lifespan exceeded", "low"},
+		744: {"Push registration failed", "medium"}, 750: {"Push registration failed", "medium"}, 754: {"Push registration failed", "medium"},
+	}
+	if len(k["rule"]) != len(wantRules) {
+		t.Errorf("rule events = %+v, want %d", k["rule"], len(wantRules))
+	}
+	for _, e := range k["rule"] {
+		if w, ok := wantRules[e.LineStart]; !ok || e.RuleName != w[0] || e.Severity != w[1] {
+			t.Errorf("rule event at line %d = %s/%s, want %v", e.LineStart, e.RuleName, e.Severity, w)
+		}
+	}
+	// the churn rule is a threshold rule: two connections in this log are
+	// not ten, so it stays quiet here
+	for _, e := range evs {
+		if e.RuleName == "WebSocket reconnect churn" {
+			t.Errorf("the churn rule fired on two connections: %+v", e)
+		}
 	}
 	if len(k["error"]) != 2 || k["error"][0].Section != 1 || k["error"][0].LineStart != 467 || k["error"][1].LineStart != 609 {
 		t.Errorf("error events = %+v (want the two logcat E lines)", k["error"])
@@ -353,7 +373,7 @@ func TestSyntheticFixtures(t *testing.T) {
 func TestPlatformFilter(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	if rs, _ := h.db.RulesFor(ctx, "android"); len(rs) != 9 {
+	if rs, _ := h.db.RulesFor(ctx, "android"); len(rs) != 12 { // 5.3's nine, 10.1's three
 		t.Errorf("android rules = %d", len(rs))
 	}
 	iosRules, _ := h.db.RulesFor(ctx, "ios")
@@ -619,8 +639,8 @@ func TestAndroidMockFiresNoIOSRule(t *testing.T) {
 	if n := h.count(t, `SELECT COUNT(*) FROM events e JOIN rules r ON r.id = e.rule_id WHERE e.submission_id = ? AND r.platform = 'ios'`, sub.ID); n != 0 {
 		t.Errorf("%d events from iOS rules on an Android log", n)
 	}
-	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 6 {
-		t.Errorf("android mock events = %d, want the 6 of TestMockEvents", n)
+	if n := h.count(t, `SELECT COUNT(*) FROM events WHERE submission_id = ?`, sub.ID); n != 12 {
+		t.Errorf("android mock events = %d, want the 12 of TestMockEvents", n)
 	}
 }
 

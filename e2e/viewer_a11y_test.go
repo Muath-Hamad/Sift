@@ -205,7 +205,7 @@ func TestFocusSurvivesKeepAndDismiss(t *testing.T) {
 	}
 
 	s.click(t, "opening the Events tab", "#events-tab-button")
-	s.waitFor(t, "the events", `document.querySelectorAll("#events-tab .event-row").length === 6`)
+	s.waitFor(t, "the events", `document.querySelectorAll("#events-tab .event-row").length === 12`)
 	settled(t, s, "the events tab")
 	s.clickUntil(t, "dismissing the Job failed event", jobFailedRow+" .event-actions .btn",
 		`document.querySelector("`+jobFailedRow+`") === null`)
