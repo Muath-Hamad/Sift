@@ -120,6 +120,9 @@ func TestReceiveParsesTheMockToReady(t *testing.T) {
 	if sub.UserMessage != "Something's not working — Messages arrive late unless I open the app" || sub.SizeBytes != 102909 || sub.SHA256 == "" {
 		t.Errorf("message/size/sha: %q %d %q", sub.UserMessage, sub.SizeBytes, sub.SHA256)
 	}
+	if sub.FeedbackReason != "Something's not working" {
+		t.Errorf("feedback reason = %q (task 10.2)", sub.FeedbackReason)
+	}
 	if len(sub.Flags) != 0 {
 		t.Errorf("flags = %v", sub.Flags)
 	}
@@ -407,6 +410,9 @@ func TestReceiveParsesTheIOSMockToReady(t *testing.T) {
 	}
 	if sub.UserMessage != "Notifications stop arriving until I open the app" || sub.SizeBytes != 90546 || sub.SHA256 == "" {
 		t.Errorf("message/size/sha: %q %d %q", sub.UserMessage, sub.SizeBytes, sub.SHA256)
+	}
+	if sub.FeedbackReason != "" {
+		t.Errorf("an iOS report has no feedback form, but reason = %q", sub.FeedbackReason)
 	}
 	if len(sub.Flags) != 0 {
 		t.Errorf("flags = %v", sub.Flags)

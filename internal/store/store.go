@@ -90,6 +90,13 @@ func (d *DB) Close() error {
 // schema_migrations, in filename order, each in its own transaction.
 // It is idempotent: a second call applies nothing and returns 0.
 func (d *DB) Migrate(ctx context.Context) (applied int, err error) {
+	return d.migrate(ctx, 0)
+}
+
+// migrate applies the pending migrations up to and including version
+// last, or all of them when last is 0. Only a test stops short: it seeds
+// the rows a later migration's backfill must find (task 10.2).
+func (d *DB) migrate(ctx context.Context, last int) (applied int, err error) {
 	if _, err := d.w.ExecContext(ctx,
 		`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)`,
 	); err != nil {
@@ -119,6 +126,9 @@ func (d *DB) Migrate(ctx context.Context) (applied int, err error) {
 		return 0, err
 	}
 	for _, m := range files {
+		if last > 0 && m.version > last {
+			break
+		}
 		if done[m.version] {
 			continue
 		}

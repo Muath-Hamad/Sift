@@ -246,7 +246,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 │  └───────────────────────────────────────────────────────────────────────┘  │
 │  Selected: Sep 12 – Sep 18 · 41 submissions   [Clear]                       │
 │                                                                             │
-│  [Search message or filename    ] [Platform ▾] [Version ▾] [OS ▾] [Device ▾] [Severity ▾] │ ← .filter-bar, 40px
+│  [Search message or filename] [Platform ▾] [Version ▾] [OS ▾] [Device ▾] [Severity ▾] [Reason ▾] │ ← .filter-bar, 40px
 │                                                                             │
 │  Uploaded        Device            OS           App     Span        Crash Err Exc  Status    │
 │  ─────────────────────────────────────────────────────────────────────────  │
@@ -262,6 +262,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 - "Upload reports" opens the dropzone as a top-of-page section (not a modal) so uploads and the list coexist; it stays open until closed.
 - Clicking a bar selects that day; dragging selects a range; the selection is drawn as a translucent `--selection` band on the canvas and echoed in the "Selected:" line.
 - Severity badge column shows `worst_severity`. Counts columns use `--font-mono`, right-aligned.
+- The Reason select (task 10.2) offers the reasons picked in the Android feedback form that the reports on file carry, and is left out while none does. The filter bar wraps to a second row when its controls do not fit one, at any width; one row stays 40 px.
 - Row click opens the submission. A `.btn-quiet` trash icon at row end deletes after a confirm notice inline ("Delete this submission and its files? [Delete] [Keep]").
 - Empty state (no submissions): "No reports yet. Drop a zip to get started." The upload section is already open on first run and the title row has its Upload button, so the empty state carries no third one (task 8.22). Timeline shows an empty axis, not hidden.
 - Error state: a `failed` row shows `failed` badge and, below it, "Could not parse LOGGER section: line 4021 did not match grammar" with `[Retry]`.

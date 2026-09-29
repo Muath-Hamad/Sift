@@ -375,6 +375,7 @@ CREATE TABLE submissions (
   sha256          TEXT NOT NULL UNIQUE,
   size_bytes      INTEGER NOT NULL,
   user_message    TEXT,
+  feedback_reason TEXT,                       -- the Android feedback form's reason (10.2, migration 0008)
   platform        TEXT NOT NULL DEFAULT 'android',
   parse_status    TEXT NOT NULL,              -- queued|parsing|ready|failed
   parse_error     TEXT,
@@ -546,7 +547,7 @@ Every route except `GET /login`, `POST /login`, `GET /static/*` and `GET /health
 |---|---|
 | `GET /login` · `POST /login` · `POST /logout` | login page; sets/clears cookie |
 | `GET /` | Submissions page: timeline container + filter bar + list |
-| `GET /submissions?mode=upload\|content&platform&from&to&version&os&device&severity&q&page` | list fragment |
+| `GET /submissions?mode=upload\|content&platform&from&to&version&os&device&severity&reason&q&page` | list fragment |
 | `POST /submissions` | multipart upload; returns per-file result fragment |
 | `GET /submissions/{id}` | Submission page: header card, tabs (Log, Logcat, Events, Sections, Jobs, Metrics) |
 | `GET /submissions/{id}/events?show_dismissed` | events list fragment |

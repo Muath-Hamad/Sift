@@ -71,3 +71,37 @@ func TestSubmissionsList(t *testing.T) {
 	s.waitFor(t, "the upload section open", `!document.querySelector('#upload').hidden`)
 	stage(t, s.tab, "upload-open")
 }
+
+// TestSubmissionsListReasonFilter (task 10.2): the Android report's
+// feedback reason is a select of its own; choosing it keeps the Android
+// report and drops the iOS one, which has no feedback form, the URL
+// carries it, and "any" brings both back.
+func TestSubmissionsListReasonFilter(t *testing.T) {
+	s := newSession(t)
+	android := s.readyMock(t)
+	ios := s.uploadZip(t, iosMockZip)
+	s.waitReady(t, ios)
+
+	s.run(t, "opening the submissions page", chromedp.Navigate(s.URL+"/"), chromedp.WaitVisible(`#submissions-list table`, chromedp.ByQuery))
+	s.waitFor(t, "both reports", `document.querySelectorAll('#submissions-list tr[data-id]').length === 2`)
+	if got := s.str(t, `[...document.querySelectorAll('select[name="reason"] option')].map(o => o.textContent).join("|")`); got != "any|Something's not working" {
+		t.Errorf("the Reason select offers %q", got)
+	}
+	choose := func(v string) {
+		s.run(t, "choosing the reason "+v, chromedp.Evaluate(`(() => { const sel = document.querySelector('select[name="reason"]'); sel.value = `+quote(v)+`; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`, nil))
+	}
+	choose("Something's not working")
+	s.waitFor(t, "only the Android report", `document.querySelectorAll('#submissions-list tr[data-id]').length === 1 && document.querySelector('#submissions-list tr[data-id="`+android+`"]') !== null`)
+	s.waitText(t, "the count", `document.querySelector('#list-count').textContent.trim()`, "1 submission")
+	if got := s.str(t, `new URL(location.href).searchParams.get("reason") ?? ""`); got != "Something's not working" {
+		t.Errorf("the URL carries reason=%q", got)
+	}
+	stage(t, s.tab, "reason-filter")
+	// six selects and a long reason do not fit one row at 1280 px: the bar
+	// wraps instead of pushing the Reason select and the count off screen
+	if got := s.str(t, `(() => { const bar = document.querySelector('.filter-bar'), vw = document.documentElement.clientWidth; const out = [...bar.children].filter(e => e.getBoundingClientRect().right > vw + 0.5).map(e => e.className); return out.join(",") + (document.documentElement.scrollWidth > vw ? " page scrolls sideways" : ""); })()`); got != "" {
+		t.Errorf("filter bar items past the right edge: %q", got)
+	}
+	choose("")
+	s.waitFor(t, "both reports again", `document.querySelectorAll('#submissions-list tr[data-id]').length === 2`)
+}

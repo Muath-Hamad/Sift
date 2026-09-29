@@ -572,7 +572,7 @@ The owner's next batch (2026-09-29): the shapes the real Android oracle shows an
 - [x] "Job lifespan exceeded", "Push registration failed" and "WebSocket reconnect churn" seeded like every built-in; the oracle's analysis carries the first two.
 
 ### 10.2 Filter the submissions list by the feedback reason (SIF-117)
-- [ ] `feedback_reason` stored on its own, a `reason=` select on the list, the row's label.
+- [x] `feedback_reason` stored on its own (migration 0008, backfilled from "reason — comment" messages) and a `reason=` select on the list; the filter bar wraps when its controls do not fit. The row keeps its "reason — comment" quote.
 
 ### 10.3 Learn the real names of obfuscated tags from stack frames (SIF-118)
 - [ ] `tag → source name` learned per parse, shown beside the tag, signatures keyed on the name.

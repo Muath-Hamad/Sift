@@ -379,15 +379,16 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	}
 
 	err = p.DB.InsertSubmission(ctx, store.NewSubmission{
-		ID:            id,
-		UploadedAt:    time.Now().UnixMilli(),
-		OriginalName:  filepath.Base(name),
-		ContainerType: string(res.Container),
-		SHA256:        sha,
-		SizeBytes:     logSize,
-		UserMessage:   res.Message,
-		Platform:      string(res.Platform),
-		Logs:          logs,
+		ID:             id,
+		UploadedAt:     time.Now().UnixMilli(),
+		OriginalName:   filepath.Base(name),
+		ContainerType:  string(res.Container),
+		SHA256:         sha,
+		SizeBytes:      logSize,
+		UserMessage:    res.Message,
+		FeedbackReason: res.Reason,
+		Platform:       string(res.Platform),
+		Logs:           logs,
 	})
 	if err != nil {
 		cleanup()
