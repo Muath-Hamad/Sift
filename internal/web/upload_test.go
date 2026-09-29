@@ -458,10 +458,15 @@ func TestJoinedIOSLogsCarryProcessThreads(t *testing.T) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	for _, proc := range []string{"main", "SAE", "NSE"} {
-		if !strings.Contains(page, `">`+proc+"</option>") {
-			t.Errorf("the Thread filter does not offer %s by name alone", proc)
-		}
+	// the processes go by name in the URL, in the anatomy's order (9.10, N18)
+	if want := `<option value="">any</option><option value="main">main</option><option value="NSE">NSE</option><option value="SAE">SAE</option></select>`; !strings.Contains(page, want) {
+		t.Errorf("the Thread filter should offer main, NSE, SAE by name and in that order; page has %s", between(page, `id="thread-select"`, `</select>`))
+	}
+	if got := lines("thread=NSE&offset=0&limit=1"); len(got) == 0 || got[0].Thr != "NSE" || got[0].N < 454 {
+		t.Errorf("?thread=NSE = %+v, want the notification extension's first line", got)
+	}
+	if got := lines("thread=SAE&offset=0&limit=1"); len(got) == 0 || got[0].Thr != "SAE" || got[0].N < 302 {
+		t.Errorf("?thread=SAE = %+v, want the share extension's first line", got)
 	}
 	if !strings.Contains(page, `<td class="kv-k">Process</td><td class="mono">NSE</td>`) {
 		t.Error("the Sections tab does not render a FILE section's rows")
@@ -531,4 +536,18 @@ func clipPage(p string) string {
 		return p[i:end]
 	}
 	return "(no logs block)"
+}
+
+// between is the slice of s from the first from to the next to, for a
+// failure message.
+func between(s, from, to string) string {
+	i := strings.Index(s, from)
+	if i < 0 {
+		return ""
+	}
+	j := strings.Index(s[i:], to)
+	if j < 0 {
+		return s[i:]
+	}
+	return s[i : i+j+len(to)]
 }

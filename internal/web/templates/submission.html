@@ -34,7 +34,7 @@
     {{if $s.DaysInstalled}}<div><span class="k">Installed</span><span class="v">{{$s.DaysInstalled}} days</span></div>{{end}}
     {{if $s.BuildVariant}}<div><span class="k">Variant</span><span class="v">{{$s.BuildVariant}}</span></div>{{end}}
     <div><span class="k">Worst</span>{{if $s.WorstSeverity}}<span class="badge badge-sev-{{$s.WorstSeverity}}">{{$s.WorstSeverity}}</span>{{else}}<span class="badge badge-sev-clean">clean</span>{{end}}</div>
-    {{range $s.Flags}}<div><span class="badge badge-count">{{.}}</span></div>{{end}}
+    {{range $s.Flags}}<div><span class="badge badge-count" title="{{.}}">{{flag .}}</span></div>{{end}}
   </div>
   {{if .Logs}}<div class="meta logs">
     {{range .Logs}}<div><span class="k">Log {{.N}}</span><span class="v mono">{{.Name}}{{if .DuplicateOf}} — {{if eq .DuplicateOf $s.ID}}a copy of another log in this upload, skipped{{else}}already in <a href="/submissions/{{.DuplicateOf}}">an earlier submission</a>, skipped{{end}}{{else}} · lines {{n .LineStart}}–{{n .LineEnd}}{{end}}</span></div>{{end}}

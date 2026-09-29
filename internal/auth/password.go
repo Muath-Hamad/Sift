@@ -3,7 +3,7 @@ package auth
 import (
 	"crypto/sha256"
 	"crypto/subtle"
-	"fmt"
+	"errors"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
@@ -23,12 +23,15 @@ type Password struct {
 func NewPassword(configured string) (Password, error) {
 	if h, ok := strings.CutPrefix(configured, "bcrypt:"); ok {
 		if _, err := bcrypt.Cost([]byte(h)); err != nil {
-			return Password{}, fmt.Errorf("SIFT_ADMIN_PASSWORD has a bcrypt: prefix but the hash is not valid: %v", err)
+			// the usual cause is an unquoted value in .env, whose $ signs
+			// the shell or compose expanded away (task 9.10, N22); Go's
+			// own wording ("hashedSecret too short") helps nobody
+			return Password{}, errors.New("what follows bcrypt: is not a whole bcrypt hash. In .env, put the whole value in single quotes: unquoted, the $ signs in a hash are expanded away")
 		}
 		return Password{bcryptHash: []byte(h)}, nil
 	}
 	if configured == "" {
-		return Password{}, fmt.Errorf("SIFT_ADMIN_PASSWORD is empty")
+		return Password{}, errors.New("the password is empty")
 	}
 	return Password{sha: sha256.Sum256([]byte(configured))}, nil
 }

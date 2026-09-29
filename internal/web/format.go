@@ -28,6 +28,21 @@ var funcs = template.FuncMap{
 	"osname":    osLabel,
 	"spanshort": fmtSpanShort,
 	"skips":     splitSkips,
+	"flag":      flagText,
+}
+
+// flagText words a report flag for the header badge (task 9.10, N20):
+// the parser's token says what it found, the badge says what it means.
+func flagText(f string) string {
+	switch f {
+	case "time_unresolved":
+		return "time zone unknown, shown as UTC"
+	case "logcat_missing":
+		return "no LOGCAT section"
+	case "blocked_threads_present":
+		return "blocked threads reported"
+	}
+	return strings.ReplaceAll(f, "_", " ")
 }
 
 // skipSplit is an upload's skipped logs in the two kinds the row names

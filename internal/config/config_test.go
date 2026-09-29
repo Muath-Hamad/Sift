@@ -84,6 +84,9 @@ func TestLoad(t *testing.T) {
 		{name: "negative duration", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_SESSION_TTL": "-1h"}, wantErr: "SIFT_SESSION_TTL must be a positive duration"},
 		{name: "missing password", env: map[string]string{}, wantErr: "SIFT_ADMIN_PASSWORD is not set"},
 		{name: "bad bcrypt prefix", env: map[string]string{"SIFT_ADMIN_PASSWORD": "bcrypt:nothash"}, wantErr: "not a bcrypt hash"},
+		// an unquoted hash in .env loses its $2a$10$ to the shell; the
+		// sentence says what to do (task 9.10, N22)
+		{name: "hash mangled by the shell", env: map[string]string{"SIFT_ADMIN_PASSWORD": "bcrypt:a0N9qo8uLOickgx2ZMRZoMye"}, wantErr: "single quotes"},
 		{name: "invalid bind", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_BIND": "localhost"}, wantErr: "SIFT_BIND must be an IP address"},
 		{name: "invalid bool", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_COOKIE_SECURE": "yes"}, wantErr: "SIFT_COOKIE_SECURE must be true or false"},
 		{name: "invalid workers", env: map[string]string{"SIFT_ADMIN_PASSWORD": pw, "SIFT_PARSE_WORKERS": "0"}, wantErr: "SIFT_PARSE_WORKERS must be a whole number between 1 and 64"},

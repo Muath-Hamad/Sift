@@ -56,13 +56,13 @@ func New(deps Deps) (*Server, error) {
 	if deps.DB != nil {
 		pw, err := auth.NewPassword(deps.Config.AdminPassword)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("SIFT_ADMIN_PASSWORD: %v", err)
 		}
 		s.password = pw
 		if deps.Config.ViewerAccess == string(auth.AccessPassword) {
 			vp, err := auth.NewPassword(deps.Config.ViewerPassword)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("SIFT_VIEWER_PASSWORD: %v", err)
 			}
 			s.viewer = vp
 		}

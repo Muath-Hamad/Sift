@@ -204,7 +204,10 @@ func (d *DB) QueuedIDs(ctx context.Context) ([]string, error) {
 // be requeued forever. It returns the ids it failed; RequeueInterrupted
 // then requeues the rest.
 func (d *DB) FailInterrupted(ctx context.Context, maxAttempts int, sentence string) ([]string, error) {
-	rows, err := d.w.QueryContext(ctx, `UPDATE submissions SET parse_status = 'failed', parse_error = ?, parse_attempts = 0
+	// the figures an earlier pass of the same parse stored go with it:
+	// a failed row shows none, and stale ones read as a report (9.10, N23)
+	rows, err := d.w.QueryContext(ctx, `UPDATE submissions SET parse_status = 'failed', parse_error = ?, parse_attempts = 0,
+		line_count = 0, entry_count = 0, crash_count = 0, error_count = 0, exception_count = 0, worst_severity = NULL
 		WHERE parse_status = 'parsing' AND parse_attempts >= ? RETURNING id`, sentence, maxAttempts)
 	if err != nil {
 		return nil, err

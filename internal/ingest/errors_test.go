@@ -140,6 +140,9 @@ func TestIngestFailuresAreSentences(t *testing.T) {
 			[2]string{"r/" + iosSAEName, string(iosMain)}),
 			want: "Could not read " + iosMainName + " inside the zip; it is damaged or incomplete. Export the report again and upload it."},
 		{name: "truncated gzip", file: "cut.gz", body: gz[:len(gz)-256], want: msgDamaged},
+		// a zip cut short has no central directory: still a zip, not
+		// "not a log" (task 9.10, N17)
+		{name: "truncated zip", file: "cut.zip", body: zipped[:len(zipped)-512], want: msgDamaged},
 		{name: "zip bomb", file: "bomb.zip", body: zipped, lim: &bomb, want: "The report expands to more than 2× its size; that is not a debug log."},
 		{name: "gzip bomb", file: "bomb.gz", body: gz, lim: &bomb, want: "The report expands to more than 2× its size; that is not a debug log."},
 		{name: "unwritable tmp", file: "report.txt", body: mock, setup: func(t *testing.T, h *harness) {
