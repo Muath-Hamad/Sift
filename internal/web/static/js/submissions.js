@@ -37,9 +37,17 @@ filters?.addEventListener("click", (e) => {
 });
 
 // ---- rows: confirm rows ----
+// Keep removes the confirm row, which held the focus; focus goes back to
+// the Delete button of the row that asked (9.7, round 1's F12), and only
+// falls to the list when that row is gone.
 document.addEventListener("click", (e) => {
   const keep = e.target.closest("[data-row-dismiss]");
-  if (keep) keep.closest("tr")?.remove();
+  if (!keep) return;
+  const confirm = keep.closest("tr");
+  const row = confirm?.previousElementSibling;
+  confirm?.remove();
+  const back = row?.querySelector('.row-actions button[aria-label="Delete"]') || $("#submissions-list");
+  back?.focus({ preventScroll: true });
 });
 
 // ---- a whole row opens its submission (§7.2, task 8.22) ----

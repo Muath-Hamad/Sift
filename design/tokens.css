@@ -8,6 +8,12 @@
    --sev-critical, --danger  #e5534b → #ec655d  badge text was 4.15:1 on --bg-1; now 4.82:1 (task 8.22).
    All other --fg-* and every --lvl-* on --bg-0 pass unchanged
    (--lvl-w on --bg-0 = 8.8:1, --lvl-e = 5.9:1, --lvl-v = 6.6:1).
+   Task 9.7 (hover and selection backgrounds, round 1's F15):
+   --fg-2 #8f969f → #9aa1aa (4.5:1 on --bg-3, the hovered panel);
+   --sev-critical, --danger #ec655d → #f07069 and --sev-low #6f8fb0 → #8aa5c2
+   (4.5:1 on --bg-2, the hovered row); --selection #2f4a6b → #1f3049 so every
+   --lvl-* and --fg-* reads on a selected row; --match #7a6a2a → #5c4e1e so
+   --fg-0 reads on a search hit. internal/web/contrast_test.go pins them.
    ============================================================ */
 :root {
   /* surfaces */
@@ -21,7 +27,7 @@
   /* text */
   --fg-0: #e6e8eb;
   --fg-1: #aeb4bd;
-  --fg-2: #8f969f;
+  --fg-2: #9aa1aa;
   --fg-3: #545b64;
 
   /* log levels */
@@ -32,18 +38,18 @@
   --lvl-e: #f0736e;
 
   /* severities */
-  --sev-critical: #ec655d;
+  --sev-critical: #f07069;
   --sev-high:     #e8873a;
   --sev-medium:   #d9b94a;
-  --sev-low:      #6f8fb0;
+  --sev-low:      #8aa5c2;
   --sev-clean:    #4a5058;
 
   /* functional */
   --focus: #8fb3e6;
-  --selection: #2f4a6b;
-  --match: #7a6a2a;
+  --selection: #1f3049;
+  --match: #5c4e1e;
   --match-current: #b39a3a;
-  --danger: #ec655d;
+  --danger: #f07069;
   --ok: #8fbf7f;
 
   /* type */

@@ -179,5 +179,21 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
    browser's scroll anchoring would "correct" scrollTop each time the
    spacers change and walk a restored position back towards the top. */
 .viewer { overflow-anchor: none; }
+/* 9.7 (round 1's F22): every control stays reachable on a narrow window
+   or at 200 % zoom. Phones are not a target; reaching a control is. */
+@media (max-width: 768px) {
+  .title-row { flex-wrap: wrap; row-gap: var(--s-2); }
+  .title-row .actions { flex-wrap: wrap; }
+  .viewer-toolbar .bar { flex-wrap: wrap; row-gap: var(--s-2); }
+  .stats { flex-wrap: wrap; row-gap: var(--s-3); }
+  .rule-editor { grid-template-columns: 1fr; }
+  .rule-editor .field.span-3 { grid-column: span 1; }
+}
+/* a settings value as long as a path wraps inside its cell instead of widening the page */
+.settings-cols .table td.mono { white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 6px; }
+@media (max-width: 640px) {
+  .upload-row { grid-template-columns: minmax(0, 1fr) 72px; grid-auto-rows: auto; height: auto; padding: 4px 0; }
+  .upload-row .result { grid-column: 1 / -1; white-space: normal; }
+}
 /* 8.18: the keyboard overlay is a dialog with its own Close button */
 .kbd-overlay .panel > .btn { margin-top: var(--s-3); }

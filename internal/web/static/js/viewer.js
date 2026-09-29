@@ -93,6 +93,7 @@ export class Viewer {
     this.bindToolbar();
     this.bindKeys();
     this.root.addEventListener("scroll", () => this.schedule());
+    this.root.addEventListener("copy", (e) => this.onNativeCopy(e));
     new ResizeObserver(() => this.schedule()).observe(this.root);
     this.reload();
     this.applyURLToToolbar();
@@ -779,11 +780,16 @@ export class Viewer {
     const it = this.item(entryIndex);
     if (!it || !(it.stack > 0)) return;
     try {
-      const data = await this.fetchJSON("lines", this.params({ entry: it.e, fold: 0 }));
-      const frames = (data.lines || []).filter((l) => l.n !== it.n);
-      this.expanded.set(entryIndex, frames.map((f) => ({ ...f, frame: true })));
+      await this.expand(entryIndex, it);
       this.render();
     } catch (err) { this.showError(err); }
+  }
+
+  // expand fetches an entry's frames and records them as expanded.
+  async expand(entryIndex, it) {
+    const data = await this.fetchJSON("lines", this.params({ entry: it.e, fold: 0 }));
+    const frames = (data.lines || []).filter((l) => l.n !== it.n);
+    this.expanded.set(entryIndex, frames.map((f) => ({ ...f, frame: true })));
   }
 
   // setEventShown follows a dismiss or restore made in the Events tab
@@ -852,7 +858,20 @@ export class Viewer {
       // render first: the spacers it sizes are what makes the scroll area
       // tall enough for the jump, and on a fresh page nothing has drawn yet
       this.render();
-      this.scrollToEntry(off, true);
+      // a line inside a folded stack is shown, not hidden (9.7 N7): the
+      // entry is expanded and the window lands on that frame's row
+      const head = (data.lines || [])[0];
+      let frameRow = 0;
+      if (head && head.n !== n && head.stack > 0) {
+        if (!this.expanded.has(off)) await this.expand(off, head);
+        frameRow = Math.max(0, Math.min(n - head.n, (this.expanded.get(off) || []).length));
+      }
+      if (frameRow) {
+        const R = off + this.extraBefore(off) + frameRow;
+        this.root.scrollTop = Math.max(0, R * ROW - this.root.clientHeight / 2 + ROW / 2);
+      } else {
+        this.scrollToEntry(off, true);
+      }
       this.render();
       if (focus) this.root.focus({ preventScroll: true });
     } catch (err) { this.showError(err); }
@@ -1104,6 +1123,19 @@ export class Viewer {
     });
     e.preventDefault();
     navigator.clipboard?.writeText(rows.join("\n")).catch(() => {});
+  }
+
+  // onNativeCopy: a drag-selection that spans rows copies the raw lines
+  // it touches, one per line, not one cell per line (9.7 N6). A selection
+  // inside one row is the browser's to copy as it stands.
+  onNativeCopy(e) {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !e.clipboardData) return;
+    const range = sel.getRangeAt(0);
+    const rows = [...this.body.querySelectorAll(".row")].filter((r) => range.intersectsNode(r));
+    if (rows.length < 2) return;
+    e.clipboardData.setData("text/plain", rows.map((r) => r.dataset.raw || r.textContent).join("\n"));
+    e.preventDefault();
   }
 
   // nativeSelection reports a non-empty text selection inside the viewer.

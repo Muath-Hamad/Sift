@@ -549,7 +549,7 @@ Acceptance: every box above is ticked by its issue, and the same four-stage acce
 - [x] Phase 8 boxes ticked, 8.24 and this section added, the migration header and the 8.11 decision say 0007, PERF carries round 2's numbers and the events-paging figures, the regex figure is the measured one.
 
 ### 9.7 Viewer and page follow-ups (N4–N7 and round 1's partly fixed items · SIF-106)
-- [ ] Focus after "Show more events" and after a list row's *Keep*; the Sign in link carries `next`; drag-copy yields raw lines; a match inside a folded stack is revealed; the timeline's role and name; the seven contrast pairs; English 24-hour times on the timeline; controls reachable at 390 px, 768 px and 200 % zoom.
+- [x] Focus after "Show more events" and after a list row's *Keep*; the Sign in link carries `next`; drag-copy yields raw lines; a match inside a folded stack is revealed; the timeline's role and name; the seven contrast pairs; English 24-hour times on the timeline; controls reachable at 390 px, 768 px and 200 % zoom.
 
 ### 9.8 A line over 1 MB is served whole; native idle RSS near the budget (N12, N13 · SIF-107)
 - [ ] The lines API sends a cut line with the parser's marker and the viewer says so; the native idle figure measured and recorded.

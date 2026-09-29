@@ -1,9 +1,11 @@
 package web
 
 import (
+	"html"
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -59,7 +61,15 @@ func TestOpenModeReadsWithoutSigningInAndRefusesWrites(t *testing.T) {
 			t.Errorf("a viewer's home page has %s", absent)
 		}
 	}
-	for _, present := range []string{`href="/login"`, ">Sign in<", "/submissions/" + id, "SM-G988B"} {
+	// the Sign in link carries the page it is on, so signing in comes back
+	// to it (9.7 N5); the login handler still keeps next on this site
+	report := readBody(do(t, s, "GET", "/submissions/"+id+"?tab=events", anon))
+	if m := regexp.MustCompile(`href="(/login\?next=[^"]*)"`).FindStringSubmatch(report); m == nil {
+		t.Error("the report page has no Sign in link with next")
+	} else if u, err := url.Parse(html.UnescapeString(m[1])); err != nil || u.Query().Get("next") != "/submissions/"+id+"?tab=events" {
+		t.Errorf("Sign in link %q carries next %q (%v), want the report's own path and query", m[1], u.Query().Get("next"), err)
+	}
+	for _, present := range []string{`href="/login?next=`, ">Sign in<", "/submissions/" + id, "SM-G988B"} {
 		if !strings.Contains(home, present) {
 			t.Errorf("a viewer's home page lacks %s", present)
 		}
@@ -105,7 +115,7 @@ func TestOpenModeReadsWithoutSigningInAndRefusesWrites(t *testing.T) {
 			t.Errorf("the admin's home page lacks %s", present)
 		}
 	}
-	if strings.Contains(adminHome, `href="/login"`) {
+	if strings.Contains(adminHome, `href="/login`) {
 		t.Error("the admin's home page offers Sign in")
 	}
 	if res := do(t, s, "POST", "/logout", opts{cookie: c, htmx: true}); res.StatusCode != 204 || res.Header.Get("HX-Redirect") != "/" {

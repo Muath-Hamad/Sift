@@ -19,7 +19,7 @@
   {{if .Admin}}<a class="nav-item" href="/rules" {{if eq .Nav "rules"}}aria-current="page"{{end}}>Rules</a>
   <a class="nav-item" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>{{end}}
   <div class="nav-end">
-    {{if not .Admin}}<a class="btn btn-quiet btn-sm" href="/login">Sign in</a>{{end}}
+    {{if not .Admin}}<a class="btn btn-quiet btn-sm" href="/login?next={{.Here}}">Sign in</a>{{end}}
     {{if or .Admin .Viewer}}<form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="btn btn-quiet btn-sm" type="submit">Log out</button></form>{{end}}
   </div>
 </nav>
