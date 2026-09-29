@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -301,4 +302,52 @@ func clipBody(s string) string {
 		return s
 	}
 	return s[:700] + "…"
+}
+
+// TestRuleExceptField (task 10.4): the editor's "Except messages" field
+// saves and reloads with the rule, a pattern that does not compile comes
+// back under that field with Save disabled, and the Match column says
+// what the rule leaves alone — the Error line built-in's Android noise
+// included.
+func TestRuleExceptField(t *testing.T) {
+	s, c := rulesServer(t)
+
+	form := validRule()
+	form.Set("msg_exclude_regex", `retry(`)
+	body := readBody(do(t, s, "POST", "/rules", opts{cookie: c, htmx: true, form: form}))
+	for _, want := range []string{
+		"Except pattern: missing closing ) in `retry(`.",
+		`id="r-except" name="msg_exclude_regex" value="retry("`,
+		"Fix the except regex to save.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the refused save lacks %q\n%s", want, clipBody(body))
+		}
+	}
+	if !strings.Contains(between(body, `id="r-except"`, "</div>"), `aria-invalid="true"`) {
+		t.Error("the except field is not marked invalid")
+	}
+
+	form.Set("msg_exclude_regex", `retryable`)
+	res := do(t, s, "POST", "/rules", opts{cookie: c, htmx: true, form: form})
+	if res.StatusCode != 200 || res.Header.Get("HX-Trigger") == "" {
+		t.Fatalf("saving a rule with an except pattern = %d", res.StatusCode)
+	}
+	var saved store.Rule
+	for _, r := range allRules(t, s) {
+		if r.Name == "CDN 5xx" {
+			saved = r
+		}
+	}
+	if saved.MsgExcludeRegex != "retryable" {
+		t.Fatalf("saved except = %q", saved.MsgExcludeRegex)
+	}
+	edit := readBody(do(t, s, "GET", "/rules?edit="+strconv.FormatInt(saved.ID, 10), opts{cookie: c, htmx: true}))
+	if !strings.Contains(edit, `name="msg_exclude_regex" value="retryable"`) {
+		t.Error("the editor does not reload the except pattern")
+	}
+	page := readBody(do(t, s, "GET", "/rules", opts{cookie: c}))
+	if !strings.Contains(page, "except msg retryable") || !strings.Contains(page, "except msg ^Not starting debugger since process cannot load the jdwp agent") {
+		t.Errorf("the Match column does not show the except patterns")
+	}
 }

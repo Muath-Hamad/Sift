@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 )
@@ -20,6 +21,7 @@ type Rule struct {
 	LevelIn            string
 	TagRegex           string
 	MsgRegex           string
+	MsgExcludeRegex    string // messages the rule never fires on (task 10.4)
 	HasStack           *bool
 	MatchContinuations bool
 	MinCount           int
@@ -31,14 +33,15 @@ type Rule struct {
 }
 
 const ruleCols = `id, name, kind, scope, COALESCE(platform,''), level_in, COALESCE(tag_regex,''), COALESCE(msg_regex,''),
-	has_stack, match_continuations, min_count, severity, enabled, builtin, created_at, updated_at`
+	has_stack, match_continuations, min_count, severity, enabled, builtin, created_at, updated_at,
+	COALESCE(msg_exclude_regex,'')`
 
 func scanRule(row interface{ Scan(...any) error }) (Rule, error) {
 	var r Rule
 	var hs sql.NullInt64
 	var mc, en, bi int
 	if err := row.Scan(&r.ID, &r.Name, &r.Kind, &r.Scope, &r.Platform, &r.LevelIn, &r.TagRegex, &r.MsgRegex,
-		&hs, &mc, &r.MinCount, &r.Severity, &en, &bi, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		&hs, &mc, &r.MinCount, &r.Severity, &en, &bi, &r.CreatedAt, &r.UpdatedAt, &r.MsgExcludeRegex); err != nil {
 		return r, err
 	}
 	if hs.Valid {
@@ -94,10 +97,10 @@ func (d *DB) queryRules(ctx context.Context, q string, args ...any) ([]Rule, err
 // job (analyze.Validate); the store writes what it is given.
 func (d *DB) InsertRule(ctx context.Context, r Rule) (int64, error) {
 	now := time.Now().UnixMilli()
-	res, err := d.w.ExecContext(ctx, `INSERT INTO rules (name, kind, scope, platform, level_in, tag_regex, msg_regex, has_stack,
+	res, err := d.w.ExecContext(ctx, `INSERT INTO rules (name, kind, scope, platform, level_in, tag_regex, msg_regex, msg_exclude_regex, has_stack,
 		match_continuations, min_count, severity, enabled, builtin, created_at, updated_at)
-		VALUES (?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.Name, r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, nullBool(r.HasStack),
+		VALUES (?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.Name, r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, r.MsgExcludeRegex, nullBool(r.HasStack),
 		b2i(r.MatchContinuations), max(r.MinCount, 1), r.Severity, b2i(r.Enabled), b2i(r.Builtin), now, now)
 	if err != nil {
 		return 0, err
@@ -125,6 +128,9 @@ func (d *DB) SeedRules(ctx context.Context, rules []Rule) (int, error) {
 			return n, err
 		}
 		if have > 0 {
+			if err := d.refreshBuiltin(ctx, r); err != nil {
+				return n, fmt.Errorf("refresh rule %q: %w", r.Name, err)
+			}
 			continue
 		}
 		r.Builtin = true
@@ -134,6 +140,32 @@ func (d *DB) SeedRules(ctx context.Context, rules []Rule) (int, error) {
 		n++
 	}
 	return n, nil
+}
+
+// refreshBuiltin brings a built-in already in the table to the release's
+// definition (task 10.4). A built-in is the product's, not the admin's —
+// they may turn one off, never rewrite it — so a release that changes
+// one reaches an install that has it; whether it is on stays as the admin
+// left it. The events already recorded change at the next rescan, and the
+// log says so.
+func (d *DB) refreshBuiltin(ctx context.Context, r Rule) error {
+	res, err := d.w.ExecContext(ctx, `UPDATE rules SET kind = ?, scope = ?, platform = NULLIF(?, ''), level_in = ?,
+		tag_regex = NULLIF(?, ''), msg_regex = NULLIF(?, ''), msg_exclude_regex = NULLIF(?, ''), has_stack = ?,
+		match_continuations = ?, min_count = ?, severity = ?, updated_at = ?
+		WHERE builtin = 1 AND name = ? AND (kind IS NOT ? OR scope IS NOT ? OR platform IS NOT NULLIF(?, '') OR level_in IS NOT ?
+			OR tag_regex IS NOT NULLIF(?, '') OR msg_regex IS NOT NULLIF(?, '') OR msg_exclude_regex IS NOT NULLIF(?, '')
+			OR has_stack IS NOT ? OR match_continuations IS NOT ? OR min_count IS NOT ? OR severity IS NOT ?)`,
+		r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, r.MsgExcludeRegex, nullBool(r.HasStack),
+		b2i(r.MatchContinuations), max(r.MinCount, 1), r.Severity, time.Now().UnixMilli(),
+		r.Name, r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, r.MsgExcludeRegex, nullBool(r.HasStack),
+		b2i(r.MatchContinuations), max(r.MinCount, 1), r.Severity)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		slog.Info("a built-in rule changed with this release; Rescan all applies it to the reports already on file", "rule", r.Name)
+	}
+	return nil
 }
 
 // SetRuleEnabled toggles a rule.
@@ -159,10 +191,10 @@ var ErrBuiltinRule = errors.New("built-in rule")
 func (d *DB) UpdateRule(ctx context.Context, r Rule) error {
 	res, err := d.w.ExecContext(ctx, `UPDATE rules SET
 		name = ?, kind = ?, scope = ?, platform = NULLIF(?, ''), level_in = ?,
-		tag_regex = NULLIF(?, ''), msg_regex = NULLIF(?, ''), has_stack = ?,
+		tag_regex = NULLIF(?, ''), msg_regex = NULLIF(?, ''), msg_exclude_regex = NULLIF(?, ''), has_stack = ?,
 		match_continuations = ?, min_count = ?, severity = ?, enabled = ?, updated_at = ?
 		WHERE id = ? AND builtin = 0`,
-		r.Name, r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, nullBool(r.HasStack),
+		r.Name, r.Kind, r.Scope, r.Platform, r.LevelIn, r.TagRegex, r.MsgRegex, r.MsgExcludeRegex, nullBool(r.HasStack),
 		b2i(r.MatchContinuations), max(r.MinCount, 1), r.Severity, b2i(r.Enabled), time.Now().UnixMilli(), r.ID)
 	if err != nil {
 		return err

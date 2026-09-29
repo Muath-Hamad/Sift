@@ -345,7 +345,7 @@ Title = the exception's class, else the normalized message's first literal words
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Rule editor is an inline form row (not a modal) under the table: name, kind, scope, severity, levels (chips), tag regex, message regex, has-stack (any/yes/no), match continuations, min count, Save/Cancel. Regex errors appear as `.notice-error` under the field with the compiler message. "Apply to existing submissions" shows a progress notice "Rescanning 41 submissions… 12 done" that updates in place.
+Rule editor is an inline form row (not a modal) under the table: name, kind, scope, severity, levels (chips), tag regex, message regex, except messages (with the hint "The rule never fires on a message this matches."), has-stack (any/yes/no), match continuations, min count, Save/Cancel. Regex errors appear as `.notice-error` under the field with the compiler message. "Apply to existing submissions" shows a progress notice "Rescanning 41 submissions… 12 done" that updates in place.
 
 ### 7.7 Settings (`settings.html`)
 
