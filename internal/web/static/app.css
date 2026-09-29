@@ -8,6 +8,12 @@
    --sev-critical, --danger  #e5534b → #ec655d  badge text was 4.15:1 on --bg-1; now 4.82:1 (task 8.22).
    All other --fg-* and every --lvl-* on --bg-0 pass unchanged
    (--lvl-w on --bg-0 = 8.8:1, --lvl-e = 5.9:1, --lvl-v = 6.6:1).
+   Task 9.7 (hover and selection backgrounds, round 1's F15):
+   --fg-2 #8f969f → #9aa1aa (4.5:1 on --bg-3, the hovered panel);
+   --sev-critical, --danger #ec655d → #f07069 and --sev-low #6f8fb0 → #8aa5c2
+   (4.5:1 on --bg-2, the hovered row); --selection #2f4a6b → #1f3049 so every
+   --lvl-* and --fg-* reads on a selected row; --match #7a6a2a → #5c4e1e so
+   --fg-0 reads on a search hit. internal/web/contrast_test.go pins them.
    ============================================================ */
 :root {
   /* surfaces */
@@ -21,7 +27,7 @@
   /* text */
   --fg-0: #e6e8eb;
   --fg-1: #aeb4bd;
-  --fg-2: #8f969f;
+  --fg-2: #9aa1aa;
   --fg-3: #545b64;
 
   /* log levels */
@@ -32,18 +38,18 @@
   --lvl-e: #f0736e;
 
   /* severities */
-  --sev-critical: #ec655d;
+  --sev-critical: #f07069;
   --sev-high:     #e8873a;
   --sev-medium:   #d9b94a;
-  --sev-low:      #6f8fb0;
+  --sev-low:      #8aa5c2;
   --sev-clean:    #4a5058;
 
   /* functional */
   --focus: #8fb3e6;
-  --selection: #2f4a6b;
-  --match: #7a6a2a;
+  --selection: #1f3049;
+  --match: #5c4e1e;
   --match-current: #b39a3a;
-  --danger: #ec655d;
+  --danger: #f07069;
   --ok: #8fbf7f;
 
   /* type */
@@ -652,5 +658,21 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: 
    browser's scroll anchoring would "correct" scrollTop each time the
    spacers change and walk a restored position back towards the top. */
 .viewer { overflow-anchor: none; }
+/* 9.7 (round 1's F22): every control stays reachable on a narrow window
+   or at 200 % zoom. Phones are not a target; reaching a control is. */
+@media (max-width: 768px) {
+  .title-row { flex-wrap: wrap; row-gap: var(--s-2); }
+  .title-row .actions { flex-wrap: wrap; }
+  .viewer-toolbar .bar { flex-wrap: wrap; row-gap: var(--s-2); }
+  .stats { flex-wrap: wrap; row-gap: var(--s-3); }
+  .rule-editor { grid-template-columns: 1fr; }
+  .rule-editor .field.span-3 { grid-column: span 1; }
+}
+/* a settings value as long as a path wraps inside its cell instead of widening the page */
+.settings-cols .table td.mono { white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 6px; }
+@media (max-width: 640px) {
+  .upload-row { grid-template-columns: minmax(0, 1fr) 72px; grid-auto-rows: auto; height: auto; padding: 4px 0; }
+  .upload-row .result { grid-column: 1 / -1; white-space: normal; }
+}
 /* 8.18: the keyboard overlay is a dialog with its own Close button */
 .kbd-overlay .panel > .btn { margin-top: var(--s-3); }

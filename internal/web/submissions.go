@@ -171,7 +171,7 @@ func (s *Server) submissionsPage(w http.ResponseWriter, r *http.Request, results
 		return
 	}
 	s.renderPage(w, "submissions", submissionsPage{
-		pageData:   pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
+		pageData:   pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
 		ListData:   ld,
 		Options:    opts,
 		Results:    results,

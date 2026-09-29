@@ -45,6 +45,27 @@ document.body.addEventListener("htmx:afterSettle", () => {
   target?.focus({ preventScroll: true });
 });
 
+// ---- docked events panel: keep focus through "Show more events" (9.7 N4) ----
+// The button swaps itself for the next page of rows; the reader's focus
+// went with it to <body>. It lands on the first row the page added, or on
+// the next "Show more", or on the panel's first row.
+let panelMore = null;
+document.body.addEventListener("htmx:beforeRequest", (e) => {
+  const elt = e.detail?.elt;
+  if (!elt || !elt.closest || !elt.closest(".events:not(#events-tab) .events-more")) return;
+  const panel = elt.closest(".events");
+  panelMore = { panel, count: panel.querySelectorAll(".event").length };
+});
+document.body.addEventListener("htmx:afterSettle", () => {
+  if (!panelMore) return;
+  const { panel, count } = panelMore;
+  panelMore = null;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const rows = panel.querySelectorAll(".event");
+  const target = rows[count] || panel.querySelector(".events-more button") || rows[0];
+  target?.focus({ preventScroll: true });
+});
+
 // ---- header panel collapse, remembered per submission for the session ----
 const panel = $("#header-panel");
 if (panel) {

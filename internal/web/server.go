@@ -246,7 +246,7 @@ func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int, s
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := s.pages["error"].ExecuteTemplate(w, "layout", errorPageData{
-		pageData: pageData{Title: title, Version: s.deps.Version, Admin: admin, Viewer: viewer, CSRF: auth.CSRFToken(token)},
+		pageData: pageData{Here: here(r), Title: title, Version: s.deps.Version, Admin: admin, Viewer: viewer, CSRF: auth.CSRFToken(token)},
 		Text:     sentence,
 	}); err != nil {
 		slog.Error("render", "page", "error", "err", err)
@@ -275,6 +275,15 @@ type pageData struct {
 	Fixed   bool   // the page fills the viewport and does not scroll itself
 	Admin   bool   // the request is the admin's: write controls, Rules, Settings, Log out
 	Viewer  bool   // the request carries a viewer's session (task 1.2): Log out beside Sign in
+	Here    string // the request's path and query: where Sign in comes back to (task 9.7)
+}
+
+// here is the request's own URI, for the Sign in link's next.
+func here(r *http.Request) string {
+	if r == nil || r.URL == nil {
+		return "/"
+	}
+	return r.URL.RequestURI()
 }
 
 // access is the configured read gate, admin when nothing was configured.
@@ -343,7 +352,7 @@ func dict(kv ...any) (map[string]any, error) {
 
 func (s *Server) page(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.renderPage(w, name, pageData{Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
+		s.renderPage(w, name, pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
 			Title:   pageTitles[name],
 			Nav:     name,
 			Version: s.deps.Version,

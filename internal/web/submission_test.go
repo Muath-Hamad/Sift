@@ -289,7 +289,7 @@ func TestStaticJSServed(t *testing.T) {
 		}
 	}
 	css := body(t, get(t, s, "/static/app.css"))
-	for _, want := range []string{"--fg-2: #8f969f", ".viewer {", ".shell.fixed", ".row.frame .msg"} {
+	for _, want := range []string{"--fg-2: #9aa1aa", ".viewer {", ".shell.fixed", ".row.frame .msg"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %q — run make css", want)
 		}

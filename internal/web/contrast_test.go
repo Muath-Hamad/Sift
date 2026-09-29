@@ -36,6 +36,12 @@ func TestTokensMeetContrast(t *testing.T) {
 		// severity badges and danger text sit on panels and table rows (8.22)
 		{"--sev-critical", "--bg-0", 4.5}, {"--sev-critical", "--bg-1", 4.5}, {"--danger", "--bg-0", 4.5}, {"--danger", "--bg-1", 4.5},
 		{"--sev-high", "--bg-1", 4.5}, {"--sev-medium", "--bg-1", 4.5}, {"--sev-low", "--bg-1", 4.5},
+		// hover and selection backgrounds (9.7, round 1's F15): a hovered
+		// row is --bg-2, a hovered panel --bg-3, a selected row --selection,
+		// a search hit --match; the text on them keeps 4.5:1
+		{"--sev-critical", "--bg-2", 4.5}, {"--danger", "--bg-2", 4.5}, {"--sev-low", "--bg-2", 4.5}, {"--fg-2", "--bg-3", 4.5},
+		{"--lvl-v", "--selection", 4.5}, {"--lvl-d", "--selection", 4.5}, {"--lvl-i", "--selection", 4.5}, {"--lvl-w", "--selection", 4.5}, {"--lvl-e", "--selection", 4.5},
+		{"--fg-0", "--selection", 4.5}, {"--fg-1", "--selection", 4.5}, {"--fg-2", "--selection", 4.5}, {"--fg-0", "--match", 4.5},
 	}
 	for _, p := range pairs {
 		fg, bg := tokens[p.fg], tokens[p.bg]

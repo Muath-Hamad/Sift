@@ -24,7 +24,7 @@ func TestViewerReadsWithoutSigningIn(t *testing.T) {
 
 	// the admin signs out and lands on the list, not the login form
 	s.click(t, "signing out", `.nav-end form[action="/logout"] button`)
-	s.waitFor(t, "the list as a viewer", `location.pathname === "/" && document.querySelector("table.table") !== null && document.querySelector('a[href="/login"]') !== null`)
+	s.waitFor(t, "the list as a viewer", `location.pathname === "/" && document.querySelector("table.table") !== null && document.querySelector('a[href^="/login"]') !== null`)
 	if got := s.path(t); got != "/" {
 		t.Errorf("after signing out in open mode the page is %q, want /", got)
 	}
@@ -34,7 +34,7 @@ func TestViewerReadsWithoutSigningIn(t *testing.T) {
 			t.Errorf("a viewer's list page has %d of %s", n, absent)
 		}
 	}
-	if n := s.num(t, `document.querySelectorAll('a[href="/login"]').length`); n != 1 {
+	if n := s.num(t, `document.querySelectorAll('a[href^="/login"]').length`); n != 1 {
 		t.Errorf("Sign in links = %d, want 1", n)
 	}
 
@@ -55,16 +55,23 @@ func TestViewerReadsWithoutSigningIn(t *testing.T) {
 		t.Errorf("download links = %d, want 1", n)
 	}
 
-	// Sign in brings the admin back with the upload box
-	s.click(t, "following Sign in", `a[href="/login"]`)
+	// Sign in brings the admin back to the report they were reading (9.7
+	// N5: the link carries the page), now with its Rescan and Delete
+	s.click(t, "following Sign in", `a[href^="/login"]`)
 	s.run(t, "signing in as the admin",
 		chromedp.WaitVisible("#password", chromedp.ByID),
 		chromedp.SendKeys("#password", adminPassword, chromedp.ByID),
 	)
 	s.mustContain(t, "the login page", "Sign in as the admin to add or change them")
 	s.click(t, "submitting", `.login button[type="submit"]`)
-	s.waitSelector(t, "the upload box", `form.upload input[type="file"]`)
+	s.waitSelector(t, "the report's Rescan button", `button[hx-post$="/rescan"]`)
+	if got := s.path(t); got != "/submissions/"+id {
+		t.Errorf("after signing in the page is %q, want the report the viewer was reading", got)
+	}
 	if n := s.num(t, `document.querySelectorAll('a[href="/rules"], form[action="/logout"]').length`); n != 2 {
 		t.Errorf("the admin's nav has %d of Rules and Log out, want both", n)
 	}
+	// and the list has the upload box again
+	s.run(t, "opening the list as the admin", chromedp.Navigate(s.URL+"/"))
+	s.waitSelector(t, "the upload box", `form.upload input[type="file"]`)
 }

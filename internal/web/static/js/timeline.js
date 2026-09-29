@@ -190,6 +190,18 @@ Timeline.prototype.render = function () {
   if (!d.buckets.length) {
     this.root.appendChild(el("div", "tl-empty", "No submissions in this range"));
   }
+  // the canvas is named by what it draws, and each drawn column by its
+  // tooltip's words, so a screen reader gets the numbers (9.7, round 1's F13)
+  const shownIds = new Set();
+  for (const b of d.buckets) for (const id of b.ids || []) shownIds.add(id);
+  const span = starts.length ? bucketLabel(new Date(starts[0]), bucket, multiYear) + " to " + bucketLabel(new Date(starts[starts.length - 1]), bucket, multiYear) : "";
+  this.root.setAttribute("aria-label", `Submissions by ${bucket}: ${shownIds.size} ${shownIds.size === 1 ? "submission" : "submissions"}${span ? " from " + span : ""}${d.dropped > 0 ? `, ${d.dropped} older not shown` : ""}`);
+  for (const col of this.cols) {
+    const b = byT.get(Number(col.dataset.t));
+    if (!b) continue;
+    col.setAttribute("role", "img");
+    col.setAttribute("aria-label", this.tipText(b, Number(col.dataset.t), bucket, multiYear));
+  }
   // what not even month columns could fit is said, not hidden (9.4)
   if (d.dropped > 0) {
     this.root.appendChild(el("div", "tl-note", `${d.dropped} older ${d.dropped === 1 ? "report" : "reports"} not shown`));
@@ -479,6 +491,18 @@ Timeline.prototype.arrow = function (dir, extend, from, to) {
   this.select(a, b);
 };
 
+// tipText is what a bucket says: its label, its count and the severities;
+// the tooltip and the column's accessible name share it
+Timeline.prototype.tipText = function (b, t, bucket, multiYear) {
+  let text = bucketLabel(new Date(t), bucket, multiYear) + " · ";
+  if (!b || !b.total) return text + "no submissions";
+  text += `${b.total} ${b.total === 1 ? "submission" : "submissions"}`;
+  const parts = [];
+  for (const sev of ["critical", "high", "medium", "low", "clean"]) if (b[sev]) parts.push(`${b[sev]} ${sev}`);
+  if (parts.length) text += " · " + parts.join(", ");
+  return text;
+};
+
 Timeline.prototype.hideTip = function () {
   clearTimeout(this.tipTimer);
   this.tipCol = null;
@@ -488,16 +512,7 @@ Timeline.prototype.hideTip = function () {
 Timeline.prototype.showTooltip = function (col, clientX) {
   const t = Number(col.dataset.t);
   const b = (this.data.buckets || []).find((x) => x.t === t);
-  const label = bucketLabel(new Date(t), this.data ? this.data.bucket : "day", this.multiYear());
-  let text = label + " · ";
-  if (!b || !b.total) {
-    text += "no submissions";
-  } else {
-    text += `${b.total} ${b.total === 1 ? "submission" : "submissions"}`;
-    const parts = [];
-    for (const sev of ["critical", "high", "medium", "low", "clean"]) if (b[sev]) parts.push(`${b[sev]} ${sev}`);
-    if (parts.length) text += " · " + parts.join(", ");
-  }
+  const text = this.tipText(b, t, this.data ? this.data.bucket : "day", this.multiYear());
   this.tooltip.textContent = text;
   this.tooltip.hidden = false;
   const cr = this.root.getBoundingClientRect();
