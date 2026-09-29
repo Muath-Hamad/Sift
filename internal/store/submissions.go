@@ -25,8 +25,11 @@ type Submission struct {
 	// FeedbackReason is the reason picked in the Android feedback form
 	// (task 10.2), empty when the report had none.
 	FeedbackReason string
-	ParseError     string
-	ParsedAt       int64
+	// Versions are the app versions the log's lines carry, each with the
+	// first line it wrote, in the order they first appear (task 10.5).
+	Versions   []VersionStart
+	ParseError string
+	ParsedAt   int64
 
 	SysinfoTime    int64
 	Manufacturer   string
@@ -55,6 +58,14 @@ type Submission struct {
 	Flags          []string
 }
 
+// VersionStart is one app version a log carries: where its lines start
+// in the file and the (naive) time of the first of them (task 10.5).
+type VersionStart struct {
+	Version string `json:"v"`
+	Line    int64  `json:"line"`
+	TSMs    int64  `json:"ts,omitempty"`
+}
+
 const submissionCols = `id, uploaded_at, original_name, container_type, sha256, size_bytes,
 	COALESCE(user_message,''), platform, parse_status, COALESCE(parse_error,''), COALESCE(parsed_at,0),
 	COALESCE(sysinfo_time,0), COALESCE(manufacturer,''), COALESCE(model,''), COALESCE(product,''),
@@ -63,11 +74,11 @@ const submissionCols = `id, uploaded_at, original_name, container_type, sha256, 
 	COALESCE(package,''), COALESCE(trace_url,''),
 	COALESCE(content_start,0), COALESCE(content_end,0), COALESCE(utc_offset_min,0),
 	line_count, entry_count, crash_count, error_count, exception_count, COALESCE(worst_severity,''), flags,
-	COALESCE(feedback_reason,'')`
+	COALESCE(feedback_reason,''), COALESCE(versions,'')`
 
 func scanSubmission(row interface{ Scan(...any) error }) (*Submission, error) {
 	var s Submission
-	var flags string
+	var flags, versions string
 	err := row.Scan(
 		&s.ID, &s.UploadedAt, &s.OriginalName, &s.ContainerType, &s.SHA256, &s.SizeBytes,
 		&s.UserMessage, &s.Platform, &s.ParseStatus, &s.ParseError, &s.ParsedAt,
@@ -77,10 +88,15 @@ func scanSubmission(row interface{ Scan(...any) error }) (*Submission, error) {
 		&s.Package, &s.TraceURL,
 		&s.ContentStart, &s.ContentEnd, &s.UTCOffsetMin,
 		&s.LineCount, &s.EntryCount, &s.CrashCount, &s.ErrorCount, &s.ExceptionCount, &s.WorstSeverity, &flags,
-		&s.FeedbackReason,
+		&s.FeedbackReason, &versions,
 	)
 	if err != nil {
 		return nil, err
+	}
+	if versions != "" {
+		if err := json.Unmarshal([]byte(versions), &s.Versions); err != nil {
+			return nil, fmt.Errorf("submission %s: versions column is not a JSON array: %w", s.ID, err)
+		}
 	}
 	if flags != "" && flags != "[]" {
 		if err := json.Unmarshal([]byte(flags), &s.Flags); err != nil {

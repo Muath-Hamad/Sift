@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -82,6 +83,8 @@ type run struct {
 	counts   map[int64]*threshold
 	thOrder  []int64
 	tags     *tagLearner // the names the log's frames give its short tags (10.3)
+	versions []store.VersionStart
+	seenVer  map[string]bool
 }
 
 type threshold struct {
@@ -98,6 +101,7 @@ func newRun(eng *Engine, sub *store.Submission) *run {
 		sigs:     map[string]*store.SignatureOcc{},
 		counts:   map[int64]*threshold{},
 		tags:     newTagLearner(),
+		seenVer:  map[string]bool{},
 	}
 }
 
@@ -110,6 +114,11 @@ func (r *run) Entry(e *parse.Entry) error {
 		// the tail of a cut entry (task 9.2): the entry before it already
 		// carries the signature and any event; this is not a second one
 		return nil
+	}
+	if e.Version != "" && !r.seenVer[e.Version] {
+		// the versions the log's lines carry, where each starts (10.5)
+		r.seenVer[e.Version] = true
+		r.versions = append(r.versions, store.VersionStart{Version: e.Version, Line: int64(e.LineStart()), TSMs: e.TSMs})
 	}
 	ts := e.TSMs
 	if ts != 0 {
@@ -179,6 +188,7 @@ func (r *run) result() *store.Analysis {
 	}
 	a.Events = r.events
 	a.TagNames = r.tags.names()
+	a.Versions = versionsInTime(r.versions)
 	for _, id := range r.thOrder {
 		if th := r.counts[id]; th.n >= th.min {
 			a.Events = append(a.Events, th.first)
@@ -215,4 +225,20 @@ func firstLine(body string) string {
 		body = body[:i]
 	}
 	return strings.TrimSpace(body)
+}
+
+// versionsInTime orders the versions a log carries by when each first
+// wrote, so an update reads old → new. An Android log is in time order
+// already; an iOS report joins its logs file by file, and a rolled file
+// from before an update can come after the newer one. A version with no
+// time keeps its place in the file.
+func versionsInTime(vs []store.VersionStart) []store.VersionStart {
+	for _, v := range vs {
+		if v.TSMs == 0 {
+			return vs
+		}
+	}
+	out := append([]store.VersionStart(nil), vs...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].TSMs < out[j].TSMs })
+	return out
 }
