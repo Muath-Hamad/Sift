@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Muath-Hamad/sift/internal/config"
+	"github.com/Muath-Hamad/sift/internal/store"
 )
 
 // TestRunBootsTheWholeService is the smoke test of the binary's wiring
@@ -171,5 +172,142 @@ func TestRunRefusesADataDirectoryItCannotWrite(t *testing.T) {
 	err := run(context.Background(), cfg, nil)
 	if err == nil || !strings.Contains(err.Error(), "the data directory is not writable: the file "+db) {
 		t.Errorf("run = %v, want the not-writable sentence naming %s", err, db)
+	}
+}
+
+// TestHealthzAnswersWhileTheReclaimIsPending (task 9.9): the startup
+// reclaim used to run before the listener, so a long VACUUM looked like a
+// start that failed. It now runs with the listener up: the boot test
+// holds it open and the service answers /healthz and a page meanwhile;
+// a stop lets go of it before the database is closed.
+func TestHealthzAnswersWhileTheReclaimIsPending(t *testing.T) {
+	gate := make(chan struct{})
+	entered := make(chan struct{})
+	released := make(chan struct{}, 1)
+	prev := reclaimSpace
+	reclaimSpace = func(ctx context.Context, db *store.DB) {
+		close(entered)
+		select {
+		case <-gate:
+		case <-ctx.Done():
+		}
+		released <- struct{}{}
+	}
+	t.Cleanup(func() { reclaimSpace = prev })
+
+	cfg := config.Defaults
+	cfg.DataDir = filepath.Join(t.TempDir(), "data")
+	cfg.Bind, cfg.Port = "127.0.0.1", 0
+	cfg.AdminPassword = "smoke-test"
+	cfg.ParseWorkers = 1
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	addrCh := make(chan string, 1)
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, cfg, func(addr string) { addrCh <- addr }) }()
+	var base string
+	select {
+	case addr := <-addrCh:
+		base = "http://" + addr
+	case err := <-done:
+		t.Fatalf("run returned before listening: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("run did not start listening")
+	}
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the reclaim was not started")
+	}
+
+	client := &http.Client{Timeout: 2 * time.Second}
+	res, err := client.Get(base + "/healthz")
+	if err != nil {
+		t.Fatalf("/healthz during the reclaim: %v", err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || string(body) != "ok" {
+		t.Fatalf("/healthz during the reclaim = %d %q", res.StatusCode, body)
+	}
+	if res, err = client.Get(base + "/login"); err != nil || res.StatusCode != 200 {
+		t.Fatalf("the login page during the reclaim = %v %v", err, res)
+	}
+	res.Body.Close()
+
+	// a stop does not wait for the gate: the reclaim is told to let go
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("run returned %v on a clean stop", err)
+		}
+	case <-time.After(35 * time.Second):
+		t.Fatal("run did not stop while the reclaim was pending")
+	}
+	select {
+	case <-released:
+	default:
+		t.Error("run returned before the reclaim let go of the database")
+	}
+}
+
+// TestReclaimNowShrinksTheDatabase (task 9.9): `sift -reclaim` runs the
+// VACUUM on request for a database startup left to the operator.
+func TestReclaimNowShrinksTheDatabase(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.Defaults
+	cfg.DataDir = filepath.Join(t.TempDir(), "data")
+	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(filepath.Join(cfg.DataDir, "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Repeat("x", 4000)
+	for i := 0; i < 600; i++ {
+		id := "01" + strings.Repeat("0", 4) + string(rune('A'+i%26)) + string(rune('A'+i/26))
+		if err := db.InsertSubmission(ctx, store.NewSubmission{ID: id, UploadedAt: int64(i), OriginalName: "a", ContainerType: "text", SHA256: id, UserMessage: body, Platform: "android"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Writer().ExecContext(ctx, `DELETE FROM submissions`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Writer().ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	st, err := os.Stat(filepath.Join(cfg.DataDir, "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := st.Size()
+
+	if err := reclaimNow(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	st, _ = os.Stat(filepath.Join(cfg.DataDir, "app.db"))
+	if st.Size()*2 > before {
+		t.Errorf("the file is %d bytes after -reclaim, %d before", st.Size(), before)
+	}
+	// a data directory Sift cannot write is refused in one sentence
+	ro := filepath.Join(t.TempDir(), "ro")
+	if err := os.MkdirAll(filepath.Join(ro, "tmp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(ro, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(ro, 0o755) })
+	if os.Getuid() == 0 {
+		t.Skip("root writes anywhere")
+	}
+	if err := reclaimNow(ctx, config.Config{DataDir: ro}); err == nil || strings.Contains(err.Error(), "readonly") {
+		t.Errorf("-reclaim on a read-only data directory = %v, want one sentence naming the fix", err)
 	}
 }

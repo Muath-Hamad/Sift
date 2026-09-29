@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"log/slog"
+	"time"
 )
 
 // Event is one detected problem on a submission, with its rule's name
@@ -164,32 +167,85 @@ func (d *DB) DeleteSubmission(ctx context.Context, id string) error {
 // ReclaimSpace gives the disk back after large deletes (task 8.12, c11).
 // SQLite keeps the pages a delete frees for its own reuse, so the file
 // never shrinks; when more than a quarter of it (and at least 4 MB) is
-// free pages, VACUUM rewrites it compactly. It needs up to the database's
-// size again in free disk while it runs, and it runs at startup only,
-// before anything else holds the database. It reports whether it ran.
+// free pages, Reclaim rewrites it compactly. It needs up to the database's
+// size again in free disk while it runs. Startup calls it once the
+// listener is up (task 9.9): reads go on through the read pool, and
+// writes queue behind the single write connection until the VACUUM ends,
+// so above ReclaimMaxBytes the moment is the operator's — it returns
+// ErrTooLargeToReclaim, and `sift -reclaim` runs Reclaim on request. It
+// reports whether it ran.
 func (d *DB) ReclaimSpace(ctx context.Context) (bool, error) {
-	var pages, free, pageSize int64
-	if err := d.w.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages); err != nil {
+	size, free, err := d.spaceUse(ctx)
+	if err != nil {
 		return false, err
 	}
-	if err := d.w.QueryRowContext(ctx, `PRAGMA freelist_count`).Scan(&free); err != nil {
-		return false, err
-	}
-	if err := d.w.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&pageSize); err != nil {
-		return false, err
-	}
-	if free*4 < pages || free*pageSize < reclaimMinBytes {
+	if free*4 < size || free < reclaimMinBytes {
 		return false, nil
 	}
-	if _, err := d.w.ExecContext(ctx, `VACUUM`); err != nil {
-		return false, err
+	if size > ReclaimMaxBytes {
+		return false, fmt.Errorf("the database is %s with %s free, %w", MB(size), MB(free), ErrTooLargeToReclaim)
 	}
-	return true, nil
+	return true, d.Reclaim(ctx)
+}
+
+// Reclaim runs the VACUUM whatever the free-page count. It says what it
+// is about to do first — the database's size and how much of it is free
+// — so an operator watching the log knows why nothing else happens for a
+// while, then reports the size it reached and how long it took.
+func (d *DB) Reclaim(ctx context.Context) error {
+	size, free, err := d.spaceUse(ctx)
+	if err != nil {
+		return err
+	}
+	slog.Info("reclaiming free space in the database", "path", d.Path, "size", MB(size), "free", MB(free))
+	start := time.Now()
+	if _, err := d.w.ExecContext(ctx, `VACUUM`); err != nil {
+		return err
+	}
+	after, _, err := d.spaceUse(ctx)
+	if err != nil {
+		return err
+	}
+	slog.Info("reclaimed free space in the database", "path", d.Path, "size", MB(after), "freed", MB(size-after), "took", time.Since(start).Round(time.Millisecond).String())
+	return nil
+}
+
+// spaceUse is the database's size and how much of it is free pages, in
+// bytes.
+func (d *DB) spaceUse(ctx context.Context) (size, free int64, err error) {
+	var pages, freePages, pageSize int64
+	if err := d.w.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages); err != nil {
+		return 0, 0, err
+	}
+	if err := d.w.QueryRowContext(ctx, `PRAGMA freelist_count`).Scan(&freePages); err != nil {
+		return 0, 0, err
+	}
+	if err := d.w.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&pageSize); err != nil {
+		return 0, 0, err
+	}
+	return pages * pageSize, freePages * pageSize, nil
+}
+
+// MB prints a byte count in decimal megabytes, the unit the README and
+// `make size` use.
+func MB(n int64) string {
+	return fmt.Sprintf("%d MB", (n+500_000)/1_000_000)
 }
 
 // reclaimMinBytes is the least free space worth a VACUUM; a variable so a
 // test can reclaim a small database.
 var reclaimMinBytes int64 = 4 << 20
+
+// ReclaimMaxBytes bounds the database startup reclaims on its own. A
+// VACUUM rewrites the live pages, and writes wait for it: the slowest
+// rate seen in acceptance was 84 MB in 14 s, which puts a 512 MB file at
+// about a minute and a half of held uploads — long enough that the
+// operator should pick the moment (README, "Reclaim space"). A variable
+// so a test can lower it.
+var ReclaimMaxBytes int64 = 512 << 20
+
+// ErrTooLargeToReclaim is ReclaimSpace's answer above ReclaimMaxBytes.
+var ErrTooLargeToReclaim = errors.New("too large to reclaim at startup")
 
 // SubmissionStatus is the cheap read the polling fragment uses.
 func (d *DB) SubmissionStatus(ctx context.Context, id string) (status, parseError string, err error) {

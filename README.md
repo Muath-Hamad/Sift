@@ -82,6 +82,13 @@ The data lives in the named volume `sift-data` (compose calls it `<project>_sift
   ```
   In Git Bash on Windows, MSYS rewrites the `/backup` mount path ("cp: can't stat '/backup/.'"); run the `docker run` line with `MSYS_NO_PATHCONV=1` in front of it. Keep `./sift-backup` where it is: it is ignored by git and by the image build.
 - **Delete**: one submission from its page (*Delete* removes its rows and its files); everything with `docker compose down -v`, which removes the container and the volume compose created. A volume made by hand (a restore that ran its `docker run` before compose ever did) survives `down -v`: `docker volume rm <project>_sift-data` removes it.
+- **Reclaim space**: deleting reports frees pages inside `app.db` that SQLite keeps for reuse, so the file does not shrink by itself. When Sift starts and finds a quarter of the database (at least 4 MB) free, it reclaims the space itself once the listener is up: the log says so first, with the size, then reports the result; pages and `/healthz` answer meanwhile, and uploads wait until it is done. Above 512 MB it leaves the moment to you — the log says so — because a rewrite that size holds uploads for a minute or more. Then, at a quiet moment:
+
+  ```sh
+  docker compose stop && docker compose run --rm sift -reclaim && docker compose start
+  ```
+
+  It needs free disk up to the database's size while it runs.
 - **Upgrade**: `git pull`, then `make image && docker compose up -d` (`docker compose up -d --build` works too, but its image cannot name the commit on the Settings page). Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once (it clears dismissals, as above). A rescan re-reads events, not the header: if a release changed how the header card is parsed (device, OS, app version, feedback), those values stay as the older release read them until the report is uploaded again — delete it and upload it anew. *Rebuild missing indexes* repairs a submission whose sidecar index went missing.
 - **Keep the named volume.** Bind-mounting a host folder at `/data` works, but on Docker Desktop (Windows, macOS) it makes SQLite 20–40 times slower: the analysis page took 3.8–7.3 s on a bind mount against 123–181 ms on the named volume.
 - **Behind a TLS-inspecting proxy**: the first `docker compose up` builds the image and needs Docker Hub, `gcr.io` and `proxy.golang.org`. A proxy that re-signs TLS makes the builder's `go mod download` fail with `x509: certificate signed by unknown authority`. Build the binary on the host instead, whose Go trusts the machine's certificates, and put it in the release Dockerfile's final stage:
@@ -108,6 +115,7 @@ The data lives in the named volume `sift-data` (compose calls it `<project>_sift
 - **Back up**: stop the service and copy `SIFT_DATA_DIR` whole.
 - **Restore**: put the copy back under the same path, owned by the user that runs Sift, and start.
 - **Delete**: a submission from its page, or everything by removing the data directory.
+- **Reclaim space**: as under compose; with the service stopped, `sift -reclaim` in the same environment (`SIFT_DATA_DIR`) rewrites the database compactly.
 - **Upgrade**: rebuild and restart; the same notes as under compose apply.
 
 ### Password hashes in `.env`

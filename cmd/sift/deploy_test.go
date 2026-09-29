@@ -157,7 +157,8 @@ func TestReadmeOperatingRecipesWorkOnAFreshMachine(t *testing.T) {
 	if create, stop := strings.Index(r[restore:del], "docker compose create"), strings.Index(r[restore:del], "docker compose stop"); create < 0 || stop < create {
 		t.Error("the restore recipe should run `docker compose create` before `docker compose stop`, so the volume is compose's on a fresh machine")
 	}
-	for _, want := range []string{"MSYS_NO_PATHCONV=1", "docker volume rm <project>_sift-data", `-X main.version=$(git describe --tags --always --dirty)`, ".buildCommit=$(git rev-parse HEAD)", ".buildCommitTime=$(git log -1 --format=%cI)"} {
+	for _, want := range []string{"MSYS_NO_PATHCONV=1", "docker volume rm <project>_sift-data", `-X main.version=$(git describe --tags --always --dirty)`, ".buildCommit=$(git rev-parse HEAD)", ".buildCommitTime=$(git log -1 --format=%cI)",
+		"- **Reclaim space**", "docker compose stop && docker compose run --rm sift -reclaim && docker compose start", "512 MB"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("README lacks %q", want)
 		}

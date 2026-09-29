@@ -1,9 +1,12 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -144,6 +147,10 @@ func TestReclaimSpaceShrinksTheFile(t *testing.T) {
 	prev := reclaimMinBytes
 	reclaimMinBytes = 1 << 20
 	t.Cleanup(func() { reclaimMinBytes = prev })
+	var logs bytes.Buffer
+	prevLog := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prevLog) })
 	ran, err := db.ReclaimSpace(ctx)
 	if err != nil || !ran {
 		t.Fatalf("ReclaimSpace = %v %v", ran, err)
@@ -157,5 +164,70 @@ func TestReclaimSpaceShrinksTheFile(t *testing.T) {
 	}
 	if ran, _ := db.ReclaimSpace(ctx); ran {
 		t.Error("a compact database was vacuumed again")
+	}
+	// task 9.9: the log says what is happening before it happens, with
+	// the size, then what it reached
+	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], "reclaiming free space in the database") || !strings.Contains(lines[1], "reclaimed free space in the database") {
+		t.Fatalf("the reclaim logged:\n%s", logs.String())
+	}
+	if !strings.Contains(lines[0], "size="+strconv.Quote(MB(before))) || !strings.Contains(lines[0], "free=") {
+		t.Errorf("the line before the VACUUM should name the size (%s) and the free space: %s", MB(before), lines[0])
+	}
+	if !strings.Contains(lines[1], "size="+strconv.Quote(MB(st.Size()))) || !strings.Contains(lines[1], "freed=") || !strings.Contains(lines[1], "took=") {
+		t.Errorf("the line after should name the new size (%s), what was freed and how long it took: %s", MB(st.Size()), lines[1])
+	}
+}
+
+// TestReclaimAboveTheBoundIsTheOperators (task 9.9): above ReclaimMaxBytes
+// startup does not hold writes for a VACUUM; it says so in one sentence
+// with the sizes, and Reclaim — what `sift -reclaim` runs — does it on
+// request.
+func TestReclaimAboveTheBoundIsTheOperators(t *testing.T) {
+	ctx := context.Background()
+	db := openTemp(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Repeat("x", 4000)
+	for i := 0; i < 600; i++ {
+		id := "01" + strings.Repeat("0", 4) + string(rune('A'+i%26)) + string(rune('A'+i/26))
+		if err := db.InsertSubmission(ctx, NewSubmission{ID: id, UploadedAt: int64(i), OriginalName: "a", ContainerType: "text", SHA256: id, UserMessage: body, Platform: "android"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.w.ExecContext(ctx, `DELETE FROM submissions`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.w.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := os.Stat(db.Path)
+	before := st.Size()
+	prevMin, prevMax := reclaimMinBytes, ReclaimMaxBytes
+	reclaimMinBytes, ReclaimMaxBytes = 1<<20, 1<<20
+	t.Cleanup(func() { reclaimMinBytes, ReclaimMaxBytes = prevMin, prevMax })
+
+	ran, err := db.ReclaimSpace(ctx)
+	if ran || !errors.Is(err, ErrTooLargeToReclaim) {
+		t.Fatalf("ReclaimSpace above the bound = %v %v", ran, err)
+	}
+	if want := "the database is " + MB(before) + " with "; !strings.HasPrefix(err.Error(), want) || !strings.HasSuffix(err.Error(), " free, too large to reclaim at startup") {
+		t.Errorf("the sentence = %q", err)
+	}
+	if st, _ := os.Stat(db.Path); st.Size() != before {
+		t.Errorf("the file changed size (%d → %d) without a reclaim", before, st.Size())
+	}
+	if err := db.Reclaim(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.w.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(db.Path); st.Size()*2 > before {
+		t.Errorf("Reclaim left the file at %d bytes, %d before", st.Size(), before)
+	}
+	if s := MB(84_400_000); s != "84 MB" {
+		t.Errorf("MB(84_400_000) = %q", s)
 	}
 }
