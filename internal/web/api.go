@@ -43,6 +43,9 @@ type lineItem struct {
 	Raw   string    `json:"raw"`
 	Frame bool      `json:"frame,omitempty"`
 	Cont  bool      `json:"cont,omitempty"` // the tail of a cut entry (task 9.2)
+	// TagName is what the log's stack frames name an obfuscated tag (task
+	// 10.3); Tag stays as the line wrote it, for the filter and a copy.
+	TagName string `json:"tagName,omitempty"`
 }
 
 // eventDot is what the viewer's gutter draws for a line: the first event
@@ -141,6 +144,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		resp.Matched, resp.Offset, resp.Lines = 1, 0, items
+		s.nameTags(r, id, resp.Lines)
 		writeJSON(w, resp)
 		return
 	}
@@ -177,7 +181,21 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 		resp.Tags = nonEmpty(ix.Tags())
 		resp.Versions = nonEmpty(ix.Versions())
 	}
+	s.nameTags(r, id, resp.Lines)
 	writeJSON(w, resp)
+}
+
+// nameTags gives each item the name the submission's stack frames give
+// its tag (task 10.3), a reading aid: when the names cannot be read the
+// lines go out without them.
+func (s *Server) nameTags(r *http.Request, id string, items []lineItem) {
+	names, err := s.deps.DB.TagNamesFor(r.Context(), id)
+	if err != nil || len(names) == 0 {
+		return
+	}
+	for i := range items {
+		items[i].TagName = names[items[i].Tag]
+	}
 }
 
 // threadNames is the submission's thread table keyed the way the sidecar

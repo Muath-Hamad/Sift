@@ -603,6 +603,12 @@ export class Viewer {
     this.highlightInto(tag, it.tag);
     tag.title = "Filter by tag " + it.tag;
     tag.dataset.tag = it.tag;
+    if (it.tagName) {
+      // the name this log's stack frames give an obfuscated tag (10.3):
+      // beside it, never instead of it — the filter and a copy keep the tag
+      tag.appendChild(el("span", "tag-name", ` (${it.tagName})`));
+      tag.title += ` · ${it.tagName}, as this log's stack frames name it`;
+    }
     cell(tag);
 
     const msg = el("span", "msg " + lc);

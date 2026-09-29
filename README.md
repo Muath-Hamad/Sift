@@ -30,6 +30,8 @@ Two fixtures show the shape of each: `testdata/android/mock-submission.zip` and 
 
 Every entry gets a signature (its message with ids, numbers and scrubbed values replaced by tokens), so the analysis page can say how often a problem recurs, on how many devices, and from which version. On top of that, built-in rules turn the shapes that matter into events with a severity: crashes, ANRs, blocked threads, jobs that outlive their lifespan, push registration that fails for good and websocket reconnect churn on Android; uncaught exceptions, assertion failures, decryption and message-processing failures and websocket storms on iOS; exceptions with a stack and error lines on both. Each rule only ever runs on its own platform's logs. The Rules page lets you switch a built-in off, clone it, or add your own; *Apply to existing submissions* rescans.
 
+An obfuscated Android build logs under short class names such as `g7`. Where a report's stack frames name the source file behind one (`at x3.g7.u(UpdateApkJob.java:3)`), the viewer shows it beside the tag, `g7 (UpdateApkJob)`, and the analysis pages do when every report behind a row agrees. Single letters are never named, because a build reuses them in every package. Reports already on file learn their names at their next rescan (*Rescan all* on Settings).
+
 A rescan — *Apply to existing submissions* on the Rules page, *Rescan all* on Settings, or *Rescan* on one submission — re-creates that submission's events: dismissals and their notes are cleared, so a dismissed event comes back undismissed. Mutes stay, because a mute belongs to the signature, not the event. Each of the three buttons says so beside it.
 
 ## Environment

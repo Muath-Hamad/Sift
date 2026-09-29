@@ -81,6 +81,7 @@ type run struct {
 	events   []store.NewEvent
 	counts   map[int64]*threshold
 	thOrder  []int64
+	tags     *tagLearner // the names the log's frames give its short tags (10.3)
 }
 
 type threshold struct {
@@ -96,12 +97,15 @@ func newRun(eng *Engine, sub *store.Submission) *run {
 		version:  sub.AppVersion,
 		sigs:     map[string]*store.SignatureOcc{},
 		counts:   map[int64]*threshold{},
+		tags:     newTagLearner(),
 	}
 }
 
 // Entry implements parse.EntrySink: every entry of both streams gets a
 // signature (§8.1) and is matched against the rules (§8.3).
 func (r *run) Entry(e *parse.Entry) error {
+	// the tail of a cut entry still holds frames worth reading (10.3)
+	r.tags.entry(e)
 	if e.Continued {
 		// the tail of a cut entry (task 9.2): the entry before it already
 		// carries the signature and any event; this is not a second one
@@ -174,6 +178,7 @@ func (r *run) result() *store.Analysis {
 		a.Signatures = append(a.Signatures, *r.sigs[h])
 	}
 	a.Events = r.events
+	a.TagNames = r.tags.names()
 	for _, id := range r.thOrder {
 		if th := r.counts[id]; th.n >= th.min {
 			a.Events = append(a.Events, th.first)

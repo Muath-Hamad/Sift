@@ -253,6 +253,7 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 		}
 		lines = append(lines, it)
 	}
+	s.nameTags(r, sub.ID, lines)
 
 	type jobJSON struct {
 		JobID       string `json:"job_id"`

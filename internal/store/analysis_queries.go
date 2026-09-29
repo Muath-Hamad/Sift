@@ -157,6 +157,10 @@ type SignatureStat struct {
 	LastSeen    int64
 	Files       int64
 	Total       int64
+	// TagName is the name the reports' stack frames give an obfuscated
+	// tag (task 10.3), when every report under the filter that holds the
+	// signature learned the same one.
+	TagName string
 }
 
 const sigCols = `g.id, g.section, g.level, g.tag, g.normalized, g.sample, g.is_exception, g.muted,
@@ -218,10 +222,14 @@ func (d *DB) TopSignatures(ctx context.Context, f AnalysisFilter, q SignatureQue
 	if err := rows.Err(); err != nil {
 		return nil, false, err
 	}
-	if len(out) > limit {
-		return out[:limit], true, nil
+	more := len(out) > limit
+	if more {
+		out = out[:limit]
 	}
-	return out, false, nil
+	if err := d.fillTagNames(ctx, out, f); err != nil {
+		return nil, false, err
+	}
+	return out, more, nil
 }
 
 // SignatureStatFor is one signature's row under the filter, whatever its
@@ -247,7 +255,133 @@ func (d *DB) SignatureStatFor(ctx context.Context, id int64, f AnalysisFilter) (
 		WHERE o.signature_id = ?`+pred, args...).Scan(&s.Files, &s.Total); err != nil {
 		return nil, err
 	}
-	return &s, nil
+	one := []SignatureStat{s}
+	if err := d.fillTagNames(ctx, one, f); err != nil {
+		return nil, err
+	}
+	return &one[0], nil
+}
+
+// hasTagNames reports whether any report has learned a tag name, so the
+// lookups below cost nothing on a database without them (every iOS one,
+// and every Android one from a build that keeps its class names).
+func (d *DB) hasTagNames(ctx context.Context) (bool, error) {
+	var n int
+	err := d.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tag_names)`).Scan(&n)
+	return n == 1, err
+}
+
+// fillTagNames gives each signature the name its reports' stack frames
+// give its tag (task 10.3), only when every report under the filter that
+// holds the signature learned the same name. An obfuscated build's short
+// names change with every build and repeat across packages, so a report
+// that learned nothing may mean another class by the same letters.
+func (d *DB) fillTagNames(ctx context.Context, stats []SignatureStat, f AnalysisFilter) error {
+	var ids []any
+	at := map[int64]int{}
+	for i, s := range stats {
+		if s.Tag != "" {
+			ids = append(ids, s.ID)
+			at[s.ID] = i
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if ok, err := d.hasTagNames(ctx); err != nil || !ok {
+		return err
+	}
+	subPred, subArgs := f.where("s")
+	rows, err := d.r.QueryContext(ctx, `SELECT o.signature_id, MIN(tn.name)
+		FROM signature_occurrences o
+		JOIN signatures g ON g.id = o.signature_id
+		JOIN submissions s ON s.id = o.submission_id
+		LEFT JOIN tag_names tn ON tn.submission_id = o.submission_id AND tn.tag = g.tag
+		WHERE o.signature_id IN (`+placeholders(len(ids))+`)`+subPred+`
+		GROUP BY o.signature_id
+		HAVING COUNT(tn.name) = COUNT(*) AND COUNT(DISTINCT tn.name) = 1`, append(ids, subArgs...)...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return err
+		}
+		stats[at[id]].TagName = name
+	}
+	return rows.Err()
+}
+
+// fillTagStatNames names the tags panel's rows the same way: a tag gets
+// the name that every report under the filter carrying it learned.
+func (d *DB) fillTagStatNames(ctx context.Context, tags []TagStat, f AnalysisFilter) error {
+	if len(tags) == 0 {
+		return nil
+	}
+	if ok, err := d.hasTagNames(ctx); err != nil || !ok {
+		return err
+	}
+	subPred, subArgs := f.where("s")
+	args := make([]any, 0, len(tags))
+	at := map[string]int{}
+	for i, t := range tags {
+		args = append(args, t.Tag)
+		at[t.Tag] = i
+	}
+	// what the reports under the filter learned, per tag, when they agree
+	rows, err := d.r.QueryContext(ctx, `SELECT tn.tag, COUNT(*), MIN(tn.name)
+		FROM tag_names tn JOIN submissions s ON s.id = tn.submission_id
+		WHERE tn.tag IN (`+placeholders(len(args))+`)`+subPred+`
+		GROUP BY tn.tag HAVING COUNT(DISTINCT tn.name) = 1`, append(args, subArgs...)...)
+	if err != nil {
+		return err
+	}
+	learned := map[string]int64{}
+	names := map[string]string{}
+	for rows.Next() {
+		var tag, name string
+		var n int64
+		if err := rows.Scan(&tag, &n, &name); err != nil {
+			rows.Close()
+			return err
+		}
+		learned[tag], names[tag] = n, name
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(learned) == 0 {
+		return err
+	}
+	// and every report under the filter that carries the tag is one of
+	// them: a report learns a name only for a tag it carries, so equal
+	// counts are equal sets
+	cand := make([]any, 0, len(learned))
+	for tag := range learned {
+		cand = append(cand, tag)
+	}
+	rows, err = d.r.QueryContext(ctx, `SELECT g.tag, COUNT(DISTINCT o.submission_id)
+		FROM signatures g
+		JOIN signature_occurrences o ON o.signature_id = g.id
+		JOIN submissions s ON s.id = o.submission_id
+		WHERE g.tag IN (`+placeholders(len(cand))+`)`+subPred+`
+		GROUP BY g.tag`, append(cand, subArgs...)...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tag string
+		var n int64
+		if err := rows.Scan(&tag, &n); err != nil {
+			return err
+		}
+		if n == learned[tag] {
+			tags[at[tag]].Name = names[tag]
+		}
+	}
+	return rows.Err()
 }
 
 // TagStat is one row of the tags panel.
@@ -255,6 +389,7 @@ type TagStat struct {
 	Tag   string
 	Files int64
 	Total int64
+	Name  string // what the reports' stack frames name the tag (10.3)
 }
 
 // TopTags groups the filter's occurrences by tag (§14). Unlike the top
@@ -297,7 +432,13 @@ func (d *DB) TopTags(ctx context.Context, f AnalysisFilter, limit int) ([]TagSta
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := d.fillTagStatNames(ctx, out, f); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // VersionStat is one row of the by-version table.
