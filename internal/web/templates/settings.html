@@ -7,9 +7,10 @@
   </div>{{end}}
 </div>
 {{if .CanAct}}{{template "rescan-warning"}}{{end}}
+<p class="muted">Configuration is read from environment variables at start; there is nothing to edit here.</p>
 <details class="intro" data-intro="settings"><summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>What you can do here</summary>
   <ul class="intro-list">
-    <li>Configuration is read from environment variables at start; there is nothing to edit here. The README lists every variable and what it does.</li>
+    <li>Every setting is an environment variable read when Sift starts; the README lists each one and what it does.</li>
     {{if .CanAct}}<li><strong>Rescan all</strong> runs the rules again on every report — do it after changing rules.</li>
     <li><strong>Rebuild missing indexes</strong> repairs a report whose line index was lost, so its log opens fast again.</li>{{end}}
     <li><strong>Storage</strong> says how much the database and the reports' files take on disk.</li>
