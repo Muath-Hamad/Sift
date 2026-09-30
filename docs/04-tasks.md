@@ -586,6 +586,10 @@ The owner's next batch (2026-09-29): the shapes the real Android oracle shows an
 ### 10.6 `make lint` fails loudly when staticcheck is missing, and the code passes it (SIF-116)
 - [x] No silent skip: `make lint` stops with the install command when staticcheck is missing, finds it where `go install` puts it, and checks the e2e code too; the install line in the README and docs/02; the unused code it found removed; ST1005 alone turned off in `staticcheck.conf`, with the reason.
 
+
+### 10.7 The app name in the report header is a setting (SIF-121)
+- [x] `SIFT_APP_NAME`, default `Signal`: in the header on both platforms, the README's Environment table with a how-to under it, `.env.example`, docs/02 and the Settings page.
+
 ---
 
 ## Later (not in v1 — do not start)

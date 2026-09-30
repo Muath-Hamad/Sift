@@ -53,8 +53,17 @@ One binary, one container, one database, whichever platforms the reports come fr
 | `SIFT_MAX_UPLOAD_MB` | `64` | Per-file upload cap |
 | `SIFT_PARSE_WORKERS` | `2` | Concurrent parse jobs |
 | `SIFT_LOG_LEVEL` | `info` | slog level |
+| `SIFT_APP_NAME` | `Signal` | The app's name in each report's header, before its version: `Signal 5.24.7.40 (9309)` |
 | `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this package prefix is the app frame in an exception's signature |
 | `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app executable's name as it appears in stack frames; unset, the first frame outside Apple's images stands in |
+
+**Changing the app's name.** Each report's header reads like `samsung SM-G988B · Android 13 · Signal 5.24.7.40 (9309)`. To show your own app's name instead of "Signal", set `SIFT_APP_NAME` in `.env` and restart (`docker compose up -d`, or `make run` again):
+
+```sh
+SIFT_APP_NAME='App Chats'   # single quotes when the name has a space
+```
+
+Leave it unset for "Signal". The Settings page shows the name in use.
 
 ## Who can see what
 

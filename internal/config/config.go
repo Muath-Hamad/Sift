@@ -41,6 +41,11 @@ type Config struct {
 	// reference settles its default.
 	AppPackagePrefix string
 	IOSAppPrefix     string
+
+	// AppName is the name a report's header puts before its app version
+	// ("Signal 5.24.7.40 (9309)"), on both platforms (task 10.7). The
+	// owner's app is a fork with its own name, which may change again.
+	AppName string
 }
 
 // Defaults are the values used when a variable is unset or empty.
@@ -56,6 +61,7 @@ var Defaults = Config{
 	LogLevel:         slog.LevelInfo,
 	AppPackagePrefix: "org.thoughtcrime.securesms",
 	ViewerAccess:     "admin",
+	AppName:          "Signal",
 }
 
 // Load reads configuration through getenv, which lets tests supply their
@@ -98,6 +104,9 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("SIFT_LOG_LEVEL must be one of debug, info, warn, error, got %q", v)
 		}
 		c.LogLevel = lvl
+	}
+	if v := strings.TrimSpace(getenv("SIFT_APP_NAME")); v != "" {
+		c.AppName = v
 	}
 	if v := getenv("SIFT_APP_PACKAGE_PREFIX"); v != "" {
 		c.AppPackagePrefix = v
@@ -175,7 +184,7 @@ type Var struct {
 
 // Vars lists the effective configuration in the order of the Environment
 // table in README.md (listen address first, then storage, access, limits,
-// and the two app-frame prefixes; TestVarsFollowTheREADMETable pins it),
+// the app's name and the two app-frame prefixes; TestVarsFollowTheREADMETable pins it),
 // with the passwords redacted. It is
 // the single source of the names shown by String and by GET /settings
 // (§15), so the page can never drift from what Load actually reads.
@@ -201,6 +210,7 @@ func (c Config) Vars() []Var {
 		{Name: "SIFT_MAX_UPLOAD_MB", Value: strconv.Itoa(c.MaxUploadMB)},
 		{Name: "SIFT_PARSE_WORKERS", Value: strconv.Itoa(c.ParseWorkers)},
 		{Name: "SIFT_LOG_LEVEL", Value: levelName(c.LogLevel)},
+		{Name: "SIFT_APP_NAME", Value: c.AppName},
 		{Name: "SIFT_APP_PACKAGE_PREFIX", Value: c.AppPackagePrefix},
 		{Name: "SIFT_IOS_APP_PREFIX", Value: c.IOSAppPrefix},
 	}

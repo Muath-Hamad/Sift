@@ -81,14 +81,14 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 
 	p := submissionPage{
 		pageData: pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
-			Title:   heading(sub),
+			Title:   heading(sub, s.deps.Config.AppName),
 			Nav:     "submissions",
 			Version: s.deps.Version,
 			CSRF:    auth.CSRFToken(auth.TokenFromContext(r.Context())),
 			Fixed:   sub.ParseStatus == "ready",
 		},
 		S:          sub,
-		Heading:    heading(sub),
+		Heading:    heading(sub, s.deps.Config.AppName),
 		HasLogcat:  sub.Platform == "android" && !hasFlag(sub.Flags, "logcat_missing"),
 		HasJobs:    sub.Platform == "android",
 		HasMetrics: sub.Platform == "android",
@@ -233,7 +233,9 @@ func kvSub(section, title string) (string, bool) {
 	return "", false
 }
 
-func heading(s *store.Submission) string {
+// heading is the report's title: device, OS, and the app as the
+// configured name before its version (SIFT_APP_NAME, task 10.7).
+func heading(s *store.Submission, appName string) string {
 	parts := []string{}
 	dev := strings.TrimSpace(s.Manufacturer + " " + s.Model)
 	if dev != "" {
@@ -243,7 +245,7 @@ func heading(s *store.Submission) string {
 		parts = append(parts, osName(s.Platform)+" "+s.OSVersion)
 	}
 	if s.AppVersion != "" {
-		app := "Signal " + s.AppVersion
+		app := strings.TrimSpace(appName + " " + s.AppVersion)
 		if s.AppVersionCode != 0 {
 			app += fmt.Sprintf(" (%d)", s.AppVersionCode)
 		}
