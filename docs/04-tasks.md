@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.5 Who has seen and reviewed a report (SIF-127)
+- [x] A name on each session (the sign-in form, the top bar; remembered by the browser for the next sign-in); opening a report records it (*seen by*); the admin starts a review, marks a report reviewed with a note, or reopens it, from a pill in the report's header or the palette; the list has a Review column and filter. A viewer is recorded and may rename itself, and may not review.
+
 ### 11.4 Hide lines like this one, from the row (SIF-126)
 - [x] A button on every log row, and `h` on the cursor row, opens a menu with counts: *Hide N lines like this* (the same level, tag and message shape the analysis signs), *Hide N lines tagged T*, *Show only the N lines like this*. What is hidden shows as chips with counts and ×, in the Filters panel too, with an Undo; the address carries it; the count, search's "hidden by filters" and every facet respect it. The analysis pass writes `sigs.idx` beside `log.idx`; a report analysed before gets one built from its log on first use, never by a rescan.
 

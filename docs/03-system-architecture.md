@@ -547,7 +547,14 @@ CREATE INDEX ix_ev_kind ON events(kind, severity, dismissed);
 
 CREATE TABLE sessions (
   token_hash  TEXT PRIMARY KEY, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+  -- role (0005); name (0012): what the reader called themself, task 11.5
 );
+
+-- who has seen and reviewed a report (0012, task 11.5)
+CREATE TABLE report_views (submission_id TEXT REFERENCES submissions(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, PRIMARY KEY (submission_id, name));
+CREATE TABLE reviews (submission_id TEXT PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
+  state TEXT NOT NULL CHECK (state IN ('reviewing','reviewed')), name TEXT NOT NULL, note TEXT, at INTEGER NOT NULL);
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
@@ -618,6 +625,7 @@ In `content` mode a submission contributes to every bucket its `[content_start, 
 - Session: 32 random bytes, base64url, stored hashed (SHA-256) in `sessions`, cookie `sift_session`, `HttpOnly`, `SameSite=Lax`, `Secure` only if `SIFT_COOKIE_SECURE=true` (default false — LAN over HTTP is the expected deployment).
 - Login rate limit: 5 failures per 15 min per IP, then 429 for 15 min. In-memory.
 - Roles (task 1.2): a session is the admin's or a viewer's (`sessions.role`, migration 0005). Every state-changing request, the Rules and Settings pages, the index rebuild and a delete confirmation need the admin's session; a read passes for a viewer's session, or for anyone when `SIFT_VIEWER_ACCESS=open`. `SIFT_VIEWER_ACCESS=password` lets a viewer sign in with `SIFT_VIEWER_PASSWORD` on the same login form (the admin password is tried first, so the two must differ); the default `admin` keeps every page behind the admin login. A viewer's refused write answers 403 ("Only the admin can do that.") or sends the page to `/login?reason=admin`; the templates render no write control for a viewer, so the refusal is a guard, not a path anyone is meant to hit.
+- Names (task 11.5): Sift has no accounts, so a session carries the name its reader gives at sign-in or from the top bar (`sessions.name`, migration 0012; at most 40 characters, no control characters), and the browser keeps it in a `sift_name` cookie to offer at the next sign-in. `POST /session/name` is the one write a viewer's session may make — its own session, not the reports. Opening a report records the named reader in `report_views`; the admin's `POST /submissions/{id}/review` (reviewing, reviewed with a note, or none) writes `reviews`, which the report's header, the list's Review column and its `review=` filter show.
 - CSRF: all state-changing routes require header `HX-Request: true` or a hidden form token derived from the session; the cookie is `SameSite=Lax`, which blocks cross-site POSTs in modern browsers. Both together are sufficient for a LAN tool.
 - Uploads: size cap, zip-slip protection, decompression bomb guard (reject if decompressed > 8 × compressed or > 256 MB), path components never taken from the archive.
 - Headers: `Content-Security-Policy: default-src 'self'`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`.

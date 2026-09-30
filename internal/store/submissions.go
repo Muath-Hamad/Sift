@@ -56,6 +56,10 @@ type Submission struct {
 	ExceptionCount int64
 	WorstSeverity  string
 	Flags          []string
+
+	// Review is the report's review (task 11.5), nil when it is new; the
+	// list fills it, GetSubmission leaves it to ReviewFor.
+	Review *Review
 }
 
 // VersionStart is one app version a log carries: where its lines start

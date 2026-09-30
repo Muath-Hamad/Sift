@@ -23,6 +23,10 @@
         <button class="btn btn-quiet btn-icon btn-sm reveal" type="button" data-reveal aria-controls="password" aria-pressed="false" aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
       </div>
     </div>
+    <div class="field">
+      <label for="name">Your name <span class="dim">· optional</span></label>
+      <input class="input" id="name" name="name" autocomplete="name" maxlength="40" value="{{.Name}}" placeholder="Shown on the reports you open and review"{{if .Blocked}} disabled{{end}}>
+    </div>
     <input type="hidden" name="next" value="{{.Next}}">
     <button class="btn btn-primary" type="submit"{{if .Blocked}} disabled{{end}}>Sign in</button>
     {{if .Hint}}<p class="dim">{{.Hint}}</p>{{end}}

@@ -43,6 +43,7 @@
       {{range $s.Flags}}<div><span class="badge badge-count" title="{{.}}">{{flag .}}</span></div>{{end}}
       {{end}}
     </div>
+    {{template "review-box" .ReviewBox}}
     <button class="btn btn-quiet btn-sm btn-icon collapse" type="button" aria-label="Collapse header" aria-expanded="true" data-collapse><svg class="icon"><use href="#i-chevron-up"/></svg></button>
   </div>
   {{if eq $s.ParseStatus "ready"}}

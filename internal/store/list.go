@@ -37,6 +37,7 @@ type ListFilter struct {
 	Device   string // "Google Pixel 4a", manufacturer and model
 	Severity string // clean|low|medium|high|critical
 	Reason   string // the Android feedback form's reason, exactly (10.2)
+	Review   string // new|reviewing|reviewed (11.5)
 	Query    string // LIKE over user_message and original_name
 	Page     int    // 1-based
 	PageSize int    // default 50
@@ -126,6 +127,13 @@ func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, er
 	if f.Reason != "" {
 		add(`feedback_reason = ?`, f.Reason)
 	}
+	switch f.Review {
+	case "":
+	case "new":
+		add(`NOT EXISTS (SELECT 1 FROM reviews r WHERE r.submission_id = submissions.id)`)
+	default:
+		add(`EXISTS (SELECT 1 FROM reviews r WHERE r.submission_id = submissions.id AND r.state = ?)`, f.Review)
+	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		like := "%" + escapeLike(q) + "%"
 		add(`(COALESCE(user_message,'') LIKE ? ESCAPE '\' OR original_name LIKE ? ESCAPE '\')`, like, like)
@@ -152,7 +160,14 @@ func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, er
 		}
 		res.Rows = append(res.Rows, s)
 	}
-	return res, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// each row's review (11.5), in one query for the page
+	if err := d.fillReviews(ctx, res.Rows); err != nil {
+		return nil, fmt.Errorf("list reviews: %w", err)
+	}
+	return res, nil
 }
 
 // FilterOptions are the distinct values the filter bar's selects offer.

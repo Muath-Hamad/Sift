@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
 
@@ -43,7 +44,7 @@ func TestGallery(t *testing.T) {
 	g.theme(themes[0])
 	s.run(t, "opening the login page", chromedp.Navigate(s.URL+"/login"), chromedp.WaitVisible("#password", chromedp.ByID))
 	g.snapAll("01-login", false, themes)
-	s.login(t)
+	s.loginAs(t, "Reviewer A")
 	s.run(t, "opening the empty list", chromedp.Navigate(s.URL+"/"))
 	s.waitSelector(t, "the upload box", `form.upload input[type="file"]`)
 	g.snapAll("02-submissions-empty", true, themes)
@@ -102,6 +103,11 @@ func TestGallery(t *testing.T) {
 	}
 	android, ios, jobs := ids["android.zip"], ids["ios.zip"], ids["prefix-rows.txt"]
 
+	// one report reviewed, one in review (11.5), as a team would leave them
+	for id, form := range map[string]string{ios: "state=reviewed&note=Known+notification+delay", ids["crash.txt"]: "state=reviewing"} {
+		s.run(t, "setting a review", chromedp.Evaluate(`fetch("/submissions/`+id+`/review", {method: "POST", headers: {"HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded"}, body: "`+form+`"}).then((r) => r.status)`, nil, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+	}
+
 	for _, th := range themes {
 		g.theme(th)
 		g.viewport(1440, 900)
@@ -113,6 +119,12 @@ func TestGallery(t *testing.T) {
 
 		g.report(android)
 		g.snap(p+"06-report-log", false)
+		// who has seen and reviewed it (11.5): the review panel, open
+		s.run(t, "opening the review", chromedp.Evaluate(`document.querySelector(".review-pill").click()`, nil))
+		s.waitFor(t, "the review panel", `!document.querySelector(".review-pop").hidden`)
+		g.settle()
+		g.snap(p+"06b-report-review", false)
+		s.run(t, "closing it", chromedp.KeyEvent("\x1b"))
 		s.run(t, "searching", chromedp.SendKeys("#search-input", "failed", chromedp.ByID))
 		s.waitFor(t, "the matches", `(document.querySelector("#search-matches")?.textContent || "").includes("match")`)
 		g.settle()

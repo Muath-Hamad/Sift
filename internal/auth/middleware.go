@@ -39,6 +39,7 @@ type ctxKey struct{}
 type Session struct {
 	Token string
 	Role  string
+	Name  string // what the reader called themself (11.5), "" when unnamed
 }
 
 // Require decides one request. An admin session passes everything. A read
@@ -51,15 +52,17 @@ type Session struct {
 func (m *Middleware) Require(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := TokenFromRequest(r)
-		role, err := m.Sessions.Role(r.Context(), token)
+		role, name, err := m.Sessions.Lookup(r.Context(), token)
 		if err != nil {
 			http.Error(w, "Could not check the session; try again.", http.StatusInternalServerError)
 			return
 		}
 		write := !readMethod(r.Method) || adminOnlyPath(r.URL.Path)
 		switch {
-		case role == RoleAdmin, !write && role == RoleViewer, !write && m.Viewer == AccessOpen:
-			ses := Session{Role: role}
+		case role == RoleAdmin, !write && role == RoleViewer, !write && m.Viewer == AccessOpen,
+			// a viewer names its own session (11.5): its session, not the reports
+			role == RoleViewer && r.Method == http.MethodPost && r.URL.Path == NamePath:
+			ses := Session{Role: role, Name: name}
 			if role != "" {
 				ses.Token = token
 			}
@@ -151,6 +154,25 @@ func adminOnlyPath(p string) bool {
 func TokenFromContext(ctx context.Context) string {
 	s, _ := ctx.Value(ctxKey{}).(Session)
 	return s.Token
+}
+
+// NamePath is where a session is named (task 11.5): the one write a
+// viewer's session may make.
+const NamePath = "/session/name"
+
+// NameOf is the name the request's session carries (11.5), "" for an
+// unnamed or anonymous reader.
+func NameOf(ctx context.Context) string {
+	s, _ := ctx.Value(ctxKey{}).(Session)
+	return s.Name
+}
+
+// WithName is ctx with the session's name set, for the rest of a request
+// that has just named its session.
+func WithName(ctx context.Context, name string) context.Context {
+	s, _ := ctx.Value(ctxKey{}).(Session)
+	s.Name = name
+	return context.WithValue(ctx, ctxKey{}, s)
 }
 
 // RoleFromContext returns the role Require stored: RoleAdmin, RoleViewer,

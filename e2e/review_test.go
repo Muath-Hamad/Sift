@@ -1,0 +1,73 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"testing"
+
+	"github.com/chromedp/chromedp"
+)
+
+// loginAs signs in with the admin password under a name (task 11.5).
+func (s *session) loginAs(t *testing.T, name string) {
+	t.Helper()
+	s.run(t, "opening the login page",
+		chromedp.Navigate(s.URL+"/login"),
+		chromedp.WaitVisible("#password", chromedp.ByID),
+		chromedp.SendKeys("#password", adminPassword, chromedp.ByID),
+		chromedp.SetValue("#name", name, chromedp.ByID),
+	)
+	s.click(t, "signing in", `.login button[type="submit"]`)
+	s.waitSelector(t, "the submissions page after signing in", `form.upload input[type="file"]`)
+}
+
+// TestReviewAReport is task 11.5 in the browser: a named admin opens a
+// report and marks it reviewed with a note; signed in under another name,
+// the list shows who reviewed it and filters by it, the report says who
+// has seen it, and the top bar renames the session.
+func TestReviewAReport(t *testing.T) {
+	s := newSession(t)
+	s.loginAs(t, "Reviewer A")
+	if got := s.str(t, `document.querySelector(".nav-name .nn").textContent`); got != "Reviewer A" {
+		t.Errorf("the top bar says %q", got)
+	}
+	id := s.uploadMock(t)
+	s.waitReady(t, id)
+
+	s.run(t, "opening the report", chromedp.Navigate(s.URL+"/submissions/"+id))
+	s.waitText(t, "a new report", `document.querySelector(".review-pill .rp-state").textContent`, "Not reviewed")
+	s.click(t, "opening the review", ".review-pill")
+	s.waitFor(t, "the review panel", `!document.querySelector(".review-pop").hidden`)
+	s.run(t, "writing a note", chromedp.SendKeys(`.review-pop input[name="note"]`, "Known push issue", chromedp.ByQuery))
+	s.click(t, "marking it reviewed", `.review-pop button[value="reviewed"]`)
+	s.waitText(t, "reviewed, under the name", `document.querySelector(".review-pill .rp-state").textContent`, "Reviewed · Reviewer A")
+	stage(t, s.tab, "reviewed")
+
+	// another reader
+	s.run(t, "signing out", chromedp.Evaluate(`document.querySelector('.nav form[action="/logout"]').submit()`, nil))
+	s.waitSelector(t, "the login page", "#password")
+	s.loginAs(t, "Reviewer B")
+	s.waitText(t, "the list's review column", `document.querySelector('#submissions-list tr[data-id="`+id+`"] .review-tag')?.textContent.trim() ?? ""`, "Reviewer A")
+	s.run(t, "filtering to the reviewed", chromedp.Navigate(s.URL+"/?review=reviewed"))
+	s.waitSelector(t, "the reviewed report", `#submissions-list tr[data-id="`+id+`"]`)
+	s.run(t, "filtering to the new", chromedp.Navigate(s.URL+"/?review=new"))
+	s.waitSelector(t, "the empty list", "#submissions-list .empty-hero")
+
+	s.run(t, "opening the report again", chromedp.Navigate(s.URL+"/submissions/"+id))
+	s.waitText(t, "seen by both", `document.querySelector(".review-pill .rp-seen").textContent`, "· seen by 2")
+	s.click(t, "opening the review", ".review-pill")
+	var seen []string
+	s.jsonEval(t, `[...document.querySelectorAll(".rv-seen .rv-who")].map((e) => e.textContent)`, &seen)
+	if len(seen) != 2 || seen[0] != "Reviewer B" || seen[1] != "Reviewer A" {
+		t.Errorf("seen by %v, want the latest first", seen)
+	}
+	if got := s.str(t, `document.querySelector(".rv-note")?.textContent ?? ""`); got != "“Known push issue”" {
+		t.Errorf("the note reads %q", got)
+	}
+
+	// the top bar renames the session
+	s.click(t, "opening the name", ".nav-name")
+	s.run(t, "typing a new name", chromedp.SetValue("#session-name", "Reviewer C", chromedp.ByID))
+	s.click(t, "saving it", `.name-pop button[type="submit"]`)
+	s.waitText(t, "the new name", `document.querySelector(".nav-name .nn").textContent`, "Reviewer C")
+}
