@@ -12,6 +12,9 @@
 .page.fill > * { flex-shrink: 0; }
 .page.fill > .tabpanel { flex-shrink: 1; }
 
+/* a line under a table card (the jobs tab's dependencies) keeps its distance */
+.table-wrap + p.small { margin-top: var(--s-2); }
+
 /* tab panels on the submission page: each fills the remaining height */
 .tabpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tabpanel.scroll { overflow: auto; }
