@@ -60,8 +60,9 @@ func (m *Middleware) Require(next http.Handler) http.Handler {
 		write := !readMethod(r.Method) || adminOnlyPath(r.URL.Path)
 		switch {
 		case role == RoleAdmin, !write && role == RoleViewer, !write && m.Viewer == AccessOpen,
-			// a viewer names its own session (11.5): its session, not the reports
-			role == RoleViewer && r.Method == http.MethodPost && r.URL.Path == NamePath:
+			// a viewer names itself and reviews (11.5, 11.6): about who
+			// looked, never about what a report holds
+			role == RoleViewer && viewerWrite(r):
 			ses := Session{Role: role, Name: name}
 			if role != "" {
 				ses.Token = token
@@ -156,9 +157,24 @@ func TokenFromContext(ctx context.Context) string {
 	return s.Token
 }
 
-// NamePath is where a session is named (task 11.5): the one write a
-// viewer's session may make.
+// NamePath is where a session is named (task 11.5), one of the two writes
+// a viewer's session may make.
 const NamePath = "/session/name"
+
+// viewerWrite is a write a viewer's session may make: naming itself
+// (11.5) and reviewing a report — starting, marking reviewed, reopening
+// (11.6). Both record who looked; neither changes what a report holds,
+// so everything else stays the admin's (task 1.2).
+func viewerWrite(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	if r.URL.Path == NamePath {
+		return true
+	}
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	return len(parts) == 3 && parts[0] == "submissions" && parts[1] != "" && parts[2] == "review"
+}
 
 // NameOf is the name the request's session carries (11.5), "" for an
 // unnamed or anonymous reader.

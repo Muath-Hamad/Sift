@@ -17,14 +17,14 @@
     <h1>Sign in</h1>
     <p class="lead">The debug-log workbench for your app's reports.</p>
     <div class="field">
-      <label for="password">Password</label>
+      <label for="password">Password{{if .Open}} <span class="dim">· only to sign in as the admin</span>{{end}}</label>
       <div class="pw">
-        <input class="input" id="password" name="password" type="password" autocomplete="current-password" autofocus required{{if .Blocked}} disabled{{end}}>
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password" autofocus{{if not .Open}} required{{end}}{{if .Blocked}} disabled{{end}}>
         <button class="btn btn-quiet btn-icon btn-sm reveal" type="button" data-reveal aria-controls="password" aria-pressed="false" aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
       </div>
     </div>
     <div class="field">
-      <label for="name">Your name <span class="dim">· optional</span></label>
+      <label for="name">Your name <span class="dim">· {{if .NameNeeded}}needed with the viewer password{{else if .Open}}enough to read under your name and review{{else}}optional{{end}}</span></label>
       <input class="input" id="name" name="name" autocomplete="name" maxlength="40" value="{{.Name}}" placeholder="Shown on the reports you open and review"{{if .Blocked}} disabled{{end}}>
     </div>
     <input type="hidden" name="next" value="{{.Next}}">

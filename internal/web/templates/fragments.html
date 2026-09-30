@@ -262,7 +262,7 @@
     <div class="menu-pop review-pop" hidden>
       <p class="rv-state">{{if not .Review}}Nobody has reviewed this report yet.{{else if eq .Review.State "reviewing"}}<strong>{{.Review.Name}}</strong> started reviewing it <time datetime="{{.Review.At}}" data-local>{{utc .Review.At}}</time>.{{else}}Reviewed by <strong>{{.Review.Name}}</strong> <time datetime="{{.Review.At}}" data-local>{{utc .Review.At}}</time>.{{end}}</p>
       {{if .Review}}{{with .Review.Note}}<p class="rv-note">“{{.}}”</p>{{end}}{{end}}
-      {{if .Admin}}<form class="rv-form" hx-post="/submissions/{{.ID}}/review" hx-target="#review-box" hx-swap="outerHTML">
+      {{if .CanReview}}<form class="rv-form" hx-post="/submissions/{{.ID}}/review" hx-target="#review-box" hx-swap="outerHTML">
         {{if not .Named}}<label class="rv-field"><span>Your name</span><input class="input" name="name" maxlength="40" autocomplete="name" placeholder="So others know who reviewed it"></label>{{end}}
         {{if or (not .Review) (eq .Review.State "reviewing")}}<label class="rv-field"><span>Note <span class="dim">· optional</span></span><input class="input" name="note" maxlength="200" placeholder="What you found, for whoever looks next"></label>{{end}}
         <div class="rv-actions">

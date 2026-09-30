@@ -15,19 +15,19 @@ import (
 // reviewBox feeds the review-box fragment (task 11.5): a report's review,
 // who has opened it, and what this reader may do about it.
 type reviewBox struct {
-	ID     string
-	Admin  bool
-	Named  bool // the session carries a name
-	Review *store.Review
-	Views  []store.View
-	Error  string
+	ID        string
+	CanReview bool // a signed-in reader: the admin or a viewer (11.6)
+	Named     bool // the session carries a name
+	Review    *store.Review
+	Views     []store.View
+	Error     string
 }
 
 // maxNote is the longest review note kept, in characters.
 const maxNote = 200
 
 func (s *Server) reviewBoxFor(ctx context.Context, id string) (reviewBox, error) {
-	b := reviewBox{ID: id, Admin: auth.IsAdmin(ctx), Named: auth.NameOf(ctx) != ""}
+	b := reviewBox{ID: id, CanReview: auth.IsAdmin(ctx) || auth.IsViewer(ctx), Named: auth.NameOf(ctx) != ""}
 	var err error
 	if b.Review, err = s.deps.DB.ReviewFor(ctx, id); err != nil {
 		return b, err

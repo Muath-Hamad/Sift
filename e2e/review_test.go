@@ -5,6 +5,8 @@ package e2e
 import (
 	"testing"
 
+	"github.com/Muath-Hamad/sift/internal/config"
+
 	"github.com/chromedp/chromedp"
 )
 
@@ -70,4 +72,66 @@ func TestReviewAReport(t *testing.T) {
 	s.run(t, "typing a new name", chromedp.SetValue("#session-name", "Reviewer C", chromedp.ByID))
 	s.click(t, "saving it", `.name-pop button[type="submit"]`)
 	s.waitText(t, "the new name", `document.querySelector(".nav-name .nn").textContent`, "Reviewer C")
+}
+
+// TestAViewerReviewsUnderItsName is task 11.6: with the viewer password a
+// reader must give a name, and then reviews a report like the admin.
+func TestAViewerReviewsUnderItsName(t *testing.T) {
+	s := newSessionWith(t, func(cfg *config.Config) { cfg.ViewerAccess = "password"; cfg.ViewerPassword = "look-only" })
+	s.loginAs(t, "Reviewer A")
+	id := s.uploadMock(t)
+	s.waitReady(t, id)
+	s.run(t, "signing out", chromedp.Evaluate(`document.querySelector('.nav form[action="/logout"]').submit()`, nil))
+	s.waitSelector(t, "the login page", "#password")
+
+	// no name: turned back with the reason
+	s.run(t, "signing in as a viewer without a name",
+		chromedp.SendKeys("#password", "look-only", chromedp.ByID),
+		chromedp.Clear("#name", chromedp.ByID),
+	)
+	s.click(t, "signing in", `.login button[type="submit"]`)
+	s.waitFor(t, "the reason", `(document.querySelector(".login .notice-error")?.textContent ?? "").includes("Viewers sign in with their name")`)
+
+	// with one: in, and reviewing
+	s.run(t, "signing in as a viewer with a name",
+		chromedp.Clear("#password", chromedp.ByID),
+		chromedp.SendKeys("#password", "look-only", chromedp.ByID),
+		chromedp.SetValue("#name", "Reviewer B", chromedp.ByID),
+	)
+	s.click(t, "signing in", `.login button[type="submit"]`)
+	s.waitSelector(t, "the list", "#submissions-list")
+	s.run(t, "opening the report", chromedp.Navigate(s.URL+"/submissions/"+id))
+	s.click(t, "opening the review", ".review-pill")
+	s.waitFor(t, "the review panel", `!document.querySelector(".review-pop").hidden`)
+	s.click(t, "marking it reviewed", `.review-pop button[value="reviewed"]`)
+	s.waitText(t, "reviewed under the viewer's name", `document.querySelector(".review-pill .rp-state").textContent`, "Reviewed · Reviewer B")
+	if n := s.num(t, `document.querySelectorAll('button[hx-post$="/rescan"], button[hx-get$="/delete-confirm"]').length`); n != 0 {
+		t.Errorf("the viewer is offered %d admin actions", n)
+	}
+}
+
+// TestAReaderWithoutAPasswordGivesAName is task 11.6 in open mode: a
+// reader who needs no password gives a name in the top bar, is listed
+// under "seen by", and reviews.
+func TestAReaderWithoutAPasswordGivesAName(t *testing.T) {
+	s := newSessionWith(t, func(cfg *config.Config) { cfg.ViewerAccess = "open" })
+	s.loginAs(t, "Reviewer A")
+	id := s.uploadMock(t)
+	s.waitReady(t, id)
+	s.run(t, "signing out", chromedp.Evaluate(`document.querySelector('.nav form[action="/logout"]').submit()`, nil))
+	// open mode lands on the list, read without a session
+	s.waitFor(t, "signed out", `location.pathname === "/" && !!document.querySelector('.nav a[href^="/login"]')`)
+
+	s.run(t, "opening the report without a password", chromedp.Navigate(s.URL+"/submissions/"+id))
+	s.waitText(t, "the offer of a name", `document.querySelector(".nav-name .nn")?.textContent ?? ""`, "Add your name")
+	s.click(t, "opening it", ".nav-name")
+	s.run(t, "typing a name", chromedp.SetValue("#session-name", "Reviewer B", chromedp.ByID))
+	s.click(t, "saving it", `.name-pop button[type="submit"]`)
+	s.waitText(t, "back on the report, named", `document.querySelector(".nav-name .nn")?.textContent ?? ""`, "Reviewer B")
+	if got := s.str(t, `location.pathname`); got != "/submissions/"+id {
+		t.Errorf("after giving a name the page is %s", got)
+	}
+	s.click(t, "opening the review", ".review-pill")
+	s.click(t, "marking it reviewed", `.review-pop button[value="reviewed"]`)
+	s.waitText(t, "reviewed under the name", `document.querySelector(".review-pill .rp-state").textContent`, "Reviewed · Reviewer B")
 }

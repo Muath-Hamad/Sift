@@ -66,10 +66,10 @@ func TestCleanName(t *testing.T) {
 	}
 }
 
-// TestAViewerMayNameItsOwnSession: the one write a viewer's session may
-// make is naming itself; the name reaches the handler, and every other
-// write is still refused.
-func TestAViewerMayNameItsOwnSession(t *testing.T) {
+// TestAViewerMayNameItselfAndReview: the writes a viewer's session may
+// make are naming itself (11.5) and reviewing a report (11.6); the name
+// reaches the handler, and every other write is still refused.
+func TestAViewerMayNameItselfAndReview(t *testing.T) {
 	ctx := context.Background()
 	db := openDB(t)
 	s := NewSessions(db, time.Hour, false)
@@ -78,19 +78,27 @@ func TestAViewerMayNameItsOwnSession(t *testing.T) {
 		_, _ = w.Write([]byte(NameOf(r.Context()) + "|" + NameOf(WithName(r.Context(), "Later"))))
 	}))
 	tok, _, _ := s.CreateNamed(ctx, RoleViewer, "Reviewer B")
-	post := func(path string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest("POST", path, nil)
+	send := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
 		req.AddCookie(&http.Cookie{Name: CookieName, Value: tok})
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := post(NamePath); rec.Code != 200 || rec.Body.String() != "Reviewer B|Later" {
+	if rec := send("POST", NamePath); rec.Code != 200 || rec.Body.String() != "Reviewer B|Later" {
 		t.Errorf("a viewer naming itself: %d %q", rec.Code, rec.Body.String())
 	}
-	for _, path := range []string{"/submissions/01ARZ3NDEKTSV4RRFFQ69G5FAX/review", "/rescan", NamePath + "/x"} {
-		if rec := post(path); rec.Code == 200 {
-			t.Errorf("a viewer's POST %s went through", path)
+	if rec := send("POST", "/submissions/01ARZ3NDEKTSV4RRFFQ69G5FAX/review"); rec.Code != 200 {
+		t.Errorf("a viewer's review: %d", rec.Code)
+	}
+	for _, w := range []struct{ method, path string }{
+		{"POST", "/rescan"}, {"POST", NamePath + "/x"}, {"POST", "/submissions//review"},
+		{"POST", "/submissions/01ARZ3NDEKTSV4RRFFQ69G5FAX/review/x"}, {"POST", "/submissions/01ARZ3NDEKTSV4RRFFQ69G5FAX/rescan"},
+		{"DELETE", "/submissions/01ARZ3NDEKTSV4RRFFQ69G5FAX"}, {"PUT", "/submissions/01ARZ3NDEKTSV4RRFFQ69G5FAX/review"},
+		{"GET", "/rules"}, {"POST", "/signatures/1/mute"},
+	} {
+		if rec := send(w.method, w.path); rec.Code == 200 {
+			t.Errorf("a viewer's %s %s went through", w.method, w.path)
 		}
 	}
 }

@@ -62,7 +62,8 @@ func TestViewerReadsWithoutSigningIn(t *testing.T) {
 		chromedp.WaitVisible("#password", chromedp.ByID),
 		chromedp.SendKeys("#password", adminPassword, chromedp.ByID),
 	)
-	s.mustContain(t, "the login page", "Sign in as the admin to add or change them")
+	// a name alone reads under it (11.6); the admin's password changes things
+	s.mustContain(t, "the login page", "the admin password lets you add and change them")
 	s.click(t, "submitting", `.login button[type="submit"]`)
 	s.waitSelector(t, "the report's Rescan button", `button[hx-post$="/rescan"]`)
 	if got := s.path(t); got != "/submissions/"+id {
