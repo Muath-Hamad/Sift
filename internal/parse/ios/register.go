@@ -64,5 +64,6 @@ func Register(r *parse.Registry, opts Options) error {
 		New:      func() parse.Parser { return NewParser(opts) },
 		Split:    Split,
 		MultiLog: true, // an iOS report zips up to five logs (anatomy §1)
+		Device:   Device,
 	})
 }

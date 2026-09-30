@@ -167,6 +167,19 @@ Mapping onto Sift's `submissions` columns, all from the first block in the file:
 
 Everything else in the block goes to `kv` rows verbatim.
 
+### 7.1 Other device facts (task 11.3)
+
+Three more lines say something about the device. They are ordinary entries, not part of the launch block; the report's Device tab reads them, with the launch block, from the stored log (`parse/ios/device.go`).
+
+| Line | Location | Seen | Device tab |
+|---|---|---|---|
+| `This device is not jailbroken` | `[JBDetectionHelper.swift:78 checkJB()]` (`mock L45`, `L319`) | at every launch, 43 times in the real files | *Jailbreak check: Passed*. The check is the fork's own — upstream Signal iOS has no `JBDetectionHelper` — and only the passing message has been seen, so any other message from `checkJB()` is shown verbatim as a failed check, never guessed at. |
+| `Database: 33419264, WAL: 12392, SHM: 32768` | `[SDSDatabaseStorage.swift:531 logFileSizes()]` (`mock L33`, `L36`) | around every checkpoint | *Database*: the last measurement, in decimal units. |
+| `… (memoryUsage: 56870120` | `[MessageProcessor.swift:290 drainNextBatch()]` (`mock L426`…) | per batch of received messages | *Memory while processing messages*: the highest. |
+| `pid: 2867, memoryUsage: 4850416 {…}` | `[NSEEnvironment.swift:157 …]` (`nse L1`) | at the notification extension's start | *Notification extension at start*: the highest. |
+
+`Device Model`'s machine identifier (`iPhone18,1`) is named from a table of Apple's identifiers for the iPhone 11 on (`ModelName`); an identifier the table does not know is shown as the log wrote it.
+
 ## 8. Scrubbing
 
 The fork's scrubber differs from upstream 5.21 (`src: SignalMessaging/utils/OWSScrubbingLogFormatter.m` writes `[ REDACTED_UUID:… ]`, `[ REDACTED_PHONE_NUMBER:xxx123 ]`); **none of those tokens appear** in the samples. What appears, over 12 200 lines:
