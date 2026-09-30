@@ -16,27 +16,29 @@ import (
 
 // loginData feeds login.html. Copy is from docs/05-design-spec.md §7.1/§10.
 type loginData struct {
-	Name    string // the name this browser signed in with last (11.5)
-	Next    string
-	Notice  string // .notice-error
-	Info    string // .notice-info
-	Hint    string // what the password opens, by access mode (task 1.2)
-	Blocked bool
+	Name       string // the name this browser signed in with last (11.5)
+	NameNeeded bool   // viewers sign in with a name (11.6)
+	Open       bool   // reading needs no password: a name alone signs in (11.6)
+	Next       string
+	Notice     string // .notice-error
+	Info       string // .notice-info
+	Hint       string // what the password opens, by access mode (task 1.2)
+	Blocked    bool
 }
 
 // hint is the line under the form that says who signs in here.
 func (s *Server) hint() string {
 	switch s.access() {
 	case auth.AccessOpen:
-		return "Reports can be read without signing in. Sign in as the admin to add or change them."
+		return "Reports can be read without a password. Give your name to be listed on what you read and to review; the admin password lets you add and change them."
 	case auth.AccessPassword:
-		return "The viewer password opens the reports; the admin password also lets you add and change them."
+		return "The viewer password opens the reports, under your name; the admin password also lets you add and change them."
 	}
 	return ""
 }
 
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	d := loginData{Next: safeNext(r.URL.Query().Get("next")), Hint: s.hint(), Name: nameCookie(r)}
+	d := loginData{Next: safeNext(r.URL.Query().Get("next")), Hint: s.hint(), Name: nameCookie(r), NameNeeded: s.access() == auth.AccessPassword, Open: s.access() == auth.AccessOpen}
 	switch r.URL.Query().Get("reason") {
 	case "expired":
 		d.Info = "Signed out after inactivity."
@@ -52,7 +54,7 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	d := loginData{Next: safeNext(r.FormValue("next")), Hint: s.hint(), Name: r.FormValue("name")}
+	d := loginData{Next: safeNext(r.FormValue("next")), Hint: s.hint(), Name: r.FormValue("name"), NameNeeded: s.access() == auth.AccessPassword, Open: s.access() == auth.AccessOpen}
 
 	if blocked, left := s.limiter.Blocked(ip); blocked {
 		d.Blocked, d.Notice = true, tooManyAttempts(left)
@@ -68,10 +70,28 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// open mode (11.6): anyone reads without a password, so a name alone
+	// makes a reader a named viewer — listed on what it sees, able to
+	// review. Only from this site: another page may not name a visitor.
+	pw := r.FormValue("password")
+	byName := pw == "" && s.access() == auth.AccessOpen
+	if byName && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		http.Error(w, "Sign in from Sift's own page.", http.StatusForbidden)
+		return
+	}
+	if byName && name == "" {
+		d.Notice = "Give your name to be listed on what you read, or the admin password to sign in as the admin."
+		s.renderLogin(w, http.StatusBadRequest, d)
+		return
+	}
+
 	role := auth.RoleAdmin
-	if !s.password.Check(r.FormValue("password")) {
+	switch {
+	case byName:
+		role = auth.RoleViewer
+	case !s.password.Check(pw):
 		role = ""
-		if s.access() == auth.AccessPassword && s.viewer.Check(r.FormValue("password")) {
+		if s.access() == auth.AccessPassword && s.viewer.Check(pw) {
 			role = auth.RoleViewer
 		}
 	}
@@ -87,6 +107,13 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 		d.Notice = "Wrong password. " + strconv.Itoa(left) + " " + plural(left, "attempt", "attempts") + " left."
 		slog.Info("login failed", "ip", ip, "attempts_left", left)
 		s.renderLogin(w, http.StatusUnauthorized, d)
+		return
+	}
+
+	// a viewer is known by name (11.6): what it sees and reviews says who
+	if role == auth.RoleViewer && name == "" {
+		d.Notice = "Viewers sign in with their name, so everyone knows who saw and reviewed each report."
+		s.renderLogin(w, http.StatusBadRequest, d)
 		return
 	}
 

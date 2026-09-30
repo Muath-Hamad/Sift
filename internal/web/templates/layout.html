@@ -33,6 +33,15 @@
         <p class="small dim">Sift has no accounts: this name is how others know who saw a report, and who reviewed it.</p>
         <button class="btn btn-primary btn-sm" type="submit">Save</button>
       </form>
+    </div>{{else if openReads}}<div class="menu name-menu" data-popover>
+      <button class="btn btn-quiet btn-sm nav-name" type="button" aria-haspopup="true" aria-expanded="false" data-menu-button title="Give your name to be listed on what you read and to review"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="nn">Add your name</span></button>
+      <form class="menu-pop name-pop" method="post" action="/login" hidden>
+        <input type="hidden" name="next" value="{{.Here}}">
+        <label for="session-name">Your name</label>
+        <input class="input" id="session-name" name="name" maxlength="40" autocomplete="name" required placeholder="Shown on the reports you open and review">
+        <p class="small dim">No password needed to read here. Your name lists you on the reports you open, and lets you review them.</p>
+        <button class="btn btn-primary btn-sm" type="submit">Save</button>
+      </form>
     </div>{{end}}
     {{template "theme-menu"}}
     {{if not .Admin}}<a class="btn btn-quiet btn-sm" href="/login?next={{.Here}}"><svg class="icon" aria-hidden="true"><use href="#i-login"/></svg>Sign in</a>{{end}}

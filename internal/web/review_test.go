@@ -27,11 +27,11 @@ func signIn(t *testing.T, s *Server, password, name string) (session, nameC *htt
 	return session, nameC, res
 }
 
-// TestWhoHasSeenAndReviewedAReport is task 11.5 in the web: a name given
-// at sign-in rides on the session and in the browser; opening a report
-// notes the name; the admin marks it reviewed, which the report and the
-// list show and the list filters by; a viewer sees it, is noted, may
-// rename itself, and may not review.
+// TestWhoHasSeenAndReviewedAReport is tasks 11.5 and 11.6 in the web: a
+// name given at sign-in rides on the session and in the browser; opening a
+// report notes the name; the admin marks it reviewed, which the report and
+// the list show and the list filters by; a viewer must give its name,
+// is noted, reviews under it and may rename itself, and nothing more.
 func TestWhoHasSeenAndReviewedAReport(t *testing.T) {
 	s, c := newPipelineServerWith(t, func(cfg *config.Config) { cfg.ViewerAccess = "password"; cfg.ViewerPassword = "look-only" })
 	id := uploadMock(t, s, c)
@@ -47,6 +47,10 @@ func TestWhoHasSeenAndReviewedAReport(t *testing.T) {
 	}
 	if _, _, res := signIn(t, s, testPassword, strings.Repeat("x", 41)); res.StatusCode != 400 || !strings.Contains(readBody(res), "A name is at most 40 characters.") {
 		t.Errorf("a name too long: %d", res.StatusCode)
+	}
+	// the admin's name stays optional
+	if c, _, res := signIn(t, s, testPassword, ""); res.StatusCode != 303 || c == nil {
+		t.Errorf("the admin without a name: %d", res.StatusCode)
 	}
 
 	// opening the report notes the reader
@@ -86,17 +90,34 @@ func TestWhoHasSeenAndReviewedAReport(t *testing.T) {
 		t.Error("review=new lists a reviewed report")
 	}
 
-	// a viewer is noted, sees the review, and may not review
+	// a viewer signs in with its name (11.6) …
+	if _, _, res := signIn(t, s, "look-only", ""); res.StatusCode != 400 || !strings.Contains(readBody(res), "Viewers sign in with their name, so everyone knows who saw and reviewed each report.") {
+		t.Errorf("a viewer without a name: %d", res.StatusCode)
+	}
+	if body := readBody(do(t, s, "GET", "/login", opts{})); !strings.Contains(body, "needed with the viewer password") {
+		t.Error("the sign-in form does not say a viewer needs a name")
+	}
+	// … is noted, sees the review, and reviews under its own name (11.6)
 	viewer, _, _ := signIn(t, s, "look-only", "Reviewer B")
 	vpage := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: viewer}))
-	if !strings.Contains(vpage, `<span class="rp-state">Reviewed · Reviewer A</span>`) || strings.Contains(vpage, `hx-post="/submissions/`+id+`/review"`) {
-		t.Error("a viewer's report page lacks the review or offers the form")
+	if !strings.Contains(vpage, `<span class="rp-state">Reviewed · Reviewer A</span>`) || !strings.Contains(vpage, `hx-post="/submissions/`+id+`/review"`) || !strings.Contains(vpage, `data-palette-action="Reopen this report"`) {
+		t.Error("a viewer's report page lacks the review or its actions")
 	}
 	if views, _ := s.deps.DB.ViewsFor(ctx, id); len(views) != 2 || views[0].Name != "Reviewer B" {
 		t.Errorf("after the viewer: views = %+v", views)
 	}
-	if res := do(t, s, "POST", "/submissions/"+id+"/review", opts{cookie: viewer, htmx: true, form: url.Values{"state": {"none"}}}); res.StatusCode != 403 {
-		t.Errorf("a viewer's review = %d, want 403", res.StatusCode)
+	if box := readBody(do(t, s, "POST", "/submissions/"+id+"/review", opts{cookie: viewer, htmx: true, form: url.Values{"state": {"none"}}})); !strings.Contains(box, `<span class="rp-state">Not reviewed</span>`) {
+		t.Errorf("a viewer reopening: %s", box)
+	}
+	if box := readBody(do(t, s, "POST", "/submissions/"+id+"/review", opts{cookie: viewer, htmx: true, form: url.Values{"state": {"reviewed"}, "note": {"Seen on 5.21 too"}}})); !strings.Contains(box, `<span class="rp-state">Reviewed · Reviewer B</span>`) {
+		t.Errorf("a viewer's review: %s", box)
+	}
+	if r, _ := s.deps.DB.ReviewFor(ctx, id); r == nil || r.Name != "Reviewer B" || r.Note != "Seen on 5.21 too" {
+		t.Errorf("the viewer's review = %+v", r)
+	}
+	// every other write stays the admin's
+	if res := do(t, s, "POST", "/submissions/"+id+"/rescan", opts{cookie: viewer, htmx: true}); res.StatusCode != 403 {
+		t.Errorf("a viewer's rescan = %d, want 403", res.StatusCode)
 	}
 	// but it may rename its own session
 	res = do(t, s, "POST", "/session/name", opts{cookie: viewer, htmx: true, form: url.Values{"name": {"Reviewer C"}, "next": {"/submissions/" + id}}})

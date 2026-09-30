@@ -323,7 +323,12 @@ var pageTitles = map[string]string{
 // "content" without name clashes. The login page stands alone.
 func (s *Server) parseTemplates() error {
 	base := func() *template.Template {
-		return template.New("").Funcs(funcs).Funcs(template.FuncMap{"dict": dict})
+		return template.New("").Funcs(funcs).Funcs(template.FuncMap{
+			"dict": dict,
+			// reading needs no password (11.6): a reader without a session
+			// may give a name in the top bar
+			"openReads": func() bool { return s.access() == auth.AccessOpen },
+		})
 	}
 	s.pages = make(map[string]*template.Template, len(pageTitles))
 	for name := range pageTitles {

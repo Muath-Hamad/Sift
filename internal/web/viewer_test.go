@@ -121,7 +121,9 @@ func TestOpenModeReadsWithoutSigningInAndRefusesWrites(t *testing.T) {
 	if res := do(t, s, "POST", "/logout", opts{cookie: c, htmx: true}); res.StatusCode != 204 || res.Header.Get("HX-Redirect") != "/" {
 		t.Errorf("logout in open mode = %d → %s, want the list", res.StatusCode, res.Header.Get("HX-Redirect"))
 	}
-	if !strings.Contains(readBody(do(t, s, "GET", "/login", anon)), "Sign in as the admin to add or change them") {
+	// who signs in here: a name alone to read under it (11.6), the admin's
+	// password to change things
+	if !strings.Contains(readBody(do(t, s, "GET", "/login", anon)), "Give your name to be listed on what you read and to review; the admin password lets you add and change them") {
 		t.Error("the login page does not say who signs in here")
 	}
 }
@@ -137,7 +139,7 @@ func TestPasswordModeSeparatesTheViewerFromTheAdmin(t *testing.T) {
 	if res := do(t, s, "POST", "/login", opts{form: url.Values{"password": {"nope"}}}); res.StatusCode != 401 || !strings.Contains(readBody(res), "Wrong password") {
 		t.Errorf("wrong password = %d", res.StatusCode)
 	}
-	res := do(t, s, "POST", "/login", opts{form: url.Values{"password": {"look-only"}}})
+	res := do(t, s, "POST", "/login", opts{form: url.Values{"password": {"look-only"}, "name": {"Reviewer B"}}})
 	if res.StatusCode != 303 {
 		t.Fatalf("viewer login = %d", res.StatusCode)
 	}

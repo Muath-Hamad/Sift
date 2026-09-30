@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.6 Viewers review too, and sign in with their name (SIF-128)
+- [x] The owner's answer to "should viewers review?": yes. A viewer's session may start, mark and reopen reviews (`POST /submissions/{id}/review` joins `POST /session/name`); everything else stays the admin's. With the viewer password the sign-in form needs a name; the admin's stays optional. In open mode, where a viewer has no password, *Add your name* in the top bar (or the sign-in form without a password) starts a named viewer session.
+
 ### 11.5 Who has seen and reviewed a report (SIF-127)
 - [x] A name on each session (the sign-in form, the top bar; remembered by the browser for the next sign-in); opening a report records it (*seen by*); the admin starts a review, marks a report reviewed with a note, or reopens it, from a pill in the report's header or the palette; the list has a Review column and filter. A viewer is recorded and may rename itself, and may not review.
 
