@@ -3,6 +3,8 @@
 package e2e
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"net/url"
 	"os"
@@ -10,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Muath-Hamad/sift/internal/config"
 
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/cdproto/runtime"
@@ -225,6 +229,82 @@ func TestGallery(t *testing.T) {
 		g.page("/rules", "#rules-list")
 		g.snap(p+"33-phone-rules", true)
 	}
+
+	// a wrong upload says what it was and how to upload it right (11.7)
+	g.viewport(1440, 900)
+	appZip, err := os.ReadFile(mockZip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packed bytes.Buffer
+	zw := zip.NewWriter(&packed)
+	for _, name := range []string{"Android_report_1.zip", "Android_report_2.zip"} {
+		w, err := zw.Create(name)
+		if err == nil {
+			_, err = w.Write(appZip)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var wrong []string
+	for name, body := range map[string][]byte{
+		"screenshot.png":  []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"),
+		"logs.7z":         []byte("7z\xbc\xaf\x27\x1c\x00\x04"),
+		"logcat.txt":      []byte("--------- beginning of main\n10-23 13:02:28.499  6572  6572 I com.example.app: start\n"),
+		"two-reports.zip": packed.Bytes(),
+	} {
+		p := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(p, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		wrong = append(wrong, p)
+	}
+	s.run(t, "choosing four wrong files",
+		chromedp.Navigate(s.URL+"/?upload=1"),
+		chromedp.WaitVisible(`form.upload`, chromedp.ByQuery),
+		chromedp.SetUploadFiles(`form.upload input[type="file"]`, wrong, chromedp.ByQuery),
+	)
+	s.waitFor(t, "four refusals", `document.querySelectorAll(".upload-row .result.reject").length === 4`)
+	s.run(t, "opening the guide", chromedp.Evaluate(`document.querySelector("details.upload-help").open = true`, nil))
+	g.snapAll("24-upload-wrong", false, themes)
+}
+
+// TestGalleryViewers photographs what a viewer sees (11.5, 11.6): in open
+// mode, a reader without a password adding a name, then reviewing.
+func TestGalleryViewers(t *testing.T) {
+	dir := os.Getenv("SIFT_E2E_GALLERY")
+	if dir == "" {
+		t.Skip("set SIFT_E2E_GALLERY to a directory (make gallery) to photograph every view")
+	}
+	themes := strings.Split(os.Getenv("SIFT_E2E_GALLERY_THEMES"), ",")
+	if len(themes) == 0 || themes[0] == "" {
+		themes = []string{"default"}
+	}
+	s := newSessionWith(t, func(cfg *config.Config) { cfg.ViewerAccess = "open" })
+	g := &gallery{t: t, s: s, dir: dir}
+	g.viewport(1440, 900)
+	s.loginAs(t, "Reviewer A")
+	id := s.uploadMock(t)
+	s.waitReady(t, id)
+	s.run(t, "signing out", chromedp.Evaluate(`document.querySelector('.nav form[action="/logout"]').submit()`, nil))
+	s.waitFor(t, "signed out", `location.pathname === "/" && !!document.querySelector('.nav a[href^="/login"]')`)
+
+	s.run(t, "opening the report without a password", chromedp.Navigate(s.URL+"/submissions/"+id))
+	s.waitSelector(t, "the viewer", "#viewer .rows .row")
+	s.run(t, "opening Add your name", chromedp.Evaluate(`document.querySelector(".nav-name").click()`, nil))
+	s.waitFor(t, "the name form", `!document.querySelector(".name-pop").hidden`)
+	g.snapAll("25-open-add-name", false, themes)
+
+	s.run(t, "giving a name", chromedp.SetValue("#session-name", "Reviewer B", chromedp.ByID))
+	s.click(t, "saving it", `.name-pop button[type="submit"]`)
+	s.waitText(t, "named", `document.querySelector(".nav-name .nn")?.textContent ?? ""`, "Reviewer B")
+	s.run(t, "opening the review", chromedp.Evaluate(`document.querySelector(".review-pill").click()`, nil))
+	s.waitFor(t, "the review panel", `!document.querySelector(".review-pop").hidden`)
+	g.snapAll("26-viewer-review", false, themes)
 }
 
 type gallery struct {
