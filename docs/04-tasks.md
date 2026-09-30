@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.2 Say what each page and tab is for (SIF-124)
+- [x] One sentence under every page title; a "How it works" note that folds on the list, analysis, rules and settings pages (the Rules one says what a rule, an event and a severity are, built-in against custom, and what *Apply to existing submissions* does); one line at the top of the Events, Sections, Jobs and Metrics tabs and a tooltip on Log and Logcat. A viewer is told only about what it can use.
+
 ---
 
 ## Later (not in v1 — do not start)

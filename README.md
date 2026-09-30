@@ -42,6 +42,7 @@ A rescan — *Apply to existing submissions* on the Rules page, *Rescan all* on 
 - **Filters say what they do.** Beside a log, the *Filters* panel lists every level, tag, thread and version with how many entries each would show; a click filters and *Clear* resets. Above the list and the analysis page, *Filtered by* shows each filter as a chip you can remove, and *Clear all* removes them all.
 - **Themes**: light, dark, high contrast, or the system's, from the button beside *Log out*. The choice stays in that browser.
 - **Phones** work: the list becomes cards and a report scrolls, the log keeping a screenful.
+- Every page says under its title what it is for, and *How it works* beside it explains the rest — what a rule is, what a signature is, what each tab shows.
 - In the log viewer, `?` lists its keys.
 
 ## Environment

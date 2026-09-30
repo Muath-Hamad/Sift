@@ -1,12 +1,20 @@
 {{define "content"}}
 <div class="title-row">
-  <h1>Rules</h1>
+  <div class="title-text"><h1>Rules</h1><p class="subtitle">Rules decide what Sift flags as a problem in a report.</p></div>
   <div class="actions">
     <button class="btn" type="button" hx-post="/rescan" hx-target="#jobs" hx-swap="outerHTML">Apply to existing submissions</button>
     <button class="btn btn-primary" type="button" hx-get="/rules?edit=new" hx-target="#rules-pane" hx-swap="outerHTML"><svg class="icon"><use href="#i-plus"/></svg>New rule</button>
   </div>
 </div>
 {{template "rescan-warning"}}
+<details class="intro" data-intro="rules"><summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How rules work</summary>
+  <ul class="intro-list">
+    <li>A rule looks for lines by their <strong>tag</strong>, their <strong>message</strong> or their <strong>level</strong> — say, lines tagged <code>AndroidRuntime</code> that say <code>FATAL EXCEPTION</code> — or for a whole section of the report, such as BLOCKED THREADS. <em>Min count</em> makes it fire only when a line repeats that often.</li>
+    <li>Every match becomes an <strong>event</strong> with the rule's <strong>severity</strong>: critical, high, medium or low. A report's worst event is the severity the list shows, and the report's Events tab lists them all.</li>
+    <li><strong>Built-in</strong> rules come with Sift and change with its releases. Switch one off here, or <strong>Clone</strong> it to change a copy of your own; <strong>New rule</strong> starts from nothing. A rule for one platform never runs on the other's reports.</li>
+    <li>Rules check a report when it is uploaded. After changing them, <strong>Apply to existing submissions</strong> checks the older reports again.</li>
+  </ul>
+</details>
 {{template "rules-pane" .Pane}}
 {{/* Rescan (§8.4) answers 202 with the polling fragment, which lands here. */}}
 <div id="jobs"></div>

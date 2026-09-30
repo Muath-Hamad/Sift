@@ -215,6 +215,7 @@
        holds the way back (8.22) */}}
   {{if and .Admin .Sig.Muted}}<div class="actions"><button class="btn" type="button" hx-post="{{.UnmuteURL}}" hx-target="#signature-head" hx-swap="outerHTML">Unmute</button></div>{{end}}
 </div>
+<p class="page-lead">One kind of line, followed across every report that has it: where it shows up, on which versions and devices, and how often.</p>
 {{if .Sig.Muted}}<div class="notice notice-info">Muted{{if .Sig.MutedNote}}: “{{.Sig.MutedNote}}”{{else}}. Its events are hidden until it is unmuted.{{end}}</div>{{end}}
 <section class="panel panel-stack">
   <dl class="kv kv-sig">
