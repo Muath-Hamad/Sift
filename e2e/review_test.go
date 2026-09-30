@@ -25,7 +25,8 @@ func (s *session) loginAs(t *testing.T, name string) {
 
 // openName opens the name panel in the top bar and checks it is a panel:
 // a box floating below its button and inside the window, which leaves the
-// bar as it was — not its fields laid out along the bar (task 11.8).
+// bar as it was — not its fields laid out along the bar (task 11.8) — and
+// that its field shows no hint cut short (task 11.9).
 func (s *session) openName(t *testing.T) {
 	t.Helper()
 	before := s.num(t, `Math.round(document.querySelector(".palette-trigger").getBoundingClientRect().width)`)
@@ -51,6 +52,15 @@ func (s *session) openName(t *testing.T) {
 	}
 	if after := s.num(t, `Math.round(document.querySelector(".palette-trigger").getBoundingClientRect().width)`); after != before {
 		t.Errorf("opening the name panel squeezed the search from %dpx to %dpx", before, after)
+	}
+	// a hint in the field is read whole or not at all (task 11.9)
+	if cut := s.str(t, `(() => {
+		const i = document.querySelector("#session-name"), cs = getComputedStyle(i), c = document.createElement("canvas").getContext("2d");
+		c.font = cs.font;
+		const room = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+		return c.measureText(i.placeholder).width > room ? i.placeholder : "";
+	})()`); cut != "" {
+		t.Errorf("the name field's hint %q does not fit the field", cut)
 	}
 }
 
