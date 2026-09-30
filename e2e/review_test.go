@@ -23,6 +23,37 @@ func (s *session) loginAs(t *testing.T, name string) {
 	s.waitSelector(t, "the submissions page after signing in", `form.upload input[type="file"]`)
 }
 
+// openName opens the name panel in the top bar and checks it is a panel:
+// a box floating below its button and inside the window, which leaves the
+// bar as it was — not its fields laid out along the bar (task 11.8).
+func (s *session) openName(t *testing.T) {
+	t.Helper()
+	before := s.num(t, `Math.round(document.querySelector(".palette-trigger").getBoundingClientRect().width)`)
+	s.click(t, "opening the name", ".nav-name")
+	s.waitFor(t, "the name panel", `!document.querySelector(".name-pop").hidden`)
+	var got struct {
+		Display, Position   string
+		Top, ButtonBottom   float64
+		Left, Right, Width  float64
+		Height, WindowWidth float64
+	}
+	s.jsonEval(t, `(() => {
+		const p = document.querySelector(".name-pop"), r = p.getBoundingClientRect(), cs = getComputedStyle(p);
+		return {display: cs.display, position: cs.position, top: r.top, buttonBottom: document.querySelector(".nav-name").getBoundingClientRect().bottom,
+			left: r.left, right: r.right, width: r.width, height: r.height, windowWidth: document.documentElement.clientWidth};
+	})()`, &got)
+	if got.Display != "flex" || got.Position != "absolute" {
+		t.Errorf("the name panel is display %q, position %q: its fields sit in the bar, not in a panel", got.Display, got.Position)
+	}
+	if got.Width < 200 || got.Height < 100 || got.Top < got.ButtonBottom || got.Left < 0 || got.Right > got.WindowWidth {
+		t.Errorf("the name panel is %.0f×%.0f at top %.0f, left %.0f, right %.0f: want a panel below its button (bottom %.0f) inside the window (%.0f wide)",
+			got.Width, got.Height, got.Top, got.Left, got.Right, got.ButtonBottom, got.WindowWidth)
+	}
+	if after := s.num(t, `Math.round(document.querySelector(".palette-trigger").getBoundingClientRect().width)`); after != before {
+		t.Errorf("opening the name panel squeezed the search from %dpx to %dpx", before, after)
+	}
+}
+
 // TestReviewAReport is task 11.5 in the browser: a named admin opens a
 // report and marks it reviewed with a note; signed in under another name,
 // the list shows who reviewed it and filters by it, the report says who
@@ -68,7 +99,7 @@ func TestReviewAReport(t *testing.T) {
 	}
 
 	// the top bar renames the session
-	s.click(t, "opening the name", ".nav-name")
+	s.openName(t)
 	s.run(t, "typing a new name", chromedp.SetValue("#session-name", "Reviewer C", chromedp.ByID))
 	s.click(t, "saving it", `.name-pop button[type="submit"]`)
 	s.waitText(t, "the new name", `document.querySelector(".nav-name .nn").textContent`, "Reviewer C")
@@ -124,7 +155,7 @@ func TestAReaderWithoutAPasswordGivesAName(t *testing.T) {
 
 	s.run(t, "opening the report without a password", chromedp.Navigate(s.URL+"/submissions/"+id))
 	s.waitText(t, "the offer of a name", `document.querySelector(".nav-name .nn")?.textContent ?? ""`, "Add your name")
-	s.click(t, "opening it", ".nav-name")
+	s.openName(t)
 	s.run(t, "typing a name", chromedp.SetValue("#session-name", "Reviewer B", chromedp.ByID))
 	s.click(t, "saving it", `.name-pop button[type="submit"]`)
 	s.waitText(t, "back on the report, named", `document.querySelector(".nav-name .nn")?.textContent ?? ""`, "Reviewer B")

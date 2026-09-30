@@ -381,7 +381,7 @@ func TestOneTimeFormat(t *testing.T) {
 // n12, n17, c9: readable text never uses --fg-3, the phone-width nav
 // wraps, and native widgets draw in the page's theme — light, dark or
 // high contrast since the redesign (task 11.1), set before the first
-// paint by theme.js.
+// paint by theme.js. The name panel in the bar is a panel (task 11.8).
 func TestStylesheetFixes(t *testing.T) {
 	var css []byte
 	for _, f := range []string{"../../design/components.css", "static/app-extra.css"} {
@@ -407,10 +407,16 @@ func TestStylesheetFixes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{":root {\n  color-scheme: light;", ":root[data-theme=\"dark\"] {\n  color-scheme: dark;", ":root[data-theme=\"contrast\"] {\n  color-scheme: dark;",
-		"@media (max-width: 860px) {\n  .nav { height: auto; flex-wrap: wrap;"} {
+		"@media (max-width: 860px) {\n  .nav { height: auto; flex-wrap: wrap;",
+		// only the Log out form melts into the bar; the name panel's form
+		// keeps its box, or its fields spill along the bar (task 11.8)
+		".nav .nav-end > form { display: contents; }"} {
 		if !bytes.Contains(app, []byte(want)) {
 			t.Errorf("app.css lacks %q (run make css)", want)
 		}
+	}
+	if bytes.Contains(app, []byte(".nav .nav-end form {")) {
+		t.Error("app.css melts every form in the bar's end into it, the name panel's too")
 	}
 	for _, f := range []string{"templates/layout.html", "templates/login.html"} {
 		b, _ := os.ReadFile(f)
