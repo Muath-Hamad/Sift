@@ -24,6 +24,25 @@ Drop files on the home page, or pick them; twenty at once is fine. Sift looks at
 
 When a log's lines carry more than one app version, the header says it *spans an update* and links the first line each newer version wrote; a report uploaded before this release says so after *Rescan all*.
 
+**The best way to upload:** the zip the app makes, as it is — `Android_…zip` from *Submit debug log*, `iOS_…zip` from *Share debug log* — one zip per report, up to twenty dropped together. No need to unzip, zip again or rename anything; *What to upload, and how* on the upload panel says the same.
+
+**When an upload is refused**, the row says what the file was and what to upload instead (task 11.7):
+
+| What arrived | What Sift says | What to do |
+|---|---|---|
+| A screenshot, photo, screen recording, PDF or Word file | "This file is a PNG image, not a debug log." (a JPEG photo, a HEIC photo, a video, a PDF document, a Word document…) | Upload the zip the app makes. |
+| Another kind of archive | "This file is a 7z archive, not a debug log." (RAR, 7z, xz, bzip2, tar, tar.gz) | Upload the app's zip as it is; do not repack it. |
+| A password-protected zip | "This zip is password-protected, so Sift cannot read it." | Upload the app's zip, which has no password. |
+| Several reports packed into one zip | "This zip holds 3 zips — several reports packed together." or "This zip holds 2 Android debug logs — several reports packed together." | Upload each report's zip on its own; select them all at once. |
+| The app's zip zipped again | Nothing: Sift opens the inner zip and reads it. | — |
+| The message without the log | "This zip holds the tester's message (Feedback.txt) but no log." / "This is the message the app writes beside the log (Feedback.txt), without the log." | Upload the whole zip the app makes. |
+| `adb logcat` output | "This is Android's system log (logcat), not the app's debug log." | Send the debug log from the app instead. |
+| An empty file, or text that is not a log | "The file is empty." / "This text file is not an Android or iOS debug log." | Export the debug log again. |
+| A folder | "This is a folder. Upload the zip the app made for the report…" (said by the browser, nothing is sent) | Upload the zip, or zip the folder. |
+| A damaged zip or `.gz` | "…is damaged or cut short. Export the report again and upload it." | Export again. |
+
+Every sentence ends with the fix: *In the app, send the debug log (Submit debug log on Android, Share debug log on iOS) and upload the zip it makes, as it is.*
+
 A log Sift has seen before — on its own or inside an earlier report — is not stored twice. A whole duplicate is refused with a link to the submission that holds it; a report with some new logs is stored from those, and the row says which logs were skipped and where they live.
 
 Two fixtures show the shape of each: `testdata/android/mock-submission.zip` and `testdata/ios/mock-submission.zip`. Upload both and you get a Samsung on Android 13 and an iPhone on iOS 26.6.1, side by side on the same list, timeline and analysis page. Both are real exports, cut short and scrubbed. `docs/reference/` describes each format line by line.

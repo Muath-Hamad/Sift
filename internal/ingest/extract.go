@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -124,6 +125,10 @@ func Extract(p string, reg *parse.Registry, lim Limits) (*Result, error) {
 		f.Close()
 		return nil, err
 	}
+	if st.Size() == 0 {
+		f.Close()
+		return nil, emptyFile()
+	}
 	head := make([]byte, 4)
 	n, _ := io.ReadFull(f, head)
 	head = head[:n]
@@ -131,7 +136,7 @@ func Extract(p string, reg *parse.Registry, lim Limits) (*Result, error) {
 	switch DetectContainer(head) {
 	case Zip:
 		f.Close()
-		return extractZip(p, st.Size(), reg, lim)
+		return extractZip(p, st.Size(), reg, lim, 0)
 	case Gzip:
 		return extractGzip(p, f, st.Size(), reg, lim)
 	default:
@@ -147,7 +152,8 @@ func extractText(p string, f *os.File, reg *parse.Registry) (*Result, error) {
 	br := bufio.NewReaderSize(f, 64<<10)
 	platform, ok := reg.Detect(br)
 	if !ok {
-		return nil, ErrNotLog
+		head, _ := br.Peek(4096)
+		return nil, notLog(head)
 	}
 	open := func() (io.ReadCloser, error) { return os.Open(p) }
 	return &Result{Container: Text, Platform: platform, Members: []Member{{Open: open}}}, nil
@@ -160,13 +166,23 @@ func extractGzip(p string, f *os.File, compressed int64, reg *parse.Registry, li
 	}
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return nil, ErrNotLog
+		return nil, wrong(ErrNotLog, "This .gz file is damaged or cut short. Export the report again and upload it.")
 	}
 	guarded := &guard{r: gz, compressed: compressed, lim: lim}
 	br := bufio.NewReaderSize(guarded, 64<<10)
 	platform, ok := reg.Detect(br)
 	if !ok {
-		return nil, ErrNotLog
+		head, perr := br.Peek(4096)
+		if perr != nil && perr != io.EOF && perr != bufio.ErrBufferFull {
+			if _, known := known(perr); known {
+				return nil, explain(perr, "") // the size guard's own sentence
+			}
+			return nil, wrong(ErrNotLog, "This .gz file is damaged or cut short. Export the report again and upload it.")
+		}
+		if kindOf(head) == "a tar archive" {
+			return nil, wrong(ErrNotLog, "This file is a tar.gz archive, not a debug log. %s", howToUpload)
+		}
+		return nil, notLog(head)
 	}
 	open := func() (io.ReadCloser, error) {
 		f, err := os.Open(p)
@@ -189,7 +205,9 @@ func extractGzip(p string, f *os.File, compressed int64, reg *parse.Registry, li
 // is the log. Several are kept, in archive order, only when they are all
 // the same platform and that platform's registration allows it (an iOS
 // report holds up to five); otherwise the zip is refused.
-func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result, error) {
+// A zip holding one other zip and no log — the app's zip zipped again —
+// is opened once (depth 1) and read as that zip (task 11.7).
+func extractZip(p string, size int64, reg *parse.Registry, lim Limits, depth int) (*Result, error) {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
 		// the magic bytes said zip, so this is a zip that cannot be read
@@ -205,9 +223,13 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 		gz   bool
 	}
 	var (
-		logs     []logMember
-		msgFile  *zip.File
-		msgBytes int64
+		logs      []logMember
+		msgFile   *zip.File
+		msgBytes  int64
+		names     []string    // every member, for telling a document from a report
+		nested    []*zip.File // zips inside the zip
+		others    []*zip.File // members that are neither a log nor a zip
+		encrypted bool
 	)
 	for _, m := range zr.File {
 		if m.FileInfo().IsDir() {
@@ -220,9 +242,15 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 		if finderArtefact(m.Name) {
 			continue
 		}
+		names = append(names, m.Name)
+		if m.Flags&0x1 != 0 {
+			encrypted = true // its bytes cannot be read without the password
+			continue
+		}
 		isGz, isZip, plat, ok := sniffMember(m, reg, lim)
 		if isZip {
-			continue // nested archives are not followed
+			nested = append(nested, m) // followed only when nothing else is a log
+			continue
 		}
 		if ok {
 			logs = append(logs, logMember{m, plat, isGz})
@@ -233,6 +261,7 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 			}
 			continue
 		}
+		others = append(others, m)
 		if isGz {
 			continue // a gzip member that is not a log is not a message either
 		}
@@ -241,19 +270,34 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits) (*Result,
 		}
 	}
 	if len(logs) == 0 {
+		switch {
+		case encrypted:
+			zr.Close()
+			return nil, encryptedZip()
+		case len(nested) == 1 && depth == 0:
+			return unwrapNested(zr, nested[0], filepath.Dir(p), reg, lim)
+		}
+		rest := make([]string, len(others))
+		for i, m := range others {
+			rest[i] = m.Name
+		}
 		zr.Close()
-		return nil, ErrNoLogInZip
+		return nil, noLogIn(names, nested, msgFile, rest)
+	}
+	plats := make([]parse.Platform, len(logs))
+	for i, l := range logs {
+		plats[i] = l.plat
 	}
 	plat := logs[0].plat
 	for _, l := range logs[1:] {
 		if l.plat != plat {
 			zr.Close()
-			return nil, ErrMultipleLogs
+			return nil, severalReports(plats)
 		}
 	}
 	if len(logs) > 1 && !reg.MultiLog(plat) {
 		zr.Close()
-		return nil, ErrMultipleLogs
+		return nil, severalReports(plats)
 	}
 
 	message, reason := "", ""
@@ -443,3 +487,56 @@ func finderArtefact(name string) bool {
 func driveLetter(name string) bool {
 	return len(name) >= 2 && name[1] == ':' && (name[0] >= 'A' && name[0] <= 'Z' || name[0] >= 'a' && name[0] <= 'z')
 }
+
+// unwrapNested reads the one zip a zip holds — the app's zip zipped again
+// (task 11.7): the inner zip is copied beside the upload, under the same
+// size guard, and read as the upload; the copy goes when the result is
+// closed.
+func unwrapNested(outer *zip.ReadCloser, m *zip.File, dir string, reg *parse.Registry, lim Limits) (*Result, error) {
+	defer outer.Close()
+	rc, err := m.Open()
+	if err != nil {
+		return nil, sentence(msgDamaged, err)
+	}
+	defer rc.Close()
+	tmp, err := os.CreateTemp(dir, ".nested-*.zip")
+	if err != nil {
+		return nil, sentence(msgLogDisk, err)
+	}
+	name := tmp.Name()
+	_, err = io.Copy(tmp, tagReads{&guard{r: rc, compressed: int64(m.CompressedSize64), lim: lim}})
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(name)
+		return nil, copyError(err, msgDamaged, msgLogDisk)
+	}
+	st, err := os.Stat(name)
+	if err != nil {
+		os.Remove(name)
+		return nil, err
+	}
+	res, err := extractZip(name, st.Size(), reg, lim, 1)
+	if err != nil {
+		os.Remove(name)
+		return nil, err
+	}
+	inner := res.closer
+	res.closer = onClose(func() error {
+		var err error
+		if inner != nil {
+			err = inner.Close()
+		}
+		if rerr := os.Remove(name); err == nil && rerr != nil && !os.IsNotExist(rerr) {
+			err = rerr
+		}
+		return err
+	})
+	return res, nil
+}
+
+// onClose is a function as an io.Closer.
+type onClose func() error
+
+func (f onClose) Close() error { return f() }

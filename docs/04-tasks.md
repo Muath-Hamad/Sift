@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.7 Catch a wrong upload and say how to upload it right (SIF-129)
+- [x] Every refusal names what the file was — a picture, a video, a PDF or Word file, a RAR/7z/tar archive, a password-protected zip, several reports packed together (zips or logs, by platform), the message without its log, `adb logcat` output, an empty file, a damaged `.gz` — and ends with the fix; the app's zip zipped again is simply read; a dropped folder is caught in the browser. The upload panel has *What to upload, and how*; the README a table of refusals and fixes.
+
 ### 11.6 Viewers review too, and sign in with their name (SIF-128)
 - [x] The owner's answer to "should viewers review?": yes. A viewer's session may start, mark and reopen reviews (`POST /submissions/{id}/review` joins `POST /session/name`); everything else stays the admin's. With the viewer password the sign-in form needs a name; the admin's stays optional. In open mode, where a viewer has no password, *Add your name* in the top bar (or the sign-in form without a password) starts a named viewer session.
 

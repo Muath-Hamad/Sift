@@ -444,7 +444,7 @@ Keyboard: `j`/`k` or arrows move the cursor row; `]`/`[` next/previous event; `E
 |---|---|
 | Upload in progress | "Uploading 12 of 20…" per-row bars |
 | Upload rejected (dup) | "Already uploaded on Sep 12 — Open" |
-| Upload rejected (type) | "This file does not look like an Android or iOS debug log." |
+| Upload rejected (type) | What the file is, then the fix (11.7): "This file is a PNG image, not a debug log. In the app, send the debug log (Submit debug log on Android, Share debug log on iOS) and upload the zip it makes, as it is." — "This file does not look like an Android or iOS debug log." only for bytes nothing names |
 | Parsing | badge `parsing`, row says "Parsing…" |
 | Parse failed | "Could not parse LOGGER section: line 4021 did not match grammar" + Retry |
 | No events | "No problems detected." (viewer events panel) |
