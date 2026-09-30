@@ -2,6 +2,14 @@
 {{define "content"}}
 {{$f := .F}}
 <div class="title-row"><div class="title-text"><h1>Analysis</h1><p class="subtitle">What recurs across the reports: the problems, the exceptions, the busiest tags and each version.</p></div></div>
+<details class="intro" data-intro="analysis"><summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How to read this page</summary>
+  <ul class="intro-list">
+    <li>Sift groups lines by their <strong>signature</strong>: the level, the tag and the message with its ids, numbers and times taken out. The same problem in different reports, or a hundred times in one, is one signature.</li>
+    <li><strong>Recurring problems</strong> lists the warning and error signatures, the ones in the most reports first; <em>by occurrences</em> puts the ones with the most lines first. <strong>Files</strong> is how many reports have it, <strong>Total</strong> how many lines.</li>
+    <li>Open a signature to see which versions and devices it hits and every report it is in{{if .F.Admin}} — and to <strong>Mute</strong> it once it is known and harmless, so its events stop counting{{end}}.</li>
+    <li>The pills narrow the whole page to a platform, a time range, a version, an OS or a device.</li>
+  </ul>
+</details>
 {{/* autocomplete="off": a browser restores form control values across a
      back navigation, which would leave a select showing a filter the URL
      no longer carries. These controls mirror the URL, nothing else. */}}

@@ -4,6 +4,14 @@
   <div class="title-text"><h1>Submissions</h1><p class="subtitle">Debug-log reports from your testers and users, newest first.</p></div>
   {{if .Admin}}<div class="actions"><button class="btn btn-primary" type="button" data-upload-toggle aria-controls="upload" aria-pressed="{{if .UploadOpen}}true{{else}}false{{end}}"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{end}}
 </div>
+<details class="intro" data-intro="submissions"><summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How this page works</summary>
+  <ul class="intro-list">
+    <li>A <strong>report</strong> is the zip a tester sends from the app — <em>Submit debug log</em> on Android, <em>Share debug log</em> on iOS — or a bare .txt or .gz log. {{if .Admin}}<strong>Upload reports</strong> takes up to twenty at once; {{end}}Sift reads each one and flags what went wrong.</li>
+    <li><strong>Activity</strong> counts the reports per day, coloured by the worst problem each had. Click a bar to list that day, drag across bars for a range, or switch to the dates the logs were written.</li>
+    <li>The pills narrow the list; every filter you set shows as a chip you can remove.</li>
+    <li>A row's coloured edge and <strong>Severity</strong> say how bad it was — critical, high, medium, low or clean — and the counts say how many crashes, errors and exceptions the log has. Open a row to read its log.</li>
+  </ul>
+</details>
 
 {{/* the dropzone and per-file progress rows are task 3.2; until then a plain form */}}
 {{if .Admin}}<form class="upload" id="upload" data-fragment="upload" method="post" action="/submissions" enctype="multipart/form-data"{{if not .UploadOpen}} hidden{{end}}>

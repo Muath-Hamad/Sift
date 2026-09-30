@@ -883,6 +883,21 @@ code, kbd, .mono { font-family: var(--font-mono); }
 .page.fill > * { flex-shrink: 0; }
 .page.fill > .tabpanel { flex-shrink: 1; }
 
+/* what a page or a tab is for (task 11.2): a sentence under the title, a
+   "How it works" note that folds, and one line at the top of a tab */
+.intro { align-self: flex-start; max-width: 880px; }
+.intro > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; color: var(--accent-fg); font: 500 var(--t-sm) var(--font-ui); border-radius: 6px; padding: 2px 4px 2px 0; }
+.intro > summary::-webkit-details-marker { display: none; }
+.intro > summary::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+.intro[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
+.intro > summary:hover { text-decoration: underline; }
+.intro > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.intro-list { margin: var(--s-2) 0 0; padding: var(--s-3) var(--s-4) var(--s-3) calc(var(--s-4) + 16px); display: flex; flex-direction: column; gap: 6px; background: var(--bg-1); border: 1px solid var(--line-0); border-radius: var(--r-2); box-shadow: var(--shadow-1); color: var(--fg-1); font: var(--t-md) var(--font-ui); }
+.intro-list li::marker { color: var(--fg-3); }
+.intro-list code { font: var(--t-sm) var(--font-mono); background: var(--bg-2); padding: 0 4px; border-radius: 4px; }
+.tab-intro { flex: none; max-width: 900px; margin: 0 0 var(--s-3); color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
+.page-lead { color: var(--fg-2); font: var(--t-md) var(--font-ui); margin-top: calc(-1 * var(--s-2)); }
+
 /* a line under a table card (the jobs tab's dependencies) keeps its distance */
 .table-wrap + p.small { margin-top: var(--s-2); }
 

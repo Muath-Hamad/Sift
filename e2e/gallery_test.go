@@ -161,6 +161,10 @@ func TestGallery(t *testing.T) {
 		}
 		g.page("/rules", "#rules-list")
 		g.snap(p+"19-rules", true)
+		// what a rule is, opened (11.2)
+		s.run(t, "opening How rules work", chromedp.Evaluate(`document.querySelector('details[data-intro="rules"]').open = true`, nil))
+		g.settle()
+		g.snap(p+"19b-rules-intro", false)
 		g.page("/rules?edit=new", "#rule-editor form")
 		g.snap(p+"20-rules-editor", true)
 		g.page("/settings", ".settings-cols, main")
