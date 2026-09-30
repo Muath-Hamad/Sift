@@ -138,6 +138,7 @@ make size       # print binary size and image size — run after every task that
 | `SIFT_LOG_LEVEL` | `info` | slog level |
 | `SIFT_BIND` | `0.0.0.0` | Listen address |
 | `SIFT_COOKIE_SECURE` | `false` | Set `Secure` on the session cookie (LAN over HTTP is the expected deployment) |
+| `SIFT_APP_NAME` | `Signal` | The app's name in a report's header, before its version (task 10.7) |
 | `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this prefix is `top_app_frame` |
 | `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app executable's name as it appears in stack frames; unset, the first frame outside Apple's images stands in (`docs/reference/ios-debuglog-anatomy.md` §11.11) |
 

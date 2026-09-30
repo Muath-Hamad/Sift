@@ -292,6 +292,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 └───────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- The title's app name is the `SIFT_APP_NAME` setting (default `Signal`, task 10.7), so a fork shows its own name without a code change.
 - The panel is collapsible (chevron) and remembers its state per session so the viewer can take the full height.
 - "Spans an update" (task 10.5) lists the app versions the log's lines carry, in the order they first wrote, joined by →; each version after the first links to `?line=N`, the first line it wrote, where the viewer opens with the cursor on it. The Version select offers the same versions before the first window of lines arrives.
 - The viewer region fills the remaining viewport height; the page itself does not scroll — only the viewer does.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/Muath-Hamad/sift/internal/config"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -81,6 +82,21 @@ func TestComposeListensOn8080WhateverEnvSays(t *testing.T) {
 	}
 	if !envOverride {
 		t.Error(`the sift service must set SIFT_PORT: "8080" under environment, so a SIFT_PORT in .env cannot move the listener`)
+	}
+}
+
+// TestEnvExampleListsEverySetting (task 10.7): every variable Sift reads
+// has a line in .env.example, so an operator who copies it sees them all,
+// the app's name included.
+func TestEnvExampleListsEverySetting(t *testing.T) {
+	b, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range config.Defaults.Vars() {
+		if !strings.Contains(string(b), v.Name+"=") {
+			t.Errorf(".env.example has no line for %s", v.Name)
+		}
 	}
 }
 
