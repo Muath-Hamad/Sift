@@ -31,7 +31,7 @@ func TestUnknownSubmissionIsAWholePage(t *testing.T) {
 		if res.StatusCode != 404 {
 			t.Errorf("GET %s = %d, want 404", path, res.StatusCode)
 		}
-		for _, want := range []string{`<html lang="en">`, `<title>Not found · Sift</title>`, `<nav class="nav">`, `href="/rules"`, "There is no submission with that id."} {
+		for _, want := range []string{`<html lang="en">`, `<title>Not found · Sift</title>`, `<nav class="nav" aria-label="Main">`, `href="/rules"`, "There is no submission with that id."} {
 			if !strings.Contains(body, want) {
 				t.Errorf("GET %s lacks %q", path, want)
 			}
@@ -379,7 +379,9 @@ func TestOneTimeFormat(t *testing.T) {
 }
 
 // n12, n17, c9: readable text never uses --fg-3, the phone-width nav
-// wraps, and native widgets draw dark.
+// wraps, and native widgets draw in the page's theme — light, dark or
+// high contrast since the redesign (task 11.1), set before the first
+// paint by theme.js.
 func TestStylesheetFixes(t *testing.T) {
 	var css []byte
 	for _, f := range []string{"../../design/components.css", "static/app-extra.css"} {
@@ -404,15 +406,17 @@ func TestStylesheetFixes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{":root { color-scheme: dark; }", "@media (max-width: 640px) {\n  .nav { height: auto; min-height: var(--nav-h); flex-wrap: wrap;"} {
+	for _, want := range []string{":root {\n  color-scheme: light;", ":root[data-theme=\"dark\"] {\n  color-scheme: dark;", ":root[data-theme=\"contrast\"] {\n  color-scheme: dark;",
+		"@media (max-width: 860px) {\n  .nav { height: auto; flex-wrap: wrap;"} {
 		if !bytes.Contains(app, []byte(want)) {
 			t.Errorf("app.css lacks %q (run make css)", want)
 		}
 	}
 	for _, f := range []string{"templates/layout.html", "templates/login.html"} {
 		b, _ := os.ReadFile(f)
-		if !bytes.Contains(b, []byte(`<meta name="color-scheme" content="dark">`)) {
-			t.Errorf("%s does not declare the dark colour scheme", f)
+		meta, theme, sheet := bytes.Index(b, []byte(`<meta name="color-scheme" content="light dark">`)), bytes.Index(b, []byte(`<script src="/static/js/theme.js"></script>`)), bytes.Index(b, []byte(`<link rel="stylesheet" href="/static/app.css">`))
+		if meta < 0 || theme < 0 || sheet < 0 || theme > sheet {
+			t.Errorf("%s should declare both colour schemes and load theme.js, blocking, before the stylesheet", f)
 		}
 	}
 }

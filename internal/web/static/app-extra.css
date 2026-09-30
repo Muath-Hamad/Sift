@@ -1,209 +1,284 @@
 /* ============================================================
    Sift — app-extra.css
-   Rules the real pages need that the mockups expressed with
-   mockup-only scaffolding (.artboard, .mock-*). Concatenated after
-   components.css by `make css`.
+   What the real pages need beyond the design system: the shell's
+   mechanics, the behaviour hooks the scripts rely on, and each page's
+   own layout. Concatenated after components.css by `make css`.
    ============================================================ */
 
-/* app shell: the mockups' .artboard */
+/* app shell */
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .shell.fixed { height: 100vh; overflow: hidden; }
-.page.fill { flex: 1; min-height: 0; gap: var(--s-3); }
+.page.fill { flex: 1; min-height: 0; gap: var(--s-3); max-width: none; padding-bottom: var(--s-4); }
+.page.fill > * { flex-shrink: 0; }
+.page.fill > .tabpanel { flex-shrink: 1; }
+
+/* a line under a table card (the jobs tab's dependencies) keeps its distance */
+.table-wrap + p.small { margin-top: var(--s-2); }
 
 /* tab panels on the submission page: each fills the remaining height */
 .tabpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tabpanel.scroll { overflow: auto; }
 [hidden] { display: none !important; }
 
-/* the events tab (full width) reuses the docked list's styles */
-.tabpanel > .events { width: auto; border-left: 0; flex: 1; }
+/* the events tab (full width) reuses the docked list's styles in a card */
+.tabpanel > .events { width: auto; flex: 1; border: 1px solid var(--line-0); border-radius: var(--r-2); overflow: hidden; box-shadow: var(--shadow-1); }
 
-/* header panel collapse */
-.panel.collapsed > .meta:not(:first-child), .panel.collapsed > .quote { display: none; }
+/* the report header, kept short so the log keeps the screen: what went
+   wrong as chips, then the facts as one flowing line of label and value */
+.header-panel { padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: 10px; }
+.header-panel .hp-top { display: flex; align-items: center; gap: var(--s-2) var(--s-5); flex-wrap: wrap; }
+.header-panel .hp-facts { flex: 1; min-width: 280px; }
+.header-panel .collapse { margin-left: auto; align-self: flex-start; }
+.header-panel.collapsed > :not(.hp-top) { display: none; }
+.header-panel.collapsed .hp-facts { display: none; }
+.header-panel .meta { gap: 4px 20px; }
+.header-panel .meta > div { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; max-width: 100%; }
+.header-panel .meta .v { min-width: 0; overflow-wrap: anywhere; }
+.header-panel .meta .k { text-transform: none; letter-spacing: 0; font: 500 var(--t-sm) var(--font-ui); }
+.header-panel .quote { padding: 6px 12px; }
+.tiles { display: flex; gap: 6px; flex-wrap: wrap; }
+.tile { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--r-pill); background: var(--bg-2); border: 1px solid var(--line-0); white-space: nowrap; }
+.tile .tile-n { font: 700 15px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--fg-0); }
+.tile .tile-l { font: 500 var(--t-sm) var(--font-ui); color: var(--fg-1); }
+.tile.zero .tile-n, .tile.zero .tile-l { color: var(--fg-2); }
+.tile-crash:not(.zero) { background: var(--sev-critical-soft); border-color: transparent; }
+.tile-crash:not(.zero) .tile-n, .tile-crash:not(.zero) .tile-l { color: var(--sev-critical); }
+.tile-error:not(.zero) { background: var(--sev-high-soft); border-color: transparent; }
+.tile-error:not(.zero) .tile-n, .tile-error:not(.zero) .tile-l { color: var(--sev-high); }
+.tile-exception:not(.zero) { background: var(--sev-medium-soft); border-color: transparent; }
+.tile-exception:not(.zero) .tile-n, .tile-exception:not(.zero) .tile-l { color: var(--sev-medium); }
+.tile-worst { padding-right: 4px; }
+.tile-worst .badge { height: 24px; }
+.header-panel .meta.logs { gap: 6px var(--s-5); }
+.header-panel .meta.logs > div { flex-direction: row; gap: var(--s-2); align-items: baseline; }
+.header-panel .meta.logs .k { min-width: 48px; }
 
 /* the viewer shows one sentence when the lines API has nothing to give */
-.viewer .viewer-notice { padding: var(--s-4); color: var(--fg-1); font: var(--t-md) var(--font-ui); white-space: normal; }
+.viewer .viewer-notice { padding: var(--s-5); color: var(--fg-1); font: var(--t-md) var(--font-ui); white-space: normal; display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
 
 /* datetime rendered server-side in UTC, re-rendered locally by JS */
 time[data-local] { cursor: default; }
 
-/* the icon sprite: the mockups positioned it inline; CSP forbids that */
+/* the icon sprite: CSP forbids an inline style */
 .sprite { position: absolute; width: 0; height: 0; }
 
-/* submission page bits the mockup expressed inline */
-.header-panel { padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: 6px; }
-.header-panel .collapse { margin-left: auto; }
-.search-wide { min-width: 320px; }
-.chip-input { height: 24px; width: 140px; font: var(--t-sm) var(--font-ui); padding: 0 var(--s-2); }
-.select select { appearance: none; -webkit-appearance: none; background: none; border: 0; color: var(--fg-0); font: inherit; padding-right: 18px; outline: 0; cursor: pointer; }
-.select select option { background: var(--bg-2); }
-.section-pane h3.muted { font: var(--t-sm) var(--font-ui); margin: var(--s-3) 0 var(--s-1); }
-.kv-table { max-width: 720px; margin-bottom: var(--s-2); }
-.metrics-table { max-width: 720px; }
+.search-wide { flex: 1; min-width: 240px; max-width: 560px; }
+.chip-input { height: 28px; width: 150px; font: var(--t-sm) var(--font-ui); padding: 0 var(--s-2); border-radius: var(--r-pill); }
+.select select { appearance: none; -webkit-appearance: none; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; padding: 0; outline: 0; cursor: pointer; max-width: 240px; text-overflow: ellipsis; field-sizing: content; }
+.rule-editor .select select { field-sizing: fixed; }
+.select select option { background: var(--bg-1); color: var(--fg-0); }
+.select:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.section-pane h3.muted { font: 600 var(--t-xs) var(--font-ui); text-transform: uppercase; letter-spacing: .06em; margin: var(--s-4) 0 var(--s-2); }
+.kv-table, .metrics-table { max-width: 820px; margin-bottom: var(--s-2); border: 1px solid var(--line-0); border-radius: var(--r-1); overflow: hidden; }
+.kv-table td, .metrics-table td { height: 36px; }
 .small { font: var(--t-sm) var(--font-ui); }
 .warnings { color: var(--fg-2); font: var(--t-sm) var(--font-ui); flex: none; }
 .warnings ul { margin: var(--s-1) 0 0; padding-left: var(--s-4); color: var(--fg-1); }
-.drawer .viewer.mini { max-height: 200px; }
+.drawer .viewer.mini { max-height: 220px; }
 
-/* plain upload form (bridge until 3.2's dropzone) */
+/* the upload form */
 .visually-hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
-.dropzone { position: relative; cursor: pointer; }
 .upload-row .progress i.full { width: 100%; }
-.drawer-actions { display: flex; gap: var(--s-2); }
+.drawer-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .viewer-toolbar .notice { margin-top: 2px; }
 
-/* submissions page (3.1): the filter form stacks the timeline toolbar and the bar */
+/* submissions page: the filter form stacks the timeline and the bar */
 .filters { display: flex; flex-direction: column; gap: var(--s-3); }
 .upload .upload-actions { display: flex; }
-.table tr.sub.wide td { height: auto; padding: 4px var(--s-1); }
+.table tr.sub.wide td { height: auto; padding: 6px var(--s-3); }
 .table tr.sub.wide td .notice { margin: 0; }
 .pager { margin-top: var(--s-2); }
 .search input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 .upload-status { color: var(--fg-2); font: var(--t-sm) var(--font-ui); margin-right: var(--s-2); }
 .upload-rows:empty { display: none; }
-/* events tab, dismiss (5.6): the full-width list beneath the Events tab
-   reuses the docked panel's row grid, then adds the line link, the note
-   field and the dismiss/restore actions. */
+.list-top { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; min-height: 28px; }
+.list-top .count { color: var(--fg-2); font: 500 var(--t-sm) var(--font-ui); margin-left: auto; white-space: nowrap; }
+
+/* events tab (5.6): the full-width list adds the line link, the note field
+   and the dismiss/restore actions to the docked panel's row grid */
 .event-row { cursor: default; align-items: center; }
 .event-row:hover { background: none; }
-.event-row .line { background: none; border: 0; padding: 0; font: var(--t-sm) var(--font-mono); color: var(--fg-2); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
-.event-row .line:hover { color: var(--fg-0); }
-.event-row .summary { white-space: normal; text-overflow: clip; }
+.event-row .line { background: none; border: 0; padding: 0; font: 500 var(--t-xs) var(--font-mono); color: var(--accent-fg); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.event-row .line:hover { text-decoration-style: solid; }
+.event-row .summary { white-space: normal; text-overflow: clip; font-size: 12.5px; }
 .event-row .kind .dim { font: var(--t-sm) var(--font-ui); }
-.event-row .event-actions { align-items: center; margin-top: 2px; }
-.event-row .note-input { height: 24px; width: 260px; font: var(--t-sm) var(--font-ui); padding: 0 var(--s-2); }
+.event-row .event-actions { align-items: center; margin-top: 4px; }
+.event-row .note-input { height: var(--ctl-h-sm); width: 280px; font: var(--t-sm) var(--font-ui); padding: 0 var(--s-2); }
 .event-row .note { color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
-.event-row.muted-row .kind, .event-row.muted-row .summary, .event-row.muted-row .line { color: var(--fg-3); }
+.event-row.muted-row .kind, .event-row.muted-row .summary, .event-row.muted-row .line { color: var(--fg-2); }
 .events .foot span + span::before { content: "·"; margin: 0 var(--s-2); color: var(--fg-3); }
-/* settings page (7.3): the mockup's inline widths and spacing, and the two
-   notice slots, which must not open a flex gap while they are empty */
-.settings-cols { max-width: 1100px; }
+.events .events-more { padding: 8px var(--s-3); border-top: 1px solid var(--line-0); }
+
+/* settings page (7.3) */
+.settings-cols { max-width: 1200px; }
+.settings-cols .block, .settings-card { background: var(--bg-1); border: 1px solid var(--line-0); border-radius: var(--r-2); padding: var(--s-4) var(--s-5); box-shadow: var(--shadow-1); }
+.settings-cols .table { border: 0; }
+.settings-cols .table td { padding-left: 0; }
 .block h2.spaced { margin-top: var(--s-3); }
 #jobs:empty, #rebuild-notice:empty { display: none; }
-/* rules page (5.5) — the mockup's inline styles as classes */
-/* the row controls are the only way to reach a rule, so they never hide */
+.settings-cols .table td.mono { white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 8px; }
+
+/* rules page (5.5): the row controls are the only way to reach a rule */
 #rules-list .row-actions { white-space: nowrap; }
-#rules-list .row-actions .btn { visibility: visible; }
-#rules-list .row-actions .muted { margin-right: var(--s-2); }
-.rule-editor .chips, .rule-editor .check { height: 30px; }
+#rules-list .row-actions .btn { visibility: visible; opacity: 1; }
+#rules-list .row-actions .muted { margin-right: var(--s-2); font: var(--t-xs) var(--font-ui); }
+.rule-editor .chips, .rule-editor .check { min-height: var(--ctl-h); }
 .rule-editor .input.num { text-align: left; }
 .rule-editor .select select { width: 100%; }
-.select:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
-.input[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 1px; }
-/* level chips are checkboxes: toggling them must not need JavaScript */
+.input[aria-invalid="true"] { border-color: var(--danger); outline: 3px solid color-mix(in srgb, var(--danger) 25%, transparent); outline-offset: 0; }
+/* level chips are checkboxes in the rule editor: no script needed */
 .chip-lvl { position: relative; cursor: pointer; }
 .chip-lvl.lvl-F { color: var(--danger); }
 .chip-check { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
-/* only the rule editor's checkbox chips (a label around .chip-check); the
-   viewer's button chips follow aria-pressed in components.css (8.13) */
-label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-3); background: var(--bg-1); border-color: var(--line-0); }
-.chip-lvl:has(.chip-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
-/* ---- analysis and signature pages (6.1, 6.2) ---- */
+label.chip-lvl:has(.chip-check:checked) { background: color-mix(in srgb, currentColor 12%, var(--bg-1)); border-color: color-mix(in srgb, currentColor 40%, var(--line-1)); }
+label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-2); background: var(--bg-1); border-color: var(--line-0); text-decoration: none; }
+.chip-lvl:has(.chip-check:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* the filter bar applies on change once analysis.js is running; the
-   Apply button is the no-JS fallback */
+/* analysis and signature pages (6.1, 6.2) */
 .filter-bar.js .apply { display: none; }
-
-/* dimmed zeroes in the stats panel and the numeric table cells */
 .stats .stat .n.dim { color: var(--fg-2); }
-
-/* level and mute badges: the mockup wrote these as inline styles */
+.badge-lvl-V, .badge-lvl-D, .badge-lvl-I, .badge-lvl-W, .badge-lvl-E, .badge-lvl-F { font-family: var(--font-mono); background: color-mix(in srgb, currentColor 12%, var(--bg-1)); }
 .badge-lvl-V { color: var(--lvl-v); }
 .badge-lvl-D { color: var(--lvl-d); }
 .badge-lvl-I { color: var(--lvl-i); }
 .badge-lvl-W { color: var(--lvl-w); }
 .badge-lvl-E, .badge-lvl-F { color: var(--lvl-e); }
 .badge-muted { color: var(--fg-2); }
-
-/* signature page: the panel stacks, the sample wraps, the mute row */
-.panel-stack { display: flex; flex-direction: column; gap: var(--s-3); }
-.kv-sig { grid-template-columns: 120px 1fr; }
-.kv-sig dd.pre-wrap { white-space: pre-wrap; }
-.mute-form { display: flex; gap: var(--s-2); align-items: center; max-width: 640px; }
+.panel-stack { display: flex; flex-direction: column; gap: var(--s-4); }
+.kv-sig { grid-template-columns: 130px 1fr; }
+.kv-sig dd.pre-wrap { white-space: pre-wrap; background: var(--bg-2); padding: 8px 10px; border-radius: var(--r-1); }
+.mute-form { display: flex; gap: var(--s-2); align-items: center; max-width: 680px; }
 .mute-form .input { flex: 1; }
-.cols-narrow { max-width: 960px; }
+.cols-narrow { max-width: 1040px; }
 .count-plain { font-weight: 400; }
-
-/* the top-signature pager */
 .pager { display: flex; align-items: center; gap: var(--s-2); padding-top: var(--s-2); }
 .pager .muted { font: var(--t-sm) var(--font-ui); }
-
-/* a tag column must not wrap; the signature column is the one that truncates */
 .table td.nowrap { white-space: nowrap; }
-/* timeline (3.3): clip rather than push the page wide when a long range
-   has more day columns than fit; presets keep the common case legible. */
+.analysis-grid { display: grid; grid-template-columns: 2fr 1.2fr 1.4fr; gap: var(--s-4); align-items: start; }
+.analysis-grid > * { min-width: 0; }
+@media (max-width: 1100px) { .analysis-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 768px) { .analysis-grid { grid-template-columns: 1fr; } }
+/* an inline bar that shows a row's share of the column's largest value */
+.share { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; width: 100%; }
+.share i { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 55%, transparent); min-width: 2px; }
+
+/* timeline (3.3): clip rather than widen the page on a long range */
 .timeline-canvas { overflow: hidden; }
-.timeline-canvas .tl-col.sel { background: var(--bg-2); }
-/* what the widest bucket could not fit is said, not hidden (9.4) */
+.timeline-canvas .tl-col.sel { background: var(--accent-soft); }
 .timeline-canvas .tl-note { position: absolute; top: 4px; left: 6px; color: var(--fg-2); font: var(--t-sm) var(--font-ui); pointer-events: none; }
-/* 8.20: the server picks hour/day/week buckets so every column fits, but
-   a label ("Sep 14") is wider than a narrow column: keep it on one line,
-   centred on its column, and pin the edge labels inside the canvas. */
 .timeline-canvas .tl-col .x { white-space: nowrap; left: 50%; right: auto; transform: translateX(-50%); }
 .timeline-canvas .tl-col .x.start { left: 0; transform: none; text-align: left; }
 .timeline-canvas .tl-col .x.end { left: auto; right: 0; transform: none; text-align: right; }
 
-/* 7.4 keyboard reach: the design hides a row's actions until the row is
-   hovered with visibility:hidden, which also makes the button unfocusable,
-   so a keyboard user could never delete from the list. Keep the button in
-   the tab order and in the accessibility tree; reveal it when focused as
-   well as when the row is hovered or selected. */
+/* 7.4 keyboard reach: a row's actions stay focusable; they show on hover,
+   focus or selection */
 .table .row-actions .btn { visibility: visible; opacity: 0; }
 .table tr:hover .row-actions .btn, .table tr.sel .row-actions .btn, .table tr.show-actions .row-actions .btn,
 .table .row-actions .btn:focus-visible, .table tr:focus-within .row-actions .btn { opacity: 1; }
 
-/* ---- pages and copy (task 8.22) ---- */
-/* native widgets — scrollbars, selects, date pickers, checkboxes — draw dark */
-:root { color-scheme: dark; }
-/* a phone-width nav wraps onto a second line instead of running off the page */
-@media (max-width: 640px) {
-  .nav { height: auto; min-height: var(--nav-h); flex-wrap: wrap; row-gap: 0; column-gap: var(--s-4); padding: var(--s-1) var(--s-3); }
-  .nav a.nav-item, .nav .wordmark { min-height: 32px; }
-  .nav .nav-end { margin-left: 0; }
-}
-/* a whole list row opens its submission (§7.2); the Device link stays the keyboard's way in */
+/* a whole list row opens its submission; the Device link stays the keyboard's way in */
 #submissions-list tr[data-href] { cursor: pointer; }
-/* the Exceptions panel: the class chain and the frame each take the column's width and wrap */
-.exceptions-table td.exc-cell { width: 100%; max-width: 0; white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 4px; }
+/* the Exceptions panel: the class chain and the frame each take the column's width */
+.exceptions-table td.exc-cell { width: 100%; max-width: 0; white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 8px; }
 .exceptions-table td.exc-cell a { display: block; }
-.exceptions-table .exc-frame { display: block; color: var(--fg-2); font: var(--t-xs) var(--font-mono); }
-/* 8.19: the events lists render a page at a time; "Show more events"
-   sits after the last row and fetches the next page in its own place. */
-.events .events-more { padding: 6px var(--s-3); border-top: 1px solid var(--line-0); }
-/* 8.16: the fold control sits after .msg in the row, never inside it, so
-   the message's ellipsis cannot clip it; it keeps its width and the
-   message (and, on a narrow viewer, a long tag) gives way */
+.exceptions-table .exc-frame { display: block; color: var(--fg-2); font: var(--t-xs) var(--font-mono); margin-top: 2px; }
+/* 8.16: the fold control sits after .msg, never inside it */
 .row > .fold-cell { flex: none; display: inline-flex; margin-right: var(--s-2); }
 .row .tag { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* 8.17: the viewer positions itself (virtualized rows, spacers). The
-   browser's scroll anchoring would "correct" scrollTop each time the
-   spacers change and walk a restored position back towards the top. */
+/* 8.17: the viewer positions itself; no scroll anchoring */
 .viewer { overflow-anchor: none; }
-/* 9.7 (round 1's F22): every control stays reachable on a narrow window
-   or at 200 % zoom. Phones are not a target; reaching a control is. */
-@media (max-width: 768px) {
-  .title-row { flex-wrap: wrap; row-gap: var(--s-2); }
-  .title-row .actions { flex-wrap: wrap; }
-  .viewer-toolbar .bar { flex-wrap: wrap; row-gap: var(--s-2); }
-  .stats { flex-wrap: wrap; row-gap: var(--s-3); }
-  .rule-editor { grid-template-columns: 1fr; }
-  .rule-editor .field.span-3 { grid-column: span 1; }
-}
-/* a settings value as long as a path wraps inside its cell instead of widening the page */
-.settings-cols .table td.mono { white-space: normal; overflow-wrap: anywhere; height: auto; padding-block: 6px; }
-@media (max-width: 640px) {
-  .upload-row { grid-template-columns: minmax(0, 1fr) 72px; grid-auto-rows: auto; height: auto; padding: 4px 0; }
-  .upload-row .result { grid-column: 1 / -1; white-space: normal; }
-}
 /* 8.18: the keyboard overlay is a dialog with its own Close button */
-.kbd-overlay .panel > .btn { margin-top: var(--s-3); }
-/* 10.2: the list's sixth select (Reason) no longer fits one row at 1280 px
-   beside the device names real reports carry; the bar wraps at every width
-   instead of only under 1024 px, and stays the design's 40 px while its
-   controls fit */
-.filter-bar { flex-wrap: wrap; height: auto; min-height: var(--filter-h); }
-/* 10.3: the name a report's stack frames give an obfuscated tag reads
-   beside the tag, quieter than it */
-.tag-name { color: var(--fg-2); }
+.kbd-overlay .panel > .btn { margin-top: var(--s-4); }
+/* 10.3: the name a report's stack frames give an obfuscated tag */
+.tag-name { color: var(--fg-2); font-weight: 400; }
 /* 10.4: a field's one-line explanation under its input */
 .field > .hint { font: var(--t-sm) var(--font-ui); color: var(--fg-2); }
+
+/* ---- narrow windows, 200 % zoom and phones (9.7, 11.1) ---- */
+@media (max-width: 1100px) {
+  .palette-trigger { width: 220px; }
+}
+@media (max-width: 860px) {
+  .nav { height: auto; flex-wrap: wrap; row-gap: 0; padding: 8px var(--s-3) 0; }
+  .brand { order: 1; }
+  .palette-trigger { order: 2; width: 36px; min-width: 36px; padding: 0; justify-content: center; margin-left: auto; }
+  .palette-trigger .pt-label, .palette-trigger .kbd { display: none; }
+  .nav .nav-end { order: 3; }
+  .nav-links { order: 4; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; padding: 6px 0 8px; margin: 0 -4px; }
+  .nav a.nav-item { height: 32px; padding: 0 10px; }
+  html { scroll-padding-top: 120px; } /* the bar is two rows here */
+}
+@media (max-width: 768px) {
+  .page { padding: var(--s-4) var(--s-3) var(--s-5); }
+  .title-row h1 { font-size: 21px; line-height: 28px; }
+  .title-row .actions { flex-wrap: wrap; margin-left: 0; }
+  .title-row .actions-col { margin-left: 0; align-items: flex-start; }
+  .title-row .actions-col .actions { justify-content: flex-start; }
+  .title-row .actions-col .rescan-warning { text-align: left; }
+  .viewer-toolbar .bar { flex-wrap: wrap; row-gap: var(--s-2); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rule-editor { grid-template-columns: 1fr; }
+  .rule-editor .field.span-3 { grid-column: span 1; }
+  .table tr.sub td .msg-line { padding-left: 0; }
+  .facets, .events { display: none; }
+  .viewer-wrap.show-facets .facets, .viewer-wrap.show-events .events { display: flex; flex-direction: column; position: absolute; z-index: var(--z-drawer); top: 0; bottom: 0; box-shadow: var(--shadow-3); }
+  .viewer-wrap.show-facets .facets { left: 0; }
+  .viewer-wrap.show-events .events { right: 0; }
+  .sections { grid-template-columns: 1fr; }
+  .sections .section-list { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line-0); }
+  .sections .section-list button { white-space: nowrap; }
+  .header-panel .hp-facts { min-width: 0; }
+  .dropzone { min-height: 132px; }
+}
+/* a phone or a short window: the report page scrolls as a whole and the
+   log keeps a screenful of its own, instead of the header squeezing it */
+@media (max-width: 768px), (max-height: 560px) {
+  .shell.fixed { height: auto; min-height: 100vh; overflow: visible; }
+  .page.fill > .tabpanel { flex: none; height: max(420px, calc(100svh - 24px)); }
+  .page.fill > .tabpanel.scroll { height: auto; min-height: 320px; }
+}
+@media (max-width: 640px) {
+  /* the main links become a tab bar: an icon over a short label */
+  .nav-links { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; overflow: visible; margin: 0; }
+  .nav a.nav-item { flex-direction: column; justify-content: center; gap: 2px; height: 46px; padding: 0 4px; font-size: 11.5px; font-weight: 600; }
+  .nav a.nav-item .icon { width: 18px; height: 18px; }
+
+  /* each report is a card: device and severity, then when, OS and app,
+     then what went wrong */
+  .subs thead { display: none; }
+  .subs, .subs tbody { display: block; }
+  .subs tr[data-id] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 12px var(--s-3) 12px 16px; border-bottom: 1px solid var(--line-0); box-shadow: inset 3px 0 0 var(--row-bar, transparent); }
+  .subs tr[data-id]:has(+ tr.sub) { border-bottom: 0; padding-bottom: 4px; }
+  .subs tr[data-id]:last-child { border-bottom: 0; }
+  .subs tr[data-id]::before, .subs tr[data-id]::after { content: ""; flex-basis: 100%; height: 0; }
+  .subs tr[data-id]::before { order: 5; }
+  .subs tr[data-id]::after { order: 15; }
+  .subs tr[data-id] > td { display: block; height: auto; padding: 0; border: 0; box-shadow: none !important; white-space: nowrap; }
+  .subs tr[data-id] > td:nth-child(2) { order: 1; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+  .subs tr[data-id] > td:nth-child(9) { order: 2; }
+  .subs tr[data-id] > td:nth-child(9):has(.badge-status-ready) { display: none; }
+  .subs tr[data-id] > td:nth-child(10) { order: 3; }
+  .subs tr[data-id] > td:nth-child(10):empty { display: none; }
+  .subs tr[data-id] > td:nth-child(11) { order: 4; }
+  .subs tr[data-id] > td:nth-child(11) .btn { opacity: 1; }
+  .subs tr[data-id] > td:nth-child(1), .subs tr[data-id] > td:nth-child(3), .subs tr[data-id] > td:nth-child(4) { order: 6; color: var(--fg-2); font-size: 12.5px; }
+  .subs tr[data-id] > td:nth-child(3) { order: 7; }
+  .subs tr[data-id] > td:nth-child(4) { order: 8; }
+  .subs tr[data-id] > td:nth-child(3)::before, .subs tr[data-id] > td:nth-child(4)::before { content: "·"; margin-right: 8px; color: var(--fg-3); }
+  .subs tr[data-id] > td:nth-child(5) { display: none; }
+  .subs tr[data-id] > td.num { order: 16; text-align: left; font-size: 12.5px; }
+  .subs tr[data-id] > td.num.dim { display: none; }
+  .subs tr[data-id] > td:nth-child(6)::before { content: "Crashes"; }
+  .subs tr[data-id] > td:nth-child(7)::before { content: "Errors"; }
+  .subs tr[data-id] > td:nth-child(8)::before { content: "Exceptions"; }
+  .subs tr[data-id] > td.num::before { margin-right: 5px; font: 400 12.5px var(--font-ui); color: var(--fg-2); }
+  .subs tr.sub { display: block; padding: 0 var(--s-3) 12px 16px; border-bottom: 1px solid var(--line-0); box-shadow: inset 3px 0 0 var(--row-bar, transparent); }
+  .subs tr.sub:last-child { border-bottom: 0; }
+  .subs tr.sub > td { display: block; padding: 0; border: 0; box-shadow: none !important; }
+  .subs tr.sub td .msg-line { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .subs tr.sub td .msg-line::before { display: none; }
+
+  .upload-row { grid-template-columns: minmax(0, 1fr) 72px; grid-auto-rows: auto; padding: 6px var(--s-3); }
+  .upload-row .result { grid-column: 1 / -1; white-space: normal; }
+  .login form { padding: var(--s-5); }
+}

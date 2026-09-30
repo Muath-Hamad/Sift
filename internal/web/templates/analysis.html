@@ -1,33 +1,35 @@
 {{define "head"}}<script type="module" src="/static/js/analysis.js"></script>{{end}}
 {{define "content"}}
 {{$f := .F}}
-<div class="title-row"><h1>Analysis</h1></div>
+<div class="title-row"><div class="title-text"><h1>Analysis</h1><p class="subtitle">What recurs across the reports: the problems, the exceptions, the busiest tags and each version.</p></div></div>
 {{/* autocomplete="off": a browser restores form control values across a
      back navigation, which would leave a select showing a filter the URL
      no longer carries. These controls mirror the URL, nothing else. */}}
 <form class="filter-bar" id="analysis-filters" method="get" action="/analysis" autocomplete="off" data-fragment="analysis-filters">
-  <label class="select"><span class="label">Platform</span><select name="platform" aria-label="Platform"><option value="">any</option>{{range $f.Options.Platforms}}<option value="{{.}}"{{if eq . $f.Platform}} selected{{end}}>{{if eq . "ios"}}iOS{{else}}Android{{end}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-  <label class="select"><span class="label">Range</span><select name="range" aria-label="Range" data-default="{{.F.DefaultRange}}">{{range $f.Ranges}}<option value="{{.Key}}"{{if .Current}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-  <label class="select"><span class="label">Version</span><select name="version" aria-label="Version"><option value="">any</option>{{range $f.Options.Versions}}<option value="{{.}}"{{if eq . $f.Version}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-  <label class="select"><span class="label">OS</span><select name="os" aria-label="OS version"><option value="">any</option>{{range $f.Options.OSVersions}}<option value="{{.}}"{{if eq . $f.OS}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-  <label class="select"><span class="label">Device</span><select name="device" aria-label="Device"><option value="">any</option>{{range $f.Options.Devices}}<option value="{{.Model}}"{{if eq .Model $f.Device}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if $f.Platform}} is-set{{end}}"><span class="label">Platform</span><select name="platform" aria-label="Platform"><option value="">any</option>{{range $f.Options.Platforms}}<option value="{{.}}"{{if eq . $f.Platform}} selected{{end}}>{{if eq . "ios"}}iOS{{else}}Android{{end}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if and $f.Range (ne $f.Range .F.DefaultRange)}} is-set{{end}}"><span class="label">Range</span><select name="range" aria-label="Range" data-default="{{.F.DefaultRange}}">{{range $f.Ranges}}<option value="{{.Key}}"{{if .Current}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if $f.Version}} is-set{{end}}"><span class="label">Version</span><select name="version" aria-label="Version"><option value="">any</option>{{range $f.Options.Versions}}<option value="{{.}}"{{if eq . $f.Version}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if $f.OS}} is-set{{end}}"><span class="label">OS</span><select name="os" aria-label="OS version"><option value="">any</option>{{range $f.Options.OSVersions}}<option value="{{.}}"{{if eq . $f.OS}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if $f.Device}} is-set{{end}}"><span class="label">Device</span><select name="device" aria-label="Device"><option value="">any</option>{{range $f.Options.Devices}}<option value="{{.Model}}"{{if eq .Model $f.Device}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
   <label class="check"><input type="checkbox" name="show_muted" value="1"{{if $f.ShowMuted}} checked{{end}}>Show muted</label>
   <button class="btn btn-sm apply" type="submit">Apply</button>
   <span class="spacer"></span>
   <span class="count">{{n .Summary.Submissions}} {{if eq .Summary.Submissions 1}}submission{{else}}submissions{{end}}</span>
 </form>
 
-<section class="panel"><div class="stats">
-  <div class="stat"><span class="n{{if eq .Summary.Submissions 0}} dim{{end}}">{{n .Summary.Submissions}}</span><span class="l">submissions</span></div>
-  <div class="stat"><span class="n{{if eq .Summary.WithCrashes 0}} dim{{end}}">{{n .Summary.WithCrashes}}</span><span class="l">with crashes</span></div>
-  <div class="stat"><span class="n{{if eq .Summary.Crashes 0}} dim{{end}}">{{n .Summary.Crashes}}</span><span class="l">crashes</span></div>
-  <div class="stat"><span class="n{{if eq .Summary.Errors 0}} dim{{end}}">{{n .Summary.Errors}}</span><span class="l">errors</span></div>
-  <div class="stat"><span class="n{{if eq .Summary.Exceptions 0}} dim{{end}}">{{n .Summary.Exceptions}}</span><span class="l">exceptions</span></div>
-</div></section>
+{{with .F.Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="/analysis">Clear all</a></div>{{end}}
+
+<section class="stats" aria-label="Summary">
+  <div class="stat stat-subs"><span class="n{{if eq .Summary.Submissions 0}} dim{{end}}">{{n .Summary.Submissions}}</span><span class="l">submissions</span></div>
+  <div class="stat stat-crash"><span class="n{{if eq .Summary.WithCrashes 0}} dim{{end}}">{{n .Summary.WithCrashes}}</span><span class="l">with crashes</span></div>
+  <div class="stat stat-crash"><span class="n{{if eq .Summary.Crashes 0}} dim{{end}}">{{n .Summary.Crashes}}</span><span class="l">crashes</span></div>
+  <div class="stat stat-error"><span class="n{{if eq .Summary.Errors 0}} dim{{end}}">{{n .Summary.Errors}}</span><span class="l">errors</span></div>
+  <div class="stat stat-exception"><span class="n{{if eq .Summary.Exceptions 0}} dim{{end}}">{{n .Summary.Exceptions}}</span><span class="l">exceptions</span></div>
+</section>
 
 {{template "signatures-list" .Signatures}}
 
-<div class="cols-3">
+<div class="analysis-grid">
   <div class="block">
     <h2>Exceptions</h2>
     {{if .Exceptions}}

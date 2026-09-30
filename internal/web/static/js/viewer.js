@@ -90,8 +90,10 @@ export class Viewer {
     this.generation = 0;
 
     this.buildDOM();
+    this.bindFacets();
     this.bindToolbar();
     this.bindKeys();
+    document.addEventListener("sift:help", () => this.toggleHelp());
     this.root.addEventListener("scroll", () => this.schedule());
     this.root.addEventListener("copy", (e) => this.onNativeCopy(e));
     new ResizeObserver(() => this.schedule()).observe(this.root);
@@ -120,7 +122,204 @@ export class Viewer {
     this.root.classList.toggle("logcat", this.state.section === "logcat");
     this.root.classList.toggle("wrap", this.state.wrap);
     this.eventsPanel = this.wrap.querySelector(".events");
+    // on a phone the side panels cover the log, so they start closed and
+    // open over it on their toolbar button (task 11.1)
+    this.narrow = window.matchMedia?.("(max-width: 768px)").matches ?? false;
+    if (this.narrow) this.state.events = false;
     if (this.eventsPanel) this.eventsPanel.hidden = !this.state.events;
+    this.facetsBox = this.wrap.querySelector("[data-facets]");
+    let facets = !this.narrow && window.innerWidth >= 1100;
+    try { const saved = localStorage.getItem("sift-facets"); if (saved !== null && !this.narrow) facets = saved === "1"; } catch {}
+    this.setFacets(facets, false);
+  }
+
+  // ---------- facets (task 11.1) ----------
+  // The panel beside the log: every level, tag, thread and version of the
+  // stream with how many entries choosing it would show; a click filters.
+
+  setFacets(on, remember) {
+    this.facetsOn = on;
+    if (this.facetsBox) this.facetsBox.hidden = !on;
+    this.wrap.classList.toggle("show-facets", on && this.narrow);
+    this.toolbar?.querySelector("[data-facets-toggle]")?.setAttribute("aria-pressed", String(on));
+    if (remember && !this.narrow) { try { localStorage.setItem("sift-facets", on ? "1" : "0"); } catch {} }
+    if (on && this.facetsStale) this.loadFacets();
+    this.schedule?.();
+  }
+
+  filtersActive() {
+    return this.state.levels.size < LEVELS.length || this.state.tags.size > 0 || !!this.state.thread || !!this.state.version;
+  }
+
+  // syncFilterUI lights the pills a filter is set on and offers the way out
+  syncFilterUI() {
+    const t = this.toolbar;
+    t.querySelector("#thread-select")?.closest(".select")?.classList.toggle("is-set", !!this.state.thread);
+    t.querySelector("#version-select")?.closest(".select")?.classList.toggle("is-set", !!this.state.version);
+    const clear = t.querySelector("[data-clear-filters]");
+    if (clear) clear.hidden = !this.filtersActive();
+  }
+
+  async loadFacets() {
+    if (!this.facetsBox || this.facetsBox.hidden) { this.facetsStale = true; return; }
+    this.facetsStale = false;
+    const gen = (this.facetsGen = (this.facetsGen || 0) + 1);
+    let data;
+    try { data = await this.fetchJSON("facets", this.params({})); } catch { return; }
+    if (gen !== this.facetsGen) return;
+    this.facetsData = data;
+    this.renderFacets();
+  }
+
+  renderFacets() {
+    const box = this.facetsBox, data = this.facetsData;
+    if (!box || !data) return;
+    const focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
+    const refocus = focused ? { key: focused.dataset.facetKey, search: focused.classList.contains("facet-search"), caret: focused.selectionStart } : null;
+    box.textContent = "";
+    const fmt = (n) => n.toLocaleString("en-US");
+
+    const head = el("div", "facets-head");
+    head.appendChild(el("span", "ft", "Filters"));
+    const clear = el("button", "btn btn-quiet btn-sm", "Clear");
+    clear.type = "button";
+    clear.dataset.clearFilters = "";
+    clear.dataset.facetKey = "clear";
+    clear.hidden = !this.filtersActive();
+    head.appendChild(clear);
+    const close = el("button", "btn btn-quiet btn-sm btn-icon");
+    close.type = "button";
+    close.dataset.facetsToggle = "";
+    close.dataset.facetKey = "close";
+    close.setAttribute("aria-label", "Hide the filters");
+    close.appendChild(svgIcon("i-x"));
+    head.appendChild(close);
+    box.appendChild(head);
+
+    const section = (title, extra) => {
+      const sec = el("section", "facet");
+      const h = el("h3", "", title);
+      if (extra) h.appendChild(el("span", "", extra));
+      sec.appendChild(h);
+      const ul = el("ul");
+      sec.appendChild(ul);
+      box.appendChild(sec);
+      return { sec, ul };
+    };
+    const item = (ul, key, pressed, label, n, max, opts = {}) => {
+      const li = el("li");
+      const b = el("button", "facet-item" + (n === 0 ? " zero" : ""));
+      b.type = "button";
+      b.dataset.facetKey = key;
+      Object.assign(b.dataset, opts.data || {});
+      b.setAttribute("aria-pressed", String(pressed));
+      b.style.setProperty("--share", max > 0 ? String(Math.max(0.02, n / max).toFixed(3)) : "0");
+      const boxEl = el("span", "box");
+      boxEl.appendChild(svgIcon("i-check"));
+      b.appendChild(boxEl);
+      if (opts.swatch) b.appendChild(el("span", "swatch " + opts.swatch));
+      const fl = el("span", "fl", label);
+      if (opts.small) { fl.appendChild(document.createTextNode(" ")); fl.appendChild(el("small", "", opts.small)); }
+      b.appendChild(fl);
+      b.appendChild(el("span", "fn", fmt(n)));
+      b.title = opts.title || label;
+      li.appendChild(b);
+      ul.appendChild(li);
+    };
+
+    const names = { V: "Verbose", D: "Debug", I: "Info", W: "Warning", E: "Error" };
+    const lv = section("Level");
+    const lmax = Math.max(...LEVELS.map((l) => data.levels[l] || 0), 1);
+    for (const l of LEVELS) item(lv.ul, "level-" + l, this.state.levels.has(l), names[l], data.levels[l] || 0, lmax, { swatch: "lvl-" + l, data: { facetLevel: l }, title: names[l] + " — press " + (LEVELS.indexOf(l) + 1) + " to toggle" });
+
+    const tags = data.tags || [];
+    const tg = section("Tags", tags.length ? " · " + fmt(tags.length) : "");
+    if (tags.length > 8) {
+      const search = el("input", "input facet-search");
+      search.type = "search";
+      search.placeholder = "Find a tag";
+      search.setAttribute("aria-label", "Find a tag");
+      search.value = this.facetTagQuery || "";
+      search.dataset.facetKey = "tag-search";
+      tg.sec.insertBefore(search, tg.ul);
+    }
+    const q = (this.facetTagQuery || "").toLowerCase();
+    let shown = tags.filter((t) => !q || t.tag.toLowerCase().includes(q) || (t.name || "").toLowerCase().includes(q));
+    // what the reader picked stays in view, found or not
+    for (const t of this.state.tags) if (!shown.some((x) => x.tag === t)) shown.unshift({ tag: t, n: tags.find((x) => x.tag === t)?.n || 0 });
+    const limit = this.facetAllTags || q ? shown.length : 12;
+    const tmax = Math.max(...tags.map((t) => t.n), 1);
+    for (const t of shown.slice(0, limit)) item(tg.ul, "tag-" + t.tag, this.state.tags.has(t.tag), t.tag, t.n, tmax, { small: t.name ? "(" + t.name + ")" : "", data: { facetTag: t.tag }, title: t.name ? t.tag + " — " + t.name + ", as this log's stack frames name it" : t.tag });
+    if (!shown.length) tg.sec.appendChild(el("div", "facet-empty", q ? "No tag matches." : "No tags in this stream."));
+    if (shown.length > limit || (this.facetAllTags && shown.length > 12 && !q)) {
+      const more = el("button", "btn btn-quiet btn-sm facet-more", this.facetAllTags ? "Show fewer" : "Show all " + fmt(shown.length) + " tags");
+      more.type = "button";
+      more.dataset.facetMore = "";
+      more.dataset.facetKey = "more";
+      tg.sec.appendChild(more);
+    }
+
+    const single = (title, list, current, key) => {
+      if (!list.length || (list.length < 2 && !current)) return;
+      const sec = section(title);
+      const max = Math.max(...list.map((v) => v.n), 1);
+      for (const v of list) item(sec.ul, key + "-" + v.value, current === v.value, v.label, v.n, max, { data: key === "thread" ? { facetThread: v.value } : { facetVersion: v.value } });
+    };
+    single("Thread", data.threads || [], this.state.thread, "thread");
+    single("Version", data.versions || [], this.state.version, "version");
+
+    if (refocus) {
+      const again = refocus.search ? box.querySelector(".facet-search") : box.querySelector(`[data-facet-key="${CSS.escape(refocus.key || "")}"]`);
+      if (again) {
+        again.focus({ preventScroll: true });
+        if (refocus.search && refocus.caret != null) again.setSelectionRange?.(refocus.caret, refocus.caret);
+      }
+    }
+  }
+
+  bindFacets() {
+    const box = this.facetsBox;
+    if (!box) return;
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.facetLevel) { this.toggleLevel(b.dataset.facetLevel); return; }
+      if (b.dataset.facetTag !== undefined) {
+        const tag = b.dataset.facetTag;
+        if (this.state.tags.has(tag)) this.removeTag(tag); else this.addTag(tag);
+        return;
+      }
+      if (b.dataset.facetThread !== undefined) { this.setSelect("thread", this.state.thread === b.dataset.facetThread ? "" : b.dataset.facetThread); return; }
+      if (b.dataset.facetVersion !== undefined) { this.setSelect("version", this.state.version === b.dataset.facetVersion ? "" : b.dataset.facetVersion); return; }
+      if (b.dataset.facetMore !== undefined) { this.facetAllTags = !this.facetAllTags; this.renderFacets(); return; }
+      if (b.dataset.clearFilters !== undefined) { this.clearFilters(); return; }
+      if (b.dataset.facetsToggle !== undefined) { this.setFacets(false, true); this.toolbar.querySelector("[data-facets-toggle]")?.focus(); }
+    });
+    box.addEventListener("input", (e) => {
+      if (!e.target.classList.contains("facet-search")) return;
+      this.facetTagQuery = e.target.value;
+      this.renderFacets();
+    });
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.narrow) { this.setFacets(false, false); this.toolbar.querySelector("[data-facets-toggle]")?.focus(); }
+    });
+  }
+
+  // setSelect changes the thread or version filter as its select would
+  setSelect(which, value) {
+    this.state[which] = value;
+    const sel = this.toolbar.querySelector(which === "thread" ? "#thread-select" : "#version-select");
+    if (sel) {
+      if (value && ![...sel.options].some((o) => o.value === value)) { const o = el("option", "", value); o.value = value; sel.appendChild(o); }
+      sel.value = value;
+    }
+    this.reload(true);
+  }
+
+  removeTag(tag) {
+    this.state.tags.delete(tag);
+    for (const c of this.toolbar.querySelectorAll("#tag-chips [data-remove-tag]")) if (c.dataset.removeTag === tag) c.closest(".chip")?.remove();
+    this.reload(true);
   }
 
   notice(text) {
@@ -173,7 +372,8 @@ export class Viewer {
     set("regex", this.state.regex ? "1" : "0", "0");
     set("case", this.state.caseSensitive ? "1" : "0", "0");
     set("wrap", this.state.wrap ? "1" : "0", "0");
-    set("events", this.state.events ? "1" : "0", "1");
+    // a phone closes the panel for room, not as a choice to share
+    if (!this.narrow) set("events", this.state.events ? "1" : "0", "1");
     history.replaceState(null, "", url);
   }
 
@@ -200,9 +400,11 @@ export class Viewer {
       if (lvl) { this.toggleLevel(lvl.dataset.level); return; }
       if (e.target.closest("[data-add-tag]")) { this.promptTag(); return; }
       const rm = e.target.closest("[data-remove-tag]");
-      if (rm) { this.state.tags.delete(rm.dataset.removeTag); rm.closest(".chip").remove(); this.reload(true); return; }
+      if (rm) { this.removeTag(rm.dataset.removeTag); return; }
       if (e.target.closest("[data-wrap]")) { this.setWrap(!this.state.wrap); return; }
       if (e.target.closest("[data-events-toggle]")) { this.setEvents(!this.state.events); return; }
+      if (e.target.closest("[data-facets-toggle]")) { this.setFacets(!this.facetsOn, true); return; }
+      if (e.target.closest("[data-clear-filters]")) { this.clearFilters(); return; }
       if (e.target.closest("[data-search-regex]")) { this.state.regex = !this.state.regex; e.target.closest("button").setAttribute("aria-pressed", String(this.state.regex)); this.render(); this.runSearch(); return; }
       if (e.target.closest("[data-search-case]")) { this.state.caseSensitive = !this.state.caseSensitive; e.target.closest("button").setAttribute("aria-pressed", String(this.state.caseSensitive)); this.render(); this.runSearch(); return; }
       if (e.target.closest("[data-search-clear]")) { this.setQuery(""); return; }
@@ -311,6 +513,7 @@ export class Viewer {
   setEvents(on) {
     this.state.events = on;
     if (this.eventsPanel) this.eventsPanel.hidden = !on;
+    this.wrap.classList.toggle("show-events", on && this.narrow);
     this.toolbar.querySelector("[data-events-toggle]")?.setAttribute("aria-pressed", String(on));
     this.writeURL();
     this.schedule();
@@ -365,6 +568,8 @@ export class Viewer {
     this.cursor = -1;
     this.selected.clear();
     this.writeURL();
+    this.syncFilterUI();
+    this.loadFacets();
     if (topLine) { this.anchorOn(topLine, cursorLine); return; }
     this.root.scrollTop = 0;
     this.loadPage(0).then(() => this.render()).catch((err) => this.showError(err));
@@ -567,6 +772,7 @@ export class Viewer {
     r.dataset.n = String(it.n);
     r.dataset.raw = it.raw || this.reconstruct(it);
     if (entryIndex === this.cursor && !isFrame) r.classList.add("cursor");
+    if (!isFrame && !it.frame && (it.lvl === "E" || it.lvl === "W")) r.classList.add("lv-" + it.lvl);
     if (this.selected.has(entryIndex)) { r.classList.add("sel"); r.setAttribute("aria-selected", "true"); }
     const cell = (c) => { c.setAttribute("role", "gridcell"); r.appendChild(c); return c; };
 
@@ -1187,7 +1393,7 @@ export class Viewer {
     title.id = "kbd-overlay-title";
     panel.appendChild(title);
     const list = el("div", "kbd-list");
-    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["← / →", "Move between ids on the cursor row; Enter opens one"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["Ctrl+C", "Copy selected raw lines, or the selected text"], ["?", "This overlay"]];
+    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["← / →", "Move between ids on the cursor row; Enter opens one"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["Ctrl+C", "Copy selected raw lines, or the selected text"], [/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K", "Search or jump to a report, a signature or a page"], ["?", "This overlay"]];
     for (const [k, d] of rows) { list.appendChild(el("kbd", "kbd", k)); list.appendChild(el("span", "", d)); }
     panel.appendChild(list);
     const close = el("button", "btn btn-sm", "Close"); close.type = "button";

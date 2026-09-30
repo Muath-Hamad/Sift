@@ -12,7 +12,7 @@ COMMIT_TIME ?= $(shell git log -1 --format=%cI 2>/dev/null)
 WEBPKG  := github.com/Muath-Hamad/sift/internal/web
 LDFLAGS := -s -w -X main.version=$(VERSION) -X $(WEBPKG).buildCommit=$(COMMIT) -X $(WEBPKG).buildCommitTime=$(COMMIT_TIME)
 
-.PHONY: build test lint run image size clean css e2e shot
+.PHONY: build test lint run image size clean css e2e shot gallery
 
 # Browser-level UI tests and the page inspector. Everything under e2e/ is
 # behind the `e2e` build tag, so `go build ./...`, `go test ./...` and the
@@ -77,6 +77,13 @@ size: build
 # point SIFT_E2E_BROWSER at one to override detection.
 e2e:
 	$(GO) test -tags e2e -count=1 ./e2e/...
+
+# Photographs every view, desktop and phone, into GALLERY for a design
+# review (task 11.1); THEMES lists the themes to walk, comma-separated.
+GALLERY ?= e2e/out/gallery
+THEMES  ?= default
+gallery:
+	SIFT_E2E_GALLERY="$(abspath $(GALLERY))" SIFT_E2E_GALLERY_THEMES="$(THEMES)" $(GO) test -tags e2e -count=1 -timeout 30m -run TestGallery ./e2e/
 
 # Photographs one page of a running server:
 #   make shot PAGE=/submissions/01M1… OUT=out.png

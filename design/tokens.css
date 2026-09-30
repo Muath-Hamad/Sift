@@ -1,73 +1,220 @@
 /* ============================================================
    Sift — tokens.css  (§4)
-   Concatenated with components.css into internal/web/static/app.css.
+   Concatenated with components.css and app-extra.css into
+   internal/web/static/app.css (`make css`).
 
-   Contrast adjustments (WCAG 4.5:1, hue kept):
-   --fg-2  #7a828c → #8f969f   spec value was 3.5:1 on --bg-2 and 4.3:1 on --bg-0;
-                                new value is 4.57:1 on --bg-2, 5.65:1 on --bg-0.
-   --sev-critical, --danger  #e5534b → #ec655d  badge text was 4.15:1 on --bg-1; now 4.82:1 (task 8.22).
-   All other --fg-* and every --lvl-* on --bg-0 pass unchanged
-   (--lvl-w on --bg-0 = 8.8:1, --lvl-e = 5.9:1, --lvl-v = 6.6:1).
-   Task 9.7 (hover and selection backgrounds, round 1's F15):
-   --fg-2 #8f969f → #9aa1aa (4.5:1 on --bg-3, the hovered panel);
-   --sev-critical, --danger #ec655d → #f07069 and --sev-low #6f8fb0 → #8aa5c2
-   (4.5:1 on --bg-2, the hovered row); --selection #2f4a6b → #1f3049 so every
-   --lvl-* and --fg-* reads on a selected row; --match #7a6a2a → #5c4e1e so
-   --fg-0 reads on a search hit. internal/web/contrast_test.go pins them.
+   Three themes (task 11.1, the redesign): light is the base on :root;
+   dark and high contrast override it under :root[data-theme]. The
+   blocking script /static/js/theme.js sets data-theme before the first
+   paint — the viewer's choice from the theme menu, or the system's
+   preference when they left it on "System" — so no page flashes the
+   wrong theme and the CSP (default-src 'self') needs no inline script.
+
+   Every text colour reaches WCAG AA 4.5:1 on each surface it is read
+   against, in every theme, and the focus ring 3:1 as a graphic;
+   internal/web/contrast_test.go reads the three blocks below and pins
+   the pairs.
    ============================================================ */
 :root {
-  /* surfaces */
-  --bg-0: #1b1d21;
-  --bg-1: #22252a;
-  --bg-2: #2a2e34;
-  --bg-3: #33383f;
-  --line-0: #2f343b;
-  --line-1: #3e444d;
+  color-scheme: light;
 
-  /* text */
-  --fg-0: #e6e8eb;
-  --fg-1: #aeb4bd;
-  --fg-2: #9aa1aa;
-  --fg-3: #545b64;
+  /* surfaces: the page, cards and tables, sunken and hovered, pressed */
+  --bg-0: #f6f7f9;
+  --bg-1: #ffffff;
+  --bg-2: #f1f3f6;
+  --bg-3: #e7eaf0;
+  --line-0: #e4e7ec;
+  --line-1: #d0d5dd;
+  --input-bg: #ffffff;
+
+  /* text: primary, secondary, quiet (still readable), decorative only */
+  --fg-0: #101828;
+  --fg-1: #344054;
+  --fg-2: #556070;
+  --fg-3: #98a2b3;
+
+  /* the one accent: links, the primary action, what is selected */
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-fg: #3b33c4;
+  --accent-soft: #ecebff;
+  --on-accent: #ffffff;
 
   /* log levels */
-  --lvl-v: #9aa3ad;
-  --lvl-d: #7aa6d9;
-  --lvl-i: #8fbf7f;
-  --lvl-w: #d9b94a;
-  --lvl-e: #f0736e;
+  --lvl-v: #586476;
+  --lvl-d: #1d4ed8;
+  --lvl-i: #15703a;
+  --lvl-w: #96490a;
+  --lvl-e: #c21d1d;
 
-  /* severities */
-  --sev-critical: #f07069;
-  --sev-high:     #e8873a;
-  --sev-medium:   #d9b94a;
-  --sev-low:      #8aa5c2;
-  --sev-clean:    #4a5058;
+  /* severities: the text colour and the soft fill a badge sits on */
+  --sev-critical: #b42318;
+  --sev-high:     #b93815;
+  --sev-medium:   #915b04;
+  --sev-low:      #1f4fb8;
+  --sev-clean:    #157044;
+  --sev-critical-soft: #fee4e2;
+  --sev-high-soft:     #ffe8d6;
+  --sev-medium-soft:   #fdf0cc;
+  --sev-low-soft:      #e0eaff;
+  --sev-clean-soft:    #dcf5e7;
+  /* the timeline's bars: graphics, 3:1 against the canvas */
+  --bar-critical: #e5484d;
+  --bar-high:     #f76b15;
+  --bar-medium:   #e2a336;
+  --bar-low:      #5b8def;
+  --bar-clean:    #a3adbb;
 
   /* functional */
-  --focus: #8fb3e6;
-  --selection: #1f3049;
-  --match: #5c4e1e;
-  --match-current: #b39a3a;
-  --danger: #f07069;
-  --ok: #8fbf7f;
+  --focus: #4f46e5;
+  --selection: #e3e7ff;
+  --match: #fde68a;
+  --match-current: #f59e0b;
+  --on-match-current: #101828;
+  --danger: #c21d1d;
+  --danger-soft: #fee4e2;
+  --ok: #157044;
+  --ok-soft: #dcf5e7;
+  --row-w: rgba(245, 158, 11, .07);
+  --row-e: rgba(220, 38, 38, .07);
+  --scrim: rgba(16, 24, 40, .45);
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 1px rgba(16, 24, 40, .03);
+  --shadow-2: 0 4px 12px rgba(16, 24, 40, .08), 0 1px 3px rgba(16, 24, 40, .06);
+  --shadow-3: 0 24px 48px -12px rgba(16, 24, 40, .25);
 
   /* type */
-  --font-ui:   system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
-  --t-xs: 11px/16px;
-  --t-sm: 12.5px/18px;
+  --font-ui:   -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --t-xs: 11.5px/16px;
+  --t-sm: 13px/18px;
   --t-md: 14px/20px;
-  --t-lg: 16px/22px;
-  --t-xl: 20px/26px;
+  --t-lg: 16px/24px;
+  --t-xl: 19px/26px;
+  --t-2xl: 24px/32px;
   --t-log: 12.5px/20px;
 
-  /* space, radius, misc */
+  /* space, radius, sizes */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
-  --r-1: 3px;
-  --r-2: 6px;
-  --nav-h: 44px;
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: 14px;
+  --r-pill: 999px;
+  --ctl-h: 32px;
+  --ctl-h-sm: 26px;
+  --nav-h: 56px;
   --filter-h: 40px;
   --gutter-w: 64px;
-  --z-drawer: 20; --z-tooltip: 30; --z-overlay: 40;
+  --z-drawer: 20; --z-tooltip: 30; --z-overlay: 40; --z-palette: 50; --z-toast: 60;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-0: #0c0e12;
+  --bg-1: #13161b;
+  --bg-2: #1a1e25;
+  --bg-3: #242933;
+  --line-0: #232832;
+  --line-1: #333a46;
+  --input-bg: #0f1216;
+  --fg-0: #e9ecf1;
+  --fg-1: #b8bfca;
+  --fg-2: #949dab;
+  --fg-3: #5d6573;
+  --accent: #5b54e8;
+  --accent-hover: #6c66f0;
+  --accent-fg: #a9a4ff;
+  --accent-soft: #221f4d;
+  --on-accent: #ffffff;
+  --lvl-v: #9ea7b5;
+  --lvl-d: #7fb2ff;
+  --lvl-i: #6fd497;
+  --lvl-w: #f3c95b;
+  --lvl-e: #ff8b85;
+  --sev-critical: #ff8b85;
+  --sev-high:     #ffab70;
+  --sev-medium:   #f3c95b;
+  --sev-low:      #8cb4ff;
+  --sev-clean:    #6fd497;
+  --sev-critical-soft: #3a1a1a;
+  --sev-high-soft:     #3a2416;
+  --sev-medium-soft:   #352c12;
+  --sev-low-soft:      #18284a;
+  --sev-clean-soft:    #13301f;
+  --bar-critical: #f2555a;
+  --bar-high:     #f5823b;
+  --bar-medium:   #e7b64b;
+  --bar-low:      #6a9bf4;
+  --bar-clean:    #4b5563;
+  --focus: #8f89ff;
+  --selection: #1f2a4d;
+  --match: #4d3f10;
+  --match-current: #f3c95b;
+  --on-match-current: #101828;
+  --danger: #ff8b85;
+  --danger-soft: #3a1a1a;
+  --ok: #6fd497;
+  --ok-soft: #13301f;
+  --row-w: rgba(243, 201, 91, .06);
+  --row-e: rgba(255, 139, 133, .08);
+  --scrim: rgba(0, 0, 0, .6);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-2: 0 6px 16px rgba(0, 0, 0, .45);
+  --shadow-3: 0 24px 48px -12px rgba(0, 0, 0, .7);
+}
+
+/* high contrast: black and white with bright accents, for low vision,
+   a sunlit screen or a projector */
+:root[data-theme="contrast"] {
+  color-scheme: dark;
+  --bg-0: #000000;
+  --bg-1: #000000;
+  --bg-2: #101010;
+  --bg-3: #1c1c1c;
+  --line-0: #8a8a8a;
+  --line-1: #ffffff;
+  --input-bg: #000000;
+  --fg-0: #ffffff;
+  --fg-1: #ffffff;
+  --fg-2: #e2e2e2;
+  --fg-3: #a8a8a8;
+  --accent: #ffd400;
+  --accent-hover: #ffe24d;
+  --accent-fg: #ffd400;
+  --accent-soft: #262000;
+  --on-accent: #000000;
+  --lvl-v: #e6e6e6;
+  --lvl-d: #8fd3ff;
+  --lvl-i: #7dffa0;
+  --lvl-w: #ffe45c;
+  --lvl-e: #ff9a9a;
+  --sev-critical: #ff9a9a;
+  --sev-high:     #ffbc80;
+  --sev-medium:   #ffe45c;
+  --sev-low:      #8fd3ff;
+  --sev-clean:    #7dffa0;
+  --sev-critical-soft: #2a0000;
+  --sev-high-soft:     #2a1400;
+  --sev-medium-soft:   #262000;
+  --sev-low-soft:      #001a2e;
+  --sev-clean-soft:    #002a10;
+  --bar-critical: #ff6b6b;
+  --bar-high:     #ffa94d;
+  --bar-medium:   #ffe45c;
+  --bar-low:      #74c0fc;
+  --bar-clean:    #bdbdbd;
+  --focus: #ffd400;
+  --selection: #0d3380;
+  --match: #5c4d00;
+  --match-current: #ffd400;
+  --on-match-current: #000000;
+  --danger: #ff9a9a;
+  --danger-soft: #2a0000;
+  --ok: #7dffa0;
+  --ok-soft: #002a10;
+  --row-w: rgba(255, 228, 92, .12);
+  --row-e: rgba(255, 154, 154, .14);
+  --scrim: rgba(0, 0, 0, .8);
+  --shadow-1: none;
+  --shadow-2: 0 0 0 1px #ffffff;
+  --shadow-3: 0 0 0 2px #ffffff;
 }

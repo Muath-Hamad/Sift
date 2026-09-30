@@ -3,24 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
 <title>{{.Title}} · Sift</title>
+<script src="/static/js/theme.js"></script>
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/htmx.min.js" defer></script>
+<script type="module" src="/static/js/shell.js"></script>
 {{block "head" .}}{{end}}
 </head>
 <body>
 {{template "icons"}}
 <div class="shell{{if .Fixed}} fixed{{end}}">
-<nav class="nav">
-  <a class="wordmark" href="/">Sift</a>
-  <a class="nav-item" href="/" {{if eq .Nav "submissions"}}aria-current="page"{{end}}>Submissions</a>
-  <a class="nav-item" href="/analysis" {{if eq .Nav "analysis"}}aria-current="page"{{end}}>Analysis</a>
-  {{if .Admin}}<a class="nav-item" href="/rules" {{if eq .Nav "rules"}}aria-current="page"{{end}}>Rules</a>
-  <a class="nav-item" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>{{end}}
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="/" aria-label="Sift, the submissions"><span class="logo" aria-hidden="true"><svg class="icon"><use href="#i-logo"/></svg></span><span class="wordmark">Sift</span></a>
+  <div class="nav-links">
+    <a class="nav-item" href="/" {{if eq .Nav "submissions"}}aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>Submissions</a>
+    <a class="nav-item" href="/analysis" {{if eq .Nav "analysis"}}aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Analysis</a>
+    {{if .Admin}}<a class="nav-item" href="/rules" {{if eq .Nav "rules"}}aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rules"/></svg>Rules</a>
+    <a class="nav-item" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</a>{{end}}
+  </div>
+  <button class="palette-trigger" type="button" data-palette-open aria-keyshortcuts="Control+K Meta+K"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="pt-label">Search or jump to…</span><kbd class="kbd" data-mod-key>Ctrl K</kbd></button>
   <div class="nav-end">
-    {{if not .Admin}}<a class="btn btn-quiet btn-sm" href="/login?next={{.Here}}">Sign in</a>{{end}}
-    {{if or .Admin .Viewer}}<form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="btn btn-quiet btn-sm" type="submit">Log out</button></form>{{end}}
+    {{template "theme-menu"}}
+    {{if not .Admin}}<a class="btn btn-quiet btn-sm" href="/login?next={{.Here}}"><svg class="icon" aria-hidden="true"><use href="#i-login"/></svg>Sign in</a>{{end}}
+    {{if or .Admin .Viewer}}<form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="btn btn-quiet btn-sm" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg>Log out</button></form>{{end}}
   </div>
 </nav>
 <main class="page{{if .Fixed}} fill{{end}}">

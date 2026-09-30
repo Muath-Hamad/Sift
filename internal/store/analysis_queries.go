@@ -708,3 +708,34 @@ func (d *DB) SetSignatureMuted(ctx context.Context, id int64, muted bool, note s
 	}
 	return nil
 }
+
+// FindSignatures is the command palette's search over signatures (task
+// 11.1): every word of q as a prefix of a word in the normalized text,
+// the sample or the tag, the ones in the most files first. Signatures no
+// report holds any more are left out.
+func (d *DB) FindSignatures(ctx context.Context, q string, limit int) ([]SignatureStat, error) {
+	var terms []string
+	for _, w := range strings.Fields(q) {
+		terms = append(terms, `"`+strings.ReplaceAll(w, `"`, `""`)+`"*`)
+	}
+	if len(terms) == 0 {
+		return nil, nil
+	}
+	rows, err := d.r.QueryContext(ctx, `SELECT `+sigCols+`, g.file_count, g.total_count
+		FROM signatures_fts JOIN signatures g ON g.id = signatures_fts.rowid
+		WHERE signatures_fts MATCH ? AND g.file_count > 0
+		ORDER BY g.file_count DESC, g.total_count DESC, g.id LIMIT ?`, strings.Join(terms, " "), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SignatureStat
+	for rows.Next() {
+		s, err := scanSignatureStat(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

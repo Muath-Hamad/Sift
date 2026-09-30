@@ -539,49 +539,102 @@ func LevelMask(letters string) uint8 {
 // Matcher compiles a Filter against this index's tables into a predicate.
 func (ix *Index) Matcher(f Filter) func(e EntryRec) bool { return ix.matcher(f) }
 
-// matcher compiles a Filter against this index's tables.
-func (ix *Index) matcher(f Filter) func(e EntryRec) bool {
-	var tagIDs map[uint16]bool
+// Facets are the counts the viewer's facets panel shows (task 11.1): for
+// each level, tag, thread and version, how many entries of the section
+// would show if that value were chosen with every other filter kept —
+// each dimension is counted under all the filters but its own, so a tag
+// the level filter hides counts nothing, and picking a level never makes
+// the level counts lie. Matched is the entries every filter lets through.
+type Facets struct {
+	Total    int            // entries in the section
+	Matched  int            // entries every filter lets through
+	Levels   [8]int         // by parse.Level
+	Tags     map[uint16]int // by tag id
+	Threads  map[uint32]int // by thread id
+	Versions map[uint16]int // by version id
+}
+
+// Facets counts f's section, one dimension at a time.
+func (ix *Index) Facets(f Filter) Facets {
+	out := Facets{Tags: map[uint16]int{}, Threads: map[uint32]int{}, Versions: map[uint16]int{}}
+	p := ix.parts(f)
+	for _, e := range ix.entries {
+		if !f.AllSects && parse.Section(e.Section) != f.Section {
+			continue
+		}
+		out.Total++
+		lv, tg, vr, th := p.level(e), p.tag(e), p.version(e), p.thread(e)
+		if tg && vr && th {
+			out.Levels[e.Level&7]++
+		}
+		if lv && vr && th {
+			out.Tags[e.TagID]++
+		}
+		if lv && tg && vr {
+			out.Threads[e.ThreadID]++
+		}
+		if lv && tg && th {
+			out.Versions[e.VersionID]++
+		}
+		if lv && tg && vr && th {
+			out.Matched++
+		}
+	}
+	return out
+}
+
+// filterParts is a Filter resolved against the index's interned names,
+// one test per dimension; matcher and Facets share it.
+type filterParts struct {
+	f          Filter
+	tagIDs     map[uint16]bool
+	versionID  int
+	hasVersion bool
+	threadID   uint32
+	hasThread  bool
+}
+
+func (ix *Index) parts(f Filter) filterParts {
+	p := filterParts{f: f, versionID: -1, hasVersion: f.Version != "", hasThread: f.Thread != ""}
 	if len(f.Tags) > 0 {
-		tagIDs = map[uint16]bool{}
+		p.tagIDs = map[uint16]bool{}
 		for id, t := range ix.tags {
 			if f.Tags[t] {
-				tagIDs[uint16(id)] = true
+				p.tagIDs[uint16(id)] = true
 			}
 		}
 	}
-	versionID, hasVersion := -1, f.Version != ""
-	if hasVersion {
+	if p.hasVersion {
 		for id, v := range ix.versions {
 			if v == f.Version {
-				versionID = id
+				p.versionID = id
 			}
 		}
 	}
-	thread, hasThread := uint32(0), f.Thread != ""
-	if hasThread {
-		thread = threadID(f.Section, f.Thread)
+	if p.hasThread {
+		p.threadID = threadID(f.Section, f.Thread)
 	}
+	return p
+}
+
+// markers and continuation-only entries follow the "all levels" rule
+func (p filterParts) level(e EntryRec) bool {
+	return p.f.Levels == 0 || e.Level > uint8(parse.LevelE) || p.f.Levels&(1<<e.Level) != 0
+}
+func (p filterParts) tag(e EntryRec) bool { return p.tagIDs == nil || p.tagIDs[e.TagID] }
+func (p filterParts) version(e EntryRec) bool {
+	return !p.hasVersion || int(e.VersionID) == p.versionID
+}
+func (p filterParts) thread(e EntryRec) bool { return !p.hasThread || e.ThreadID == p.threadID }
+
+// matcher compiles a Filter against this index's tables.
+func (ix *Index) matcher(f Filter) func(e EntryRec) bool {
+	p := ix.parts(f)
 	return func(e EntryRec) bool {
 		if !f.AllSects && parse.Section(e.Section) != f.Section {
 			return false
 		}
-		// markers and continuation-only entries always show unless a level
-		// filter is active and hides everything else in their neighbourhood;
-		// they follow the "all levels" rule
-		if f.Levels != 0 && e.Level <= uint8(parse.LevelE) && f.Levels&(1<<e.Level) == 0 {
-			return false
-		}
-		if tagIDs != nil && !tagIDs[e.TagID] {
-			return false
-		}
-		if hasVersion && int(e.VersionID) != versionID {
-			return false
-		}
-		if hasThread && e.ThreadID != thread {
-			return false
-		}
-		return true
+		return p.level(e) && p.tag(e) && p.version(e) && p.thread(e)
 	}
 }
 

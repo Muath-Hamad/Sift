@@ -121,6 +121,59 @@ func (f *filterView) link(path string, kv ...string) string {
 	return path + "?" + q.Encode()
 }
 
+// Chips lists the filters that narrow the page (task 11.1), each with the
+// link that drops it; the range shows when it is not the default.
+func (f *filterView) Chips() []filterChip {
+	var out []filterChip
+	add := func(label, value string, keys ...string) {
+		kv := make([]string, 0, 2*len(keys))
+		for _, k := range keys {
+			kv = append(kv, k, "")
+		}
+		out = append(out, filterChip{Label: label, Value: value, Href: f.link("/analysis", kv...)})
+	}
+	if f.From != "" || f.To != "" {
+		v := f.From + " – " + f.To
+		if f.From == "" {
+			v = "until " + f.To
+		} else if f.To == "" {
+			v = "from " + f.From
+		}
+		add("Dates", v, "from", "to", "range")
+	} else if f.Range != "" && f.Range != defaultRange {
+		for _, rg := range ranges {
+			if rg.Key == f.Range {
+				add("Range", rg.Label, "range")
+			}
+		}
+	}
+	switch f.Platform {
+	case "android":
+		add("Platform", "Android", "platform")
+	case "ios":
+		add("Platform", "iOS", "platform")
+	}
+	if f.Version != "" {
+		add("Version", f.Version, "version")
+	}
+	if f.OS != "" {
+		add("OS", f.OS, "os")
+	}
+	if f.Device != "" {
+		label := f.Device
+		for _, d := range f.Options.Devices {
+			if d.Model == f.Device {
+				label = d.Label
+			}
+		}
+		add("Device", label, "device")
+	}
+	if f.ShowMuted {
+		add("Muted", "shown", "show_muted")
+	}
+	return out
+}
+
 // Analysis is the "back to the list" link the signature page needs.
 func (f *filterView) Analysis() string { return f.link("/analysis") }
 

@@ -590,6 +590,19 @@ The owner's next batch (2026-09-29): the shapes the real Android oracle shows an
 ### 10.7 The app name in the report header is a setting (SIF-121)
 - [x] `SIFT_APP_NAME`, default `Signal`: in the header on both platforms, the README's Environment table with a how-to under it, `.env.example`, docs/02 and the Settings page.
 
+## Phase 11 — the redesign
+
+The owner's request (2026-09-30): redesign the whole UI — new, easy to control and to filter, usable by anyone in any situation, not a stock look; features found on the way are welcome; every view shown as a screenshot before the merge. The design spec's §0 is the new direction.
+
+### 11.1 Redesign the whole UI: easier to control, easier to filter (SIF-123)
+- [x] Three themes — Light, Dark, High contrast, or the system's — picked from the app bar, kept in the browser and applied before the first paint; every text colour passes 4.5:1 in each (`TestTokensMeetContrast`, per theme).
+- [x] A command palette on every page (Ctrl+K, ⌘K, or the bar's "Search or jump to…"): the pages, the common actions, the themes, and as you type the reports and signatures that match (`GET /api/search`).
+- [x] A facets panel beside the log: every level, tag, thread and version with how many entries choosing it would show — each dimension counted under every filter but its own (`GET /api/submissions/{id}/facets`); a click filters as the toolbar would, Clear resets, the panel remembers being hidden.
+- [x] "Filtered by" chips above the list and the analysis page, one per filter with the link that drops it, and Clear all; the pill of a set filter is highlighted; a date window is named in the viewer's zone.
+- [x] A shorter report header — crash, error and exception chips and the worst severity, the facts on one wrapping line — so the log keeps the screen; Copy link copies the view with its filters; the rescan warning sits under its button.
+- [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
+- [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
+
 ---
 
 ## Later (not in v1 — do not start)

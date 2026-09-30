@@ -216,3 +216,33 @@ func escapeLike(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	return r.Replace(s)
 }
+
+// FindSubmissions is the command palette's search over reports (task
+// 11.1): a substring of the device, the app and OS versions, the file
+// name, the message or the feedback reason, or the whole id; newest first.
+func (d *DB) FindSubmissions(ctx context.Context, q string, limit int) ([]*Submission, error) {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return nil, nil
+	}
+	like := "%" + escapeLike(q) + "%"
+	rows, err := d.r.QueryContext(ctx, `SELECT `+submissionCols+` FROM submissions
+		WHERE TRIM(COALESCE(manufacturer,'') || ' ' || COALESCE(model,'')) LIKE ?1 ESCAPE '\'
+		   OR COALESCE(app_version,'') LIKE ?1 ESCAPE '\' OR COALESCE(os_version,'') LIKE ?1 ESCAPE '\'
+		   OR original_name LIKE ?1 ESCAPE '\' OR COALESCE(user_message,'') LIKE ?1 ESCAPE '\'
+		   OR COALESCE(feedback_reason,'') LIKE ?1 ESCAPE '\' OR id = ?2
+		ORDER BY uploaded_at DESC, id DESC LIMIT ?3`, like, strings.ToUpper(q), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Submission
+	for rows.Next() {
+		s, err := scanSubmission(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

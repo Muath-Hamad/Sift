@@ -112,6 +112,8 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("POST /signatures/{id}/unmute", deps.Auth(auth.CSRF(http.HandlerFunc(s.signatureUnmute))))
 		// timeline API (3.3); /api/* answers 401, never a redirect
 		s.mux.Handle("GET /api/timeline", deps.Auth(timed("api timeline", s.apiTimeline)))
+		// the command palette's search (11.1)
+		s.mux.Handle("GET /api/search", deps.Auth(timed("api find", s.apiFind)))
 	} else {
 		s.mux.Handle("GET /analysis", deps.Auth(s.page("analysis")))
 	}
@@ -157,6 +159,8 @@ func New(deps Deps) (*Server, error) {
 			s.mux.Handle("GET /api/submissions/{id}/lines", deps.Auth(timed("api lines", s.apiLines)))
 			s.mux.Handle("GET /api/submissions/{id}/search", deps.Auth(timed("api search", s.apiSearch)))
 			s.mux.Handle("GET /api/submissions/{id}/related", deps.Auth(timed("api related", s.apiRelated)))
+			// the viewer's facets panel (11.1)
+			s.mux.Handle("GET /api/submissions/{id}/facets", deps.Auth(timed("api facets", s.apiFacets)))
 			s.mux.Handle("GET /api/threads/{id}", deps.Auth(timed("api threads", s.apiThreads)))
 			// rescan (5.4): analysis only, on the worker pool
 			s.mux.Handle("POST /submissions/{id}/rescan", deps.Auth(auth.CSRF(http.HandlerFunc(s.rescan))))
@@ -319,7 +323,7 @@ func (s *Server) parseTemplates() error {
 		}
 		s.pages[name] = t
 	}
-	login, err := base().ParseFS(templatesFS, "templates/login.html")
+	login, err := base().ParseFS(templatesFS, "templates/login.html", "templates/icons.html")
 	if err != nil {
 		return err
 	}
