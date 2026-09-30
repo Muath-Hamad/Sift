@@ -103,7 +103,7 @@ func TestSubmissionPageRenders(t *testing.T) {
 		`<div class="shell fixed">`,
 		`Oct 5 2021 13:10:04 – 13:19:40 (UTC−4)`,
 		`data-tab="log"`, `data-tab="logcat"`, `data-tab="events"`, `data-tab="sections"`, `data-tab="jobs"`, `data-tab="metrics"`,
-		`Events <span class="count">2</span>`,       // dismissed one is not counted
+		`Events <span class="count">2</span>`, // dismissed one is not counted
 		`Sections <span class="count">6</span>`,
 		`Jobs <span class="count">1</span>`,
 		`Metrics <span class="count">1</span>`,

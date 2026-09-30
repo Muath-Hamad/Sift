@@ -237,3 +237,13 @@
 {{/* 8.7: a rescan deletes and rewrites a submission's events (DECISIONS
 2026-09-02, 2026-09-19), so every trigger says what it costs. */}}
 {{define "rescan-warning"}}<p class="small muted rescan-warning" data-rescan-warning>Rescanning re-creates events: dismissals and their notes are cleared. Mutes stay.</p>{{end}}
+
+{{/* The Device tab's body (task 11.3): what the log says about the phone
+     and the app build, a card per group. */}}
+{{define "device-facts"}}<div class="device" id="device-facts" data-fragment="device-facts">
+{{if .Error}}<div class="notice notice-error" role="alert">{{.Error}}</div>
+{{else if not .Groups}}<div class="empty">This log says nothing about the device that wrote it.</div>
+{{else}}{{range .Groups}}<section class="device-group" aria-label="{{.Title}}"><h2 class="card-title">{{.Title}}</h2>
+  <dl class="facts">{{range .Rows}}<div class="fact{{if .Warn}} warn{{end}}"><dt>{{.Label}}</dt><dd><span class="fv">{{.Value}}</span>{{with .Note}}<span class="fnote">{{.}}</span>{{end}}</dd></div>{{end}}</dl>
+</section>{{end}}{{end}}
+</div>{{end}}

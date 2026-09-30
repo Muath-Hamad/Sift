@@ -112,10 +112,11 @@ func TestUploadIOSMock(t *testing.T) {
 		t.Errorf("the header card shows %d user messages, want 1", n)
 	}
 
-	// no Logcat, Jobs or Metrics tab: the platform produces none of that (4.1, 4.5)
+	// no Logcat, Jobs or Metrics tab: the platform produces none of that
+	// (4.1, 4.5); the Device tab reads what the log says about the phone (11.3)
 	tabs := []string{}
 	s.jsonEval(t, `[...document.querySelectorAll("#tabs [role=tab]")].map(b => b.dataset.tab)`, &tabs)
-	want := []string{"log", "events", "sections"}
+	want := []string{"log", "events", "sections", "device"}
 	if strings.Join(tabs, ",") != strings.Join(want, ",") {
 		t.Errorf("tabs = %v, want %v", tabs, want)
 	}

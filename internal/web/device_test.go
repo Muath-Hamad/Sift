@@ -1,0 +1,86 @@
+package web
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestDeviceTab is task 11.3 in the web: an iOS report has a Device tab
+// that fetches its body the first time it shows (or has it at once when
+// the link opens on it); an Android report has none; the body reads the
+// stored log and says so when it cannot.
+func TestDeviceTab(t *testing.T) {
+	s, c := newPipelineServer(t)
+	android := uploadMock(t, s, c)
+	ios := uploadFile(t, s, c, iosMockZipPath)
+
+	page := readBody(do(t, s, "GET", "/submissions/"+ios, opts{cookie: c}))
+	for _, want := range []string{
+		`<button role="tab" type="button" id="tab-device" aria-controls="panel-device" data-tab="device" aria-selected="false">Device</button>`,
+		`<div class="tabpanel scroll" role="tabpanel" id="panel-device" aria-labelledby="tab-device" data-panel="device" hidden>`,
+		`hx-get="/submissions/` + ios + `/device" hx-trigger="intersect once"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the iOS report lacks %s", want)
+		}
+	}
+	if page := readBody(do(t, s, "GET", "/submissions/"+android, opts{cookie: c})); strings.Contains(page, "tab-device") {
+		t.Error("an Android report has a Device tab")
+	}
+
+	body := readBody(do(t, s, "GET", "/submissions/"+ios+"/device", opts{cookie: c}))
+	for _, want := range []string{
+		`<section class="device-group" aria-label="Phone"><h2 class="card-title">Phone</h2>`,
+		`<dt>Model</dt><dd><span class="fv">iPhone 17 Pro</span><span class="fnote">iPhone18,1 · board V53AP</span></dd>`,
+		`<dt>iOS</dt><dd><span class="fv">26.6.1</span><span class="fnote">build 23G83</span></dd>`,
+		`<div class="fact"><dt>Jailbreak check</dt><dd><span class="fv">Passed</span>`,
+		`<dt>Version</dt><dd><span class="fv">5.21.27</span><span class="fnote">build 2</span></dd>`,
+		`<dt>Database</dt><dd><span class="fv">33.4 MB</span>`,
+		`<dt>Memory while processing messages</dt><dd><span class="fv">up to 56.9 MB</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the device body lacks %s", want)
+		}
+	}
+
+	// a link straight to the tab carries the body in the page
+	direct := readBody(do(t, s, "GET", "/submissions/"+ios+"?tab=device", opts{cookie: c}))
+	if !strings.Contains(direct, `data-panel="device">`) || !strings.Contains(direct, "iPhone 17 Pro") || strings.Contains(direct, `hx-trigger="intersect once"`) {
+		t.Error("?tab=device does not open on the Device tab with its facts")
+	}
+	if direct := readBody(do(t, s, "GET", "/submissions/"+android+"?tab=device", opts{cookie: c})); !strings.Contains(direct, `data-tab="log" aria-selected="true"`) {
+		t.Error("?tab=device on an Android report does not fall back to the log")
+	}
+
+	for _, id := range []string{android, "01ARZ3NDEKTSV4RRFFQ69G5FAX"} {
+		if res := do(t, s, "GET", "/submissions/"+id+"/device", opts{cookie: c}); res.StatusCode != 404 {
+			t.Errorf("device body of %s = %d, want 404", id, res.StatusCode)
+		}
+	}
+
+	// the log gone from disk: a sentence, not a blank tab
+	dir, err := s.deps.Files.SubmissionDir(ios)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "log.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if body := readBody(do(t, s, "GET", "/submissions/"+ios+"/device", opts{cookie: c})); !strings.Contains(body, `<div class="notice notice-error" role="alert">The log file is missing from disk.</div>`) {
+		t.Errorf("a missing log reads: %s", body)
+	}
+}
+
+// TestDeviceFactsFragmentStates: the words for a log that says nothing.
+func TestDeviceFactsFragmentStates(t *testing.T) {
+	s := newTestServer(t)
+	var b strings.Builder
+	if err := s.fragments.ExecuteTemplate(&b, "device-facts", deviceView{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "This log says nothing about the device that wrote it.") {
+		t.Errorf("empty facts read: %s", b.String())
+	}
+}

@@ -151,6 +151,9 @@ func TestGallery(t *testing.T) {
 
 		g.report(ios)
 		g.snap(p+"16-report-ios", false)
+		// what the log says about the phone (11.3)
+		g.page("/submissions/"+ios+"?tab=device", "#device-facts .fact")
+		g.snap(p+"16b-report-ios-device", false)
 
 		g.page("/analysis?range=all", "#analysis-filters")
 		g.snap(p+"17-analysis", true)

@@ -67,6 +67,7 @@
   {{if .HasLogcat}}<button role="tab" type="button" id="tab-logcat" aria-controls="panel-log" data-tab="logcat" aria-selected="{{if eq .Tab "logcat"}}true{{else}}false{{end}}" title="Android's own system log for the same minutes, with other apps' lines">Logcat</button>{{end}}
   <button role="tab" type="button" id="events-tab-button" aria-controls="panel-events" data-tab="events" aria-selected="{{if eq .Tab "events"}}true{{else}}false{{end}}">Events <span class="count">{{.EventsTab.DefaultCount}}</span></button>
   <button role="tab" type="button" id="tab-sections" aria-controls="panel-sections" data-tab="sections" aria-selected="{{if eq .Tab "sections"}}true{{else}}false{{end}}">Sections <span class="count">{{len .Sections}}</span></button>
+  {{if .HasDevice}}<button role="tab" type="button" id="tab-device" aria-controls="panel-device" data-tab="device" aria-selected="{{if eq .Tab "device"}}true{{else}}false{{end}}">Device</button>{{end}}
   {{if .HasJobs}}<button role="tab" type="button" id="tab-jobs" aria-controls="panel-jobs" data-tab="jobs" aria-selected="{{if eq .Tab "jobs"}}true{{else}}false{{end}}">Jobs <span class="count">{{len .Jobs}}</span></button>{{end}}
   {{if .HasMetrics}}<button role="tab" type="button" id="tab-metrics" aria-controls="panel-metrics" data-tab="metrics" aria-selected="{{if eq .Tab "metrics"}}true{{else}}false{{end}}">Metrics <span class="count">{{.MetricEvents}}</span></button>{{end}}
 </div>
@@ -146,6 +147,10 @@
   </div>
 </div>
 
+{{if .HasDevice}}<div class="tabpanel scroll" role="tabpanel" id="panel-device" aria-labelledby="tab-device" data-panel="device"{{if ne .Tab "device"}} hidden{{end}}>
+  <p class="tab-intro">What the log says about the phone and the app build that wrote it: the model, iOS, the locale, the app's versions, the jailbreak check, storage and memory.</p>
+  {{if .Device}}{{template "device-facts" .Device}}{{else}}<div id="device-facts" hx-get="/submissions/{{$s.ID}}/device" hx-trigger="intersect once" hx-swap="outerHTML"><p class="muted">Reading the log…</p></div>{{end}}
+</div>{{end}}
 {{if .HasJobs}}<div class="tabpanel scroll" role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
   <p class="tab-intro">The background jobs the app had waiting when the report was made — sending, downloading, syncing — with what each was waiting for and how often it had tried. Click an id to see every line that names it.</p>
   {{if .Jobs}}

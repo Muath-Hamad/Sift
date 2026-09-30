@@ -28,6 +28,10 @@ type submissionPage struct {
 	// LOCAL METRICS sections; iOS has neither (task 4.5).
 	HasJobs    bool
 	HasMetrics bool
+	// HasDevice says the platform can read device facts from the log
+	// (task 11.3, iOS); Device holds them when the page opens on that tab.
+	HasDevice bool
+	Device    *deviceView
 
 	Sections []sectionView
 	Jobs     []store.Job
@@ -64,7 +68,7 @@ type kvGroup struct {
 	Rows []store.KV
 }
 
-var validTabs = map[string]bool{"log": true, "logcat": true, "events": true, "sections": true, "jobs": true, "metrics": true}
+var validTabs = map[string]bool{"log": true, "logcat": true, "events": true, "sections": true, "jobs": true, "metrics": true, "device": true}
 
 // submission renders GET /submissions/{id}.
 func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
@@ -92,10 +96,17 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 		HasLogcat:  sub.Platform == "android" && !hasFlag(sub.Flags, "logcat_missing"),
 		HasJobs:    sub.Platform == "android",
 		HasMetrics: sub.Platform == "android",
+		HasDevice:  s.hasDevice(sub),
 		Tab:        "log",
 	}
-	if t := r.URL.Query().Get("tab"); validTabs[t] && (t != "logcat" || p.HasLogcat) && (t != "jobs" || p.HasJobs) && (t != "metrics" || p.HasMetrics) {
+	if t := r.URL.Query().Get("tab"); validTabs[t] && (t != "logcat" || p.HasLogcat) && (t != "jobs" || p.HasJobs) && (t != "metrics" || p.HasMetrics) && (t != "device" || p.HasDevice) {
 		p.Tab = t
+	}
+	if p.Tab == "device" && sub.ParseStatus == "ready" {
+		// a link straight to the tab shows it at once; otherwise the tab
+		// fetches its body the first time it shows
+		d := s.deviceFor(r.Context(), sub)
+		p.Device = &d
 	}
 
 	if sub.ParseStatus == "ready" {

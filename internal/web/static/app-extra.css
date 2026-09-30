@@ -27,6 +27,20 @@
 .tab-intro { flex: none; max-width: 900px; margin: 0 0 var(--s-3); color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
 .page-lead { color: var(--fg-2); font: var(--t-md) var(--font-ui); margin-top: calc(-1 * var(--s-2)); }
 
+/* the Device tab (task 11.3): a card per group of facts */
+.device { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--s-4); align-items: start; max-width: 1280px; }
+.device-group { background: var(--bg-1); border: 1px solid var(--line-0); border-radius: var(--r-2); box-shadow: var(--shadow-1); padding: var(--s-3) var(--s-4) var(--s-2); min-width: 0; }
+.device-group .card-title { margin-bottom: var(--s-1); }
+.facts { margin: 0; display: flex; flex-direction: column; }
+.fact { display: grid; grid-template-columns: minmax(110px, 40%) minmax(0, 1fr); gap: var(--s-3); padding: 9px 0; border-top: 1px solid var(--line-0); }
+.fact:first-child { border-top: 0; }
+.fact dt { color: var(--fg-2); font: 500 var(--t-sm) var(--font-ui); padding-top: 1px; }
+.fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 1px; }
+.fact .fv { color: var(--fg-0); font: 600 var(--t-md) var(--font-ui); }
+.fact .fnote { color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
+.fact.warn { background: var(--danger-soft); border-radius: var(--r-1); margin-inline: calc(-1 * var(--s-2)); padding-inline: var(--s-2); }
+.fact.warn .fv, .fact.warn dt { color: var(--danger); }
+
 /* a line under a table card (the jobs tab's dependencies) keeps its distance */
 .table-wrap + p.small { margin-top: var(--s-2); }
 

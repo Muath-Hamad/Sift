@@ -29,6 +29,11 @@ type Registration struct {
 	// FileBanner line. Without it a second log member rejects the upload
 	// (§5.2).
 	MultiLog bool
+
+	// Device reads what a stored log says about the device and the build
+	// that wrote it, for a report's Device tab (task 11.3). Optional:
+	// without it the platform's reports have no such tab.
+	Device func(r io.Reader) (*DeviceFacts, error)
 }
 
 // Registry is the set of known platforms. main builds one and hands it to
@@ -83,6 +88,16 @@ func (r *Registry) Detect(br *bufio.Reader) (Platform, bool) {
 		}
 	}
 	return "", false
+}
+
+// Device returns the platform's device reader, if it has one (11.3).
+func (r *Registry) Device(p Platform) (func(io.Reader) (*DeviceFacts, error), bool) {
+	for _, reg := range r.regs {
+		if reg.Platform == p && reg.Device != nil {
+			return reg.Device, true
+		}
+	}
+	return nil, false
 }
 
 // Split returns the platform's line splitter, or a fallback that shows
