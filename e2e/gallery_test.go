@@ -3,8 +3,6 @@
 package e2e
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"net/url"
 	"os"
@@ -232,37 +230,7 @@ func TestGallery(t *testing.T) {
 
 	// a wrong upload says what it was and how to upload it right (11.7)
 	g.viewport(1440, 900)
-	appZip, err := os.ReadFile(mockZip)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var packed bytes.Buffer
-	zw := zip.NewWriter(&packed)
-	for _, name := range []string{"Android_report_1.zip", "Android_report_2.zip"} {
-		w, err := zw.Create(name)
-		if err == nil {
-			_, err = w.Write(appZip)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	var wrong []string
-	for name, body := range map[string][]byte{
-		"screenshot.png":  []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"),
-		"logs.7z":         []byte("7z\xbc\xaf\x27\x1c\x00\x04"),
-		"logcat.txt":      []byte("--------- beginning of main\n10-23 13:02:28.499  6572  6572 I com.example.app: start\n"),
-		"two-reports.zip": packed.Bytes(),
-	} {
-		p := filepath.Join(t.TempDir(), name)
-		if err := os.WriteFile(p, body, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		wrong = append(wrong, p)
-	}
+	wrong := wrongUploads(t)
 	s.run(t, "choosing four wrong files",
 		chromedp.Navigate(s.URL+"/?upload=1"),
 		chromedp.WaitVisible(`form.upload`, chromedp.ByQuery),
