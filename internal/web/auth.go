@@ -16,6 +16,7 @@ import (
 
 // loginData feeds login.html. Copy is from docs/05-design-spec.md §7.1/§10.
 type loginData struct {
+	Name    string // the name this browser signed in with last (11.5)
 	Next    string
 	Notice  string // .notice-error
 	Info    string // .notice-info
@@ -35,7 +36,7 @@ func (s *Server) hint() string {
 }
 
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	d := loginData{Next: safeNext(r.URL.Query().Get("next")), Hint: s.hint()}
+	d := loginData{Next: safeNext(r.URL.Query().Get("next")), Hint: s.hint(), Name: nameCookie(r)}
 	switch r.URL.Query().Get("reason") {
 	case "expired":
 		d.Info = "Signed out after inactivity."
@@ -51,11 +52,19 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	d := loginData{Next: safeNext(r.FormValue("next")), Hint: s.hint()}
+	d := loginData{Next: safeNext(r.FormValue("next")), Hint: s.hint(), Name: r.FormValue("name")}
 
 	if blocked, left := s.limiter.Blocked(ip); blocked {
 		d.Blocked, d.Notice = true, tooManyAttempts(left)
 		s.renderLogin(w, http.StatusTooManyRequests, d)
+		return
+	}
+
+	// the name comes first: a bad one is not a wrong password
+	name, err := auth.CleanName(r.FormValue("name"))
+	if err != nil {
+		d.Notice = err.Error()
+		s.renderLogin(w, http.StatusBadRequest, d)
 		return
 	}
 
@@ -87,7 +96,7 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 	if old := auth.TokenFromRequest(r); old != "" {
 		_ = s.sessions.Delete(context.WithoutCancel(r.Context()), old)
 	}
-	token, expires, err := s.sessions.Create(r.Context(), role)
+	token, expires, err := s.sessions.CreateNamed(r.Context(), role, name)
 	if err != nil {
 		slog.Error("create session", "err", err)
 		d.Notice = "Could not start a session; try again."
@@ -95,6 +104,7 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, s.sessions.Cookie(token, expires))
+	s.setNameCookie(w, name)
 	slog.Info("login ok", "ip", ip, "role", role)
 	target := d.Next
 	if target == "" {
@@ -202,4 +212,58 @@ func clientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// nameCookieName keeps the name a browser last signed in with, so the
+// sign-in form can offer it again (11.5). It is not a credential.
+const nameCookieName = "sift_name"
+
+func nameCookie(r *http.Request) string {
+	c, err := r.Cookie(nameCookieName)
+	if err != nil {
+		return ""
+	}
+	v, err := url.QueryUnescape(c.Value)
+	if err != nil {
+		return ""
+	}
+	name, err := auth.CleanName(v)
+	if err != nil {
+		return ""
+	}
+	return name
+}
+
+func (s *Server) setNameCookie(w http.ResponseWriter, name string) {
+	c := &http.Cookie{Name: nameCookieName, Value: url.QueryEscape(name), Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.deps.Config.CookieSecure, MaxAge: 365 * 24 * 3600}
+	if name == "" {
+		c.MaxAge = -1
+	}
+	http.SetCookie(w, c)
+}
+
+// sessionName answers POST /session/name (task 11.5): the session takes
+// the name, the browser keeps it for the next sign-in, and the reader
+// goes back to where they were.
+func (s *Server) sessionName(w http.ResponseWriter, r *http.Request) {
+	name, err := auth.CleanName(r.FormValue("name"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := s.sessions.SetName(r.Context(), auth.TokenFromContext(r.Context()), name); err != nil {
+		s.fail(w, "Could not keep the name.", err)
+		return
+	}
+	s.setNameCookie(w, name)
+	next := safeNext(r.FormValue("next"))
+	if next == "" {
+		next = "/"
+	}
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Refresh", "true")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }

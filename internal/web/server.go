@@ -94,6 +94,8 @@ func New(deps Deps) (*Server, error) {
 		s.mux.HandleFunc("GET /login", s.loginPage)
 		s.mux.HandleFunc("POST /login", s.loginPost)
 		s.mux.HandleFunc("POST /logout", s.logout)
+		// a session's name (11.5); a viewer's session may set its own
+		s.mux.Handle("POST "+auth.NamePath, deps.Auth(auth.CSRF(http.HandlerFunc(s.sessionName))))
 	}
 
 	// Pages. Each is an empty shell until its phase-3+ task fills it.
@@ -141,6 +143,8 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("GET /submissions/{id}/status", deps.Auth(http.HandlerFunc(s.submissionStatus)))
 		s.mux.Handle("GET /submissions/{id}/download", deps.Auth(http.HandlerFunc(s.submissionDownload)))
 		s.mux.Handle("GET /submissions/{id}/delete-confirm", deps.Auth(http.HandlerFunc(s.submissionDeleteConfirm)))
+		// who has reviewed a report (11.5): the admin's write
+		s.mux.Handle("POST /submissions/{id}/review", deps.Auth(auth.CSRF(http.HandlerFunc(s.reviewPost))))
 		s.mux.Handle("DELETE /submissions/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.submissionDelete))))
 
 		// events tab, dismiss (5.6)
@@ -244,17 +248,18 @@ func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int, s
 	admin, viewer, token := auth.IsAdmin(r.Context()), auth.IsViewer(r.Context()), auth.TokenFromContext(r.Context())
 	// the catch-all runs outside the session middleware; read the cookie
 	// here so the nav is the one the person normally sees
+	name := auth.NameOf(r.Context())
 	if s.sessions != nil && auth.RoleFromContext(r.Context()) == "" {
 		if t := auth.TokenFromRequest(r); t != "" {
-			if role, err := s.sessions.Role(r.Context(), t); err == nil && role != "" {
-				admin, viewer, token = role == auth.RoleAdmin, role == auth.RoleViewer, t
+			if role, n, err := s.sessions.Lookup(r.Context(), t); err == nil && role != "" {
+				admin, viewer, token, name = role == auth.RoleAdmin, role == auth.RoleViewer, t, n
 			}
 		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := s.pages["error"].ExecuteTemplate(w, "layout", errorPageData{
-		pageData: pageData{Here: here(r), Title: title, Version: s.deps.Version, Admin: admin, Viewer: viewer, CSRF: auth.CSRFToken(token)},
+		pageData: pageData{Here: here(r), Title: title, Version: s.deps.Version, Admin: admin, Viewer: viewer, Name: name, CSRF: auth.CSRFToken(token)},
 		Text:     sentence,
 	}); err != nil {
 		slog.Error("render", "page", "error", "err", err)
@@ -284,6 +289,7 @@ type pageData struct {
 	Admin   bool   // the request is the admin's: write controls, Rules, Settings, Log out
 	Viewer  bool   // the request carries a viewer's session (task 1.2): Log out beside Sign in
 	Here    string // the request's path and query: where Sign in comes back to (task 9.7)
+	Name    string // the name the session carries (task 11.5), "" when unnamed
 }
 
 // here is the request's own URI, for the Sign in link's next.
@@ -360,7 +366,7 @@ func dict(kv ...any) (map[string]any, error) {
 
 func (s *Server) page(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.renderPage(w, name, pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
+		s.renderPage(w, name, pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Name: auth.NameOf(r.Context()),
 			Title:   pageTitles[name],
 			Nav:     name,
 			Version: s.deps.Version,

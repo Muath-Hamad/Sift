@@ -24,6 +24,16 @@
   </div>
   <button class="palette-trigger" type="button" data-palette-open aria-keyshortcuts="Control+K Meta+K"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="pt-label">Search or jump to…</span><kbd class="kbd" data-mod-key>Ctrl K</kbd></button>
   <div class="nav-end">
+    {{if or .Admin .Viewer}}<div class="menu name-menu" data-popover>
+      <button class="btn btn-quiet btn-sm nav-name" type="button" aria-haspopup="true" aria-expanded="false" data-menu-button title="The name shown on the reports you open and review"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="nn">{{if .Name}}{{.Name}}{{else}}Add your name{{end}}</span></button>
+      <form class="menu-pop name-pop" method="post" action="/session/name" hidden>
+        <input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Here}}">
+        <label for="session-name">Your name</label>
+        <input class="input" id="session-name" name="name" value="{{.Name}}" maxlength="40" autocomplete="name" placeholder="Shown on the reports you open and review">
+        <p class="small dim">Sift has no accounts: this name is how others know who saw a report, and who reviewed it.</p>
+        <button class="btn btn-primary btn-sm" type="submit">Save</button>
+      </form>
+    </div>{{end}}
     {{template "theme-menu"}}
     {{if not .Admin}}<a class="btn btn-quiet btn-sm" href="/login?next={{.Here}}"><svg class="icon" aria-hidden="true"><use href="#i-login"/></svg>Sign in</a>{{end}}
     {{if or .Admin .Viewer}}<form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="btn btn-quiet btn-sm" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg>Log out</button></form>{{end}}

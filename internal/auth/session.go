@@ -8,8 +8,12 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Muath-Hamad/sift/internal/store"
 )
@@ -45,6 +49,12 @@ const (
 // Create inserts a new session with the given role and returns the cookie
 // value and its expiry.
 func (s *Sessions) Create(ctx context.Context, role string) (token string, expires time.Time, err error) {
+	return s.CreateNamed(ctx, role, "")
+}
+
+// CreateNamed is Create with the name the reader gave at sign-in (task
+// 11.5), "" for none; CleanName has checked it.
+func (s *Sessions) CreateNamed(ctx context.Context, role, name string) (token string, expires time.Time, err error) {
 	if role != RoleAdmin && role != RoleViewer {
 		return "", time.Time{}, errors.New("a session must be the admin's or a viewer's")
 	}
@@ -56,8 +66,8 @@ func (s *Sessions) Create(ctx context.Context, role string) (token string, expir
 	now := s.Now()
 	expires = now.Add(s.TTL)
 	_, err = s.db.Writer().ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, created_at, expires_at, role) VALUES (?, ?, ?, ?)`,
-		hashToken(token), now.UnixMilli(), expires.UnixMilli(), role)
+		`INSERT INTO sessions (token_hash, created_at, expires_at, role, name) VALUES (?, ?, ?, ?, NULLIF(?, ''))`,
+		hashToken(token), now.UnixMilli(), expires.UnixMilli(), role, name)
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -67,17 +77,51 @@ func (s *Sessions) Create(ctx context.Context, role string) (token string, expir
 // Role returns the role of the unexpired session token names, or "" when
 // there is none.
 func (s *Sessions) Role(ctx context.Context, token string) (string, error) {
-	if token == "" {
-		return "", nil
-	}
-	var role string
-	err := s.db.Reader().QueryRowContext(ctx,
-		`SELECT role FROM sessions WHERE token_hash = ? AND expires_at > ?`,
-		hashToken(token), s.Now().UnixMilli()).Scan(&role)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
+	role, _, err := s.Lookup(ctx, token)
 	return role, err
+}
+
+// Lookup returns the role and the name of the unexpired session token
+// names, or two empty strings when there is none.
+func (s *Sessions) Lookup(ctx context.Context, token string) (role, name string, err error) {
+	if token == "" {
+		return "", "", nil
+	}
+	err = s.db.Reader().QueryRowContext(ctx,
+		`SELECT role, COALESCE(name, '') FROM sessions WHERE token_hash = ? AND expires_at > ?`,
+		hashToken(token), s.Now().UnixMilli()).Scan(&role, &name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return role, name, err
+}
+
+// SetName gives the session the name its reader chose (11.5); "" takes it
+// away. CleanName has checked it.
+func (s *Sessions) SetName(ctx context.Context, token, name string) error {
+	if token == "" {
+		return errors.New("there is no session to name")
+	}
+	_, err := s.db.Writer().ExecContext(ctx, `UPDATE sessions SET name = NULLIF(?, '') WHERE token_hash = ?`, name, hashToken(token))
+	return err
+}
+
+// MaxName is the longest name a session carries, in characters.
+const MaxName = 40
+
+// CleanName is the name as Sift keeps it: spaces trimmed and folded, no
+// control characters, at most MaxName characters. The error is a sentence.
+func CleanName(s string) (string, error) {
+	s = strings.Join(strings.Fields(s), " ")
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			return "", errors.New("A name cannot hold control characters.")
+		}
+	}
+	if utf8.RuneCountInString(s) > MaxName {
+		return "", fmt.Errorf("A name is at most %d characters.", MaxName)
+	}
+	return s, nil
 }
 
 // Valid reports whether token names an unexpired session of either role.

@@ -445,7 +445,7 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
 	db := s.deps.DB
 
 	p := analysisPage{
-		pageData: pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
+		pageData: pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Name: auth.NameOf(r.Context()),
 			Title:   "Analysis",
 			Nav:     "analysis",
 			Version: s.deps.Version,
@@ -636,7 +636,7 @@ func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := signaturePage{
-		pageData: pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
+		pageData: pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Name: auth.NameOf(r.Context()),
 			Title:   sigName(*st),
 			Nav:     "analysis",
 			Version: s.deps.Version,

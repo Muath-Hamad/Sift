@@ -51,6 +51,41 @@
 .facet-hidden .fn { font: 500 var(--t-xs) var(--font-mono); color: var(--fg-2); }
 .viewer-toolbar > .notice .btn { margin-left: var(--s-2); }
 
+/* who has seen and reviewed a report (task 11.5) */
+.review-box { margin-left: auto; align-self: flex-start; position: relative; }
+.review-box + .collapse { margin-left: 0; }
+.review-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-1); background: var(--bg-1); color: var(--fg-1); font: 500 var(--t-sm) var(--font-ui); cursor: pointer; white-space: nowrap; }
+.review-pill:hover { border-color: var(--fg-3); color: var(--fg-0); }
+.review-pill .icon { width: 15px; height: 15px; }
+.review-pill .rp-seen { color: var(--fg-2); }
+.review-pill.review-reviewed { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.review-pill.review-reviewing { background: var(--accent-soft); border-color: transparent; color: var(--accent-fg); }
+.review-pill.review-reviewed .rp-seen, .review-pill.review-reviewing .rp-seen { color: inherit; opacity: .8; }
+.review-pop { width: min(360px, calc(100vw - 32px)); padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); }
+.rv-state { font: var(--t-md) var(--font-ui); color: var(--fg-0); }
+.rv-note { margin: 0; padding: 6px 10px; border-left: 3px solid var(--line-1); background: var(--bg-2); border-radius: var(--r-1); color: var(--fg-1); font: var(--t-sm) var(--font-ui); }
+.rv-form { display: flex; flex-direction: column; gap: var(--s-2); }
+.rv-field { display: flex; flex-direction: column; gap: 4px; font: 500 var(--t-sm) var(--font-ui); color: var(--fg-1); }
+.rv-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.rv-seen { border-top: 1px solid var(--line-0); padding-top: var(--s-2); }
+.rv-seen h3 { font: 600 var(--t-xs) var(--font-ui); color: var(--fg-2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.rv-seen ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rv-seen li { display: flex; justify-content: space-between; gap: var(--s-3); font: var(--t-sm) var(--font-ui); }
+.rv-seen .rv-who { color: var(--fg-0); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-seen time { color: var(--fg-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.review-box > .notice { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: max-content; max-width: 320px; }
+.review-tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--r-pill); font: 600 var(--t-xs) var(--font-ui); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.review-tag .icon { width: 13px; height: 13px; flex: none; }
+.review-tag.review-reviewed { background: var(--ok-soft); color: var(--ok); }
+.review-tag.review-reviewing { background: var(--accent-soft); color: var(--accent-fg); }
+.name-menu { position: relative; }
+.nav-name { max-width: 180px; }
+.nav-name .nn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-pop { width: 280px; padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
+.name-pop label { font: 500 var(--t-sm) var(--font-ui); color: var(--fg-1); }
+.name-pop .btn { align-self: flex-start; }
+@media (max-width: 640px) { .nav-name .nn { display: none; } .review-box { margin-left: 0; } }
+
 /* the Device tab (task 11.3): a card per group of facts */
 .device { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--s-4); align-items: start; max-width: 1280px; }
 .device-group { background: var(--bg-1); border: 1px solid var(--line-0); border-radius: var(--r-2); box-shadow: var(--shadow-1); padding: var(--s-3) var(--s-4) var(--s-2); min-width: 0; }
@@ -312,8 +347,10 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-2); background: 
   .subs tr[data-id] > td:nth-child(9):has(.badge-status-ready) { display: none; }
   .subs tr[data-id] > td:nth-child(10) { order: 3; }
   .subs tr[data-id] > td:nth-child(10):empty { display: none; }
-  .subs tr[data-id] > td:nth-child(11) { order: 4; }
-  .subs tr[data-id] > td:nth-child(11) .btn { opacity: 1; }
+  .subs tr[data-id] > td:nth-child(11) { order: 3; }
+  .subs tr[data-id] > td:nth-child(11):empty { display: none; }
+  .subs tr[data-id] > td:nth-child(12) { order: 4; }
+  .subs tr[data-id] > td:nth-child(12) .btn { opacity: 1; }
   .subs tr[data-id] > td:nth-child(1), .subs tr[data-id] > td:nth-child(3), .subs tr[data-id] > td:nth-child(4) { order: 6; color: var(--fg-2); font-size: 12.5px; }
   .subs tr[data-id] > td:nth-child(3) { order: 7; }
   .subs tr[data-id] > td:nth-child(4) { order: 8; }

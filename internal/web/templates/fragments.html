@@ -27,7 +27,7 @@
      has its Upload button, so the empty state is only the sentence (8.22) */}}
 {{with .Filter.Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong{{if or .From .To}} data-local-window data-from="{{.From}}" data-to="{{.To}}"{{end}}>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="/">Clear all</a></div>{{end}}
 {{if not .List.Rows}}{{if .Any}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-filter"/></svg></span><p class="empty-title">No submissions match these filters.</p><p class="empty-text">Remove a filter above, or clear them all to see every report.</p><a class="btn" href="/">Clear filters</a></div>{{else}}{{if .Manage}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span><p class="empty-title">No reports yet. Drop a zip to get started.</p><p class="empty-text">Upload the zip the app's “Submit debug log” or “Share debug log” produces; Sift reads it, finds the problems and keeps it here.</p></div>{{else}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span><p class="empty-title">No reports yet.</p><p class="empty-text">Reports appear here once the admin uploads them.</p></div>{{end}}{{end}}{{else}}
-<div class="table-wrap"><table class="table subs"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
+<div class="table-wrap"><table class="table subs"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th>Review</th><th class="row-actions"></th></tr></thead>
 <tbody>
 {{range .List.Rows}}{{$failed := eq .ParseStatus "failed"}}{{$pending := or (eq .ParseStatus "queued") (eq .ParseStatus "parsing")}}<tr data-id="{{.ID}}" data-href="/submissions/{{.ID}}"{{if .WorstSeverity}} data-sev="{{.WorstSeverity}}"{{end}}>
   <td class="mono"><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
@@ -40,16 +40,17 @@
   <td class="num{{if not .ExceptionCount}} dim{{end}}">{{.ExceptionCount}}</td>
   <td><span class="badge badge-status-{{.ParseStatus}}">{{if $pending}}<i class="spinner"></i>{{end}}{{.ParseStatus}}</span></td>
   <td>{{if eq .ParseStatus "ready"}}<span class="badge badge-sev-{{if .WorstSeverity}}{{.WorstSeverity}}{{else}}clean{{end}}">{{if .WorstSeverity}}{{.WorstSeverity}}{{else}}clean{{end}}</span>{{end}}</td>
+  <td class="review-cell">{{with .Review}}<span class="review-tag review-{{.State}}" title="{{if eq .State "reviewed"}}Reviewed{{else}}In review{{end}} by {{.Name}}"><svg class="icon" aria-hidden="true"><use href="#i-{{if eq .State "reviewed"}}review{{else}}review-open{{end}}"/></svg>{{.Name}}</span>{{end}}</td>
   <td class="row-actions">{{if $.Manage}}<button class="btn btn-quiet btn-sm btn-icon" type="button" aria-label="Delete" hx-get="/submissions/{{.ID}}/delete-confirm?from=list" hx-target="closest tr" hx-swap="afterend"><svg class="icon"><use href="#i-trash"/></svg></button>{{end}}</td>
 </tr>
-{{if $failed}}<tr class="sub wide"><td colspan="11"><div class="notice notice-error">{{if .ParseError}}{{.ParseError}}{{else}}Parsing failed.{{end}}{{if $.Manage}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/submissions/{{.ID}}/retry?from=list" hx-swap="none">Retry</button></span>{{end}}</div></td></tr>
-{{else if .UserMessage}}<tr class="sub"><td colspan="11"><span class="msg-line">“{{.UserMessage}}”</span></td></tr>{{end}}
+{{if $failed}}<tr class="sub wide"><td colspan="12"><div class="notice notice-error">{{if .ParseError}}{{.ParseError}}{{else}}Parsing failed.{{end}}{{if $.Manage}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/submissions/{{.ID}}/retry?from=list" hx-swap="none">Retry</button></span>{{end}}</div></td></tr>
+{{else if .UserMessage}}<tr class="sub"><td colspan="12"><span class="msg-line">“{{.UserMessage}}”</span></td></tr>{{end}}
 {{end}}</tbody></table></div>
 <div class="pager">{{.List.First}}–{{.List.Last}} of {{.List.Total}}{{if .NextURL}}<a class="btn btn-quiet btn-sm" href="{{.NextURL}}" hx-get="{{.NextURL}}" hx-target="#submissions-list" hx-swap="outerHTML" hx-push-url="true">Older</a>{{end}}</div>{{end}}
 <span data-count hidden>{{.List.Total}} {{plural .List.Total "submission" "submissions"}}</span>
 </div>{{end}}
 
-{{define "delete-confirm-row"}}<tr class="sub wide" data-confirm><td colspan="11"><div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}?from=list" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-row-dismiss>Keep</button></span></div></td></tr>{{end}}
+{{define "delete-confirm-row"}}<tr class="sub wide" data-confirm><td colspan="12"><div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}?from=list" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-row-dismiss>Keep</button></span></div></td></tr>{{end}}
 {{/* events tab, dismiss (5.6) — the full-width Events tab list, with the
      dismiss and restore actions. The compact list docked beside the
      viewer is "events-panel" in submission.html. */}}
@@ -246,4 +247,36 @@
 {{else}}{{range .Groups}}<section class="device-group" aria-label="{{.Title}}"><h2 class="card-title">{{.Title}}</h2>
   <dl class="facts">{{range .Rows}}<div class="fact{{if .Warn}} warn{{end}}"><dt>{{.Label}}</dt><dd><span class="fv">{{.Value}}</span>{{with .Note}}<span class="fnote">{{.}}</span>{{end}}</dd></div>{{end}}</dl>
 </section>{{end}}{{end}}
+</div>{{end}}
+
+{{/* A report's review (task 11.5): its state as a pill in the header, and
+     behind it the note, the admin's actions and who has opened it. */}}
+{{define "review-box"}}<div class="review-box" id="review-box" data-fragment="review-box">
+  <div class="menu review-menu" data-popover>
+    <button class="review-pill review-{{if .Review}}{{.Review.State}}{{else}}new{{end}}" type="button" aria-haspopup="true" aria-expanded="false" data-menu-button title="Who has seen and reviewed this report">
+      <svg class="icon" aria-hidden="true"><use href="#i-{{if not .Review}}review-open{{else if eq .Review.State "reviewing"}}review-open{{else}}review{{end}}"/></svg>
+      <span class="rp-state">{{if not .Review}}Not reviewed{{else if eq .Review.State "reviewing"}}In review · {{.Review.Name}}{{else}}Reviewed · {{.Review.Name}}{{end}}</span>
+      {{with .Views}}<span class="rp-seen">· seen by {{len .}}</span>{{end}}
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </button>
+    <div class="menu-pop review-pop" hidden>
+      <p class="rv-state">{{if not .Review}}Nobody has reviewed this report yet.{{else if eq .Review.State "reviewing"}}<strong>{{.Review.Name}}</strong> started reviewing it <time datetime="{{.Review.At}}" data-local>{{utc .Review.At}}</time>.{{else}}Reviewed by <strong>{{.Review.Name}}</strong> <time datetime="{{.Review.At}}" data-local>{{utc .Review.At}}</time>.{{end}}</p>
+      {{if .Review}}{{with .Review.Note}}<p class="rv-note">“{{.}}”</p>{{end}}{{end}}
+      {{if .Admin}}<form class="rv-form" hx-post="/submissions/{{.ID}}/review" hx-target="#review-box" hx-swap="outerHTML">
+        {{if not .Named}}<label class="rv-field"><span>Your name</span><input class="input" name="name" maxlength="40" autocomplete="name" placeholder="So others know who reviewed it"></label>{{end}}
+        {{if or (not .Review) (eq .Review.State "reviewing")}}<label class="rv-field"><span>Note <span class="dim">· optional</span></span><input class="input" name="note" maxlength="200" placeholder="What you found, for whoever looks next"></label>{{end}}
+        <div class="rv-actions">
+          {{if or (not .Review) (eq .Review.State "reviewing")}}<button class="btn btn-primary btn-sm" type="submit" name="state" value="reviewed" data-palette-action="Mark this report reviewed" data-palette-sub="Under your name, for everyone to see" data-palette-icon="review">Mark reviewed</button>{{end}}
+          {{if not .Review}}<button class="btn btn-sm" type="submit" name="state" value="reviewing" data-palette-action="Start reviewing this report" data-palette-sub="Others see you are on it" data-palette-icon="review-open">Start review</button>{{end}}
+          {{if .Review}}<button class="btn btn-quiet btn-sm" type="submit" name="state" value="none" data-palette-action="{{if eq .Review.State "reviewing"}}Stop reviewing this report{{else}}Reopen this report{{end}}" data-palette-icon="refresh">{{if eq .Review.State "reviewing"}}Stop review{{else}}Reopen{{end}}</button>{{end}}
+        </div>
+      </form>{{end}}
+      <div class="rv-seen">
+        <h3>Seen by</h3>
+        {{if .Views}}<ul>{{range .Views}}<li><span class="rv-who">{{.Name}}</span><time datetime="{{.LastAt}}" data-local>{{utc .LastAt}}</time></li>{{end}}</ul>{{else}}<p class="dim small">Nobody with a name has opened it yet.</p>{{end}}
+        {{if not .Named}}<p class="dim small">Add your name from the top bar to be listed here.</p>{{end}}
+      </div>
+    </div>
+  </div>
+  {{with .Error}}<p class="notice notice-error" role="alert">{{.}}</p>{{end}}
 </div>{{end}}

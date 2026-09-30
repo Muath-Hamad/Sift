@@ -32,6 +32,8 @@ type submissionPage struct {
 	// (task 11.3, iOS); Device holds them when the page opens on that tab.
 	HasDevice bool
 	Device    *deviceView
+	// ReviewBox is who has seen and reviewed the report (task 11.5)
+	ReviewBox reviewBox
 
 	Sections []sectionView
 	Jobs     []store.Job
@@ -84,7 +86,7 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := submissionPage{
-		pageData: pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()),
+		pageData: pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Name: auth.NameOf(r.Context()),
 			Title:   heading(sub, s.deps.Config.AppName),
 			Nav:     "submissions",
 			Version: s.deps.Version,
@@ -101,6 +103,12 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 	}
 	if t := r.URL.Query().Get("tab"); validTabs[t] && (t != "logcat" || p.HasLogcat) && (t != "jobs" || p.HasJobs) && (t != "metrics" || p.HasMetrics) && (t != "device" || p.HasDevice) {
 		p.Tab = t
+	}
+	// opening the report is seeing it (11.5)
+	s.recordView(r.Context(), sub.ID)
+	if p.ReviewBox, err = s.reviewBoxFor(r.Context(), sub.ID); err != nil {
+		s.fail(w, "Could not load the report's review.", err)
+		return
 	}
 	if p.Tab == "device" && sub.ParseStatus == "ready" {
 		// a link straight to the tab shows it at once; otherwise the tab

@@ -45,6 +45,7 @@ func listParams(r *http.Request) listQuery {
 	f.Device = q.Get("device")
 	f.Severity = oneOf(q.Get("severity"), "clean", "low", "medium", "high", "critical")
 	f.Reason = strings.TrimSpace(q.Get("reason"))
+	f.Review = oneOf(q.Get("review"), "new", "reviewing", "reviewed")
 	f.Query = strings.TrimSpace(q.Get("q"))
 	f.Page = intParam(q.Get("page"), 1)
 	if f.Page < 1 {
@@ -125,6 +126,7 @@ func (lq listQuery) Values(page int) url.Values {
 	set("device", lq.Device)
 	set("severity", lq.Severity)
 	set("reason", lq.Reason)
+	set("review", lq.Review)
 	set("q", lq.Query)
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
@@ -201,6 +203,9 @@ func (lq listQuery) Chips() []filterChip {
 	if lq.Reason != "" {
 		add("Reason", lq.Reason, "reason")
 	}
+	if lq.Review != "" {
+		add("Review", map[string]string{"new": "not reviewed", "reviewing": "in review", "reviewed": "reviewed"}[lq.Review], "review")
+	}
 	return out
 }
 
@@ -261,7 +266,7 @@ func (s *Server) submissionsPage(w http.ResponseWriter, r *http.Request, results
 		return
 	}
 	s.renderPage(w, "submissions", submissionsPage{
-		pageData:   pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
+		pageData:   pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Name: auth.NameOf(r.Context()), Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
 		ListData:   ld,
 		Options:    opts,
 		Results:    results,

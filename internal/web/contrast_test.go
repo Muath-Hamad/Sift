@@ -58,6 +58,8 @@ func TestTokensMeetContrast(t *testing.T) {
 		{"--sev-low", "--sev-low-soft", 4.5}, {"--sev-clean", "--sev-clean-soft", 4.5},
 		{"--sev-critical", "--bg-1", 4.5}, {"--sev-high", "--bg-1", 4.5}, {"--sev-medium", "--bg-1", 4.5}, {"--sev-low", "--bg-1", 4.5}, {"--sev-clean", "--bg-1", 4.5},
 		{"--danger", "--bg-1", 4.5}, {"--danger", "--danger-soft", 4.5}, {"--ok", "--bg-1", 4.5},
+		// a reviewed report's pill and tag (11.5)
+		{"--ok", "--ok-soft", 4.5},
 		// the accent: links, the current nav item and chips, the primary button
 		{"--accent-fg", "--bg-1", 4.5}, {"--accent-fg", "--accent-soft", 4.5}, {"--on-accent", "--accent", 4.5},
 		{"--focus", "--bg-0", 3}, {"--focus", "--bg-1", 3},

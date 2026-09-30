@@ -64,6 +64,38 @@ for (const q of ["(prefers-color-scheme: dark)", "(prefers-contrast: more)"]) {
   media(q)?.addEventListener?.("change", () => { if (currentPick() === "system") applyTheme("system"); });
 }
 
+// ---------------------------------------------------------------- popovers
+// A [data-popover] holds a [data-menu-button] and a .menu-pop — the name
+// in the top bar, a report's review (task 11.5). Delegated, so a box htmx
+// swaps in works the same; a click elsewhere or Esc closes it.
+function closePopover(box, refocus) {
+  const pop = $(":scope > .menu-pop", box);
+  if (!pop || pop.hidden) return;
+  pop.hidden = true;
+  const b = $(":scope > [data-menu-button]", box);
+  b?.setAttribute("aria-expanded", "false");
+  if (refocus) b?.focus();
+}
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-popover] > [data-menu-button]");
+  for (const box of $$("[data-popover]")) {
+    if (btn?.parentElement === box || (!btn && box.contains(e.target))) continue;
+    closePopover(box, false);
+  }
+  if (!btn) return;
+  const pop = $(":scope > .menu-pop", btn.parentElement);
+  if (!pop) return;
+  const open = pop.hidden;
+  pop.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  if (open) $("input:not([type=hidden]), textarea, button", pop)?.focus();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const box = e.target.closest?.("[data-popover]");
+  if (box && !$(":scope > .menu-pop", box)?.hidden) { e.preventDefault(); closePopover(box, true); }
+});
+
 // the theme menu
 for (const menu of $$("[data-theme-menu]")) {
   const button = $("[data-menu-button]", menu);
@@ -169,6 +201,10 @@ function staticItems() {
   if (admin) out.push({ group: "Actions", title: "Upload reports", sub: "Drop or choose debug-log zips", icon: "upload", href: "/?upload=1", keys: "upload add new zip file report" });
   if ($("#viewer")) out.push({ group: "Actions", title: "Show keyboard shortcuts", sub: "The log viewer's keys", icon: "keyboard", run: () => document.dispatchEvent(new CustomEvent("sift:help")), keys: "help keys keyboard shortcuts" });
   out.push({ group: "Actions", title: "Copy link to this page", sub: "With every filter it shows", icon: "link", run: () => copyText(location.href, "Link copied"), keys: "copy link share url" });
+  // what the page itself offers, such as a report's review (11.5)
+  for (const b of $$("[data-palette-action]")) {
+    out.push({ group: "Actions", title: b.dataset.paletteAction, sub: b.dataset.paletteSub || "", icon: b.dataset.paletteIcon || "check", run: () => b.click(), keys: "review reviewed reopen " + b.dataset.paletteAction });
+  }
   for (const [pick, name] of Object.entries(THEMES)) {
     out.push({ group: "Theme", title: pick === "system" ? "Theme: match the system" : "Theme: " + name, sub: pick === "contrast" ? "Black and white, bright colours" : "", icon: { system: "monitor", light: "sun", dark: "moon", contrast: "contrast" }[pick], run: () => setTheme(pick), keys: "theme appearance colour color mode " + pick + " " + name });
   }
