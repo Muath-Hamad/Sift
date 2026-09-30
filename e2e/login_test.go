@@ -57,7 +57,7 @@ func TestLogin(t *testing.T) {
 	stage(t, s.tab, "submissions")
 
 	// Log out through the real form in the nav.
-	s.click(t, "logging out", `.nav-end button[type="submit"]`)
+	s.click(t, "logging out", `.nav-end form[action="/logout"] button[type="submit"]`)
 	s.waitSelector(t, "the login page after logging out", "#password")
 	if got := s.path(t); got != "/login" {
 		t.Errorf("after logging out the browser is at %q, want /login", got)
