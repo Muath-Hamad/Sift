@@ -80,24 +80,24 @@ func TestFacetsCountEachDimensionUnderTheOthers(t *testing.T) {
 		all, byLevel, byTag, byThread, byVersion := ix.Matcher(f), ix.Matcher(noLevel), ix.Matcher(noTags), ix.Matcher(noThread), ix.Matcher(noVersion)
 		var want Facets
 		want.Tags, want.Threads, want.Versions = map[uint16]int{}, map[uint32]int{}, map[uint16]int{}
-		for _, e := range ix.Entries() {
+		for i, e := range ix.Entries() {
 			if parse.Section(e.Section) != f.Section {
 				continue
 			}
 			want.Total++
-			if all(e) {
+			if all(i, e) {
 				want.Matched++
 			}
-			if byLevel(e) && e.Level <= uint8(parse.LevelE) {
+			if byLevel(i, e) && e.Level <= uint8(parse.LevelE) {
 				want.Levels[e.Level]++
 			}
-			if byTag(e) {
+			if byTag(i, e) {
 				want.Tags[e.TagID]++
 			}
-			if byThread(e) {
+			if byThread(i, e) {
 				want.Threads[e.ThreadID]++
 			}
-			if byVersion(e) {
+			if byVersion(i, e) {
 				want.Versions[e.VersionID]++
 			}
 		}

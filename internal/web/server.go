@@ -161,6 +161,8 @@ func New(deps Deps) (*Server, error) {
 			s.mux.Handle("GET /api/submissions/{id}/related", deps.Auth(timed("api related", s.apiRelated)))
 			// the viewer's facets panel (11.1)
 			s.mux.Handle("GET /api/submissions/{id}/facets", deps.Auth(timed("api facets", s.apiFacets)))
+			// the row menu's "Hide lines like this" (11.4)
+			s.mux.Handle("GET /api/submissions/{id}/like", deps.Auth(timed("api like", s.apiLike)))
 			// the Device tab's body, read from the stored log (11.3)
 			s.mux.Handle("GET /submissions/{id}/device", deps.Auth(http.HandlerFunc(s.submissionDevice)))
 			s.mux.Handle("GET /api/threads/{id}", deps.Auth(timed("api threads", s.apiThreads)))

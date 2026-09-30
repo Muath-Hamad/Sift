@@ -118,6 +118,19 @@ func TestGallery(t *testing.T) {
 		g.settle()
 		g.snap(p+"07-report-search", false)
 
+		// hide lines like this one (11.4): the row's menu, then the chip
+		g.page("/submissions/"+android+"?line=743", `#viewer .rows .row[data-n="743"]`)
+		s.run(t, "putting the cursor on line 743", chromedp.Evaluate(`document.querySelector('#viewer .rows .row[data-n="743"] .ts').click()`, nil))
+		s.waitFor(t, "the cursor", `document.querySelector('#viewer .rows .row.cursor')?.dataset.n === "743"`)
+		s.run(t, "opening the row's menu", chromedp.Evaluate(`document.querySelector('#viewer .rows .row.cursor [data-hide-row]').click()`, nil))
+		s.waitSelector(t, "the menu", ".row-menu .rm-item")
+		g.settle()
+		g.snap(p+"07b-report-hide-menu", false)
+		s.run(t, "hiding the tag", chromedp.Evaluate(`document.querySelectorAll('.row-menu .rm-item')[1].click()`, nil))
+		s.waitFor(t, "the chip", `!!document.querySelector("#hide-chips .chip-tag .ch-n")`)
+		g.settle()
+		g.snap(p+"07c-report-hidden", false)
+
 		g.page("/submissions/"+android+"?line=924", `#viewer .rows .row[data-n="924"]`)
 		s.run(t, "expanding the stack", chromedp.Evaluate(`document.querySelector('#viewer .rows .row[data-n="924"] [data-fold]')?.click()`, nil))
 		s.waitFor(t, "the frames", `document.querySelectorAll("#viewer .rows .row.frame").length > 3`)

@@ -168,7 +168,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		limit = searchMaxLimit
 	}
 
-	_, ix, logf, ok := s.openForScan(w, r)
+	sub, ix, logf, ok := s.openForScan(w, r)
 	if !ok {
 		return
 	}
@@ -180,13 +180,18 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// which matches the viewer's current filters would show
+	// which matches the viewer's current filters would show; a hidden
+	// shape counts among them (11.4)
 	f := filterFromQuery(q, section)
+	if _, err := s.applyHide(r, sub, filepath.Dir(logf.Name()), ix, readHideKeys(q), &f); err != nil {
+		s.apiFail(w, "Could not read the shapes of the log's lines.", err)
+		return
+	}
 	visibleOf := ix.Matcher(f)
 	resp := searchResponse{Matches: make([]searchMatch, 0, len(found)), Total: len(found), Truncated: truncated}
 	for _, m := range found {
 		rec, _ := ix.Entry(m.E)
-		v := visibleOf(rec)
+		v := visibleOf(m.E, rec)
 		if v {
 			resp.Visible++
 		}
@@ -353,5 +358,12 @@ func filterFromQuery(q map[string][]string, section parse.Section) files.Filter 
 	}
 	f.Thread = get("thread")
 	f.Version = get("version")
+	// the viewer's "Hide this tag" (11.4)
+	if xt := splitList(get("xtags")); len(xt) > 0 {
+		f.HideTags = map[string]bool{}
+		for _, t := range xt {
+			f.HideTags[t] = true
+		}
+	}
 	return f
 }

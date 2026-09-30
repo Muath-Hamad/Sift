@@ -27,6 +27,30 @@
 .tab-intro { flex: none; max-width: 900px; margin: 0 0 var(--s-3); color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
 .page-lead { color: var(--fg-2); font: var(--t-md) var(--font-ui); margin-top: calc(-1 * var(--s-2)); }
 
+/* "Hide lines like this" (task 11.4): the row's button, its menu, the chips */
+.hide-cell { flex: none; display: flex; align-items: center; margin-left: 4px; }
+.hide-btn { display: grid; place-items: center; width: 22px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--fg-2); cursor: pointer; visibility: hidden; }
+.hide-btn .icon { width: 14px; height: 14px; }
+.row:hover .hide-btn, .row.cursor .hide-btn { visibility: visible; }
+.hide-btn:hover { background: var(--bg-3); color: var(--fg-0); }
+@media (hover: none) { .hide-btn { visibility: visible; } }
+.row-menu { position: fixed; right: auto; min-width: 300px; max-width: min(440px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 2px; }
+.rm-head { padding: 6px 10px 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line-0); color: var(--fg-1); font: var(--t-xs) var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-item.rm-item { height: auto; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; }
+.menu-item.rm-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.rm-l { font: 500 var(--t-md) var(--font-ui); }
+.rm-s { color: var(--fg-2); font: var(--t-xs) var(--font-ui); }
+.rm-status { padding: 8px 10px; color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
+.chip-hide { background: var(--bg-2); }
+.chip-hide .ch-k { color: var(--fg-2); }
+.chip-hide .ch-v { max-width: 260px; overflow: hidden; text-overflow: ellipsis; font: var(--t-xs) var(--font-mono); color: var(--fg-0); }
+.chip-hide .ch-n { font: 600 var(--t-xs) var(--font-ui); color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.chip-only { border-color: var(--accent); background: var(--accent-soft); }
+.facet-hidden { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; font: var(--t-sm) var(--font-ui); color: var(--fg-1); }
+.facet-hidden .fl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 11.5px; }
+.facet-hidden .fn { font: 500 var(--t-xs) var(--font-mono); color: var(--fg-2); }
+.viewer-toolbar > .notice .btn { margin-left: var(--s-2); }
+
 /* the Device tab (task 11.3): a card per group of facts */
 .device { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--s-4); align-items: start; max-width: 1280px; }
 .device-group { background: var(--bg-1); border: 1px solid var(--line-0); border-radius: var(--r-2); box-shadow: var(--shadow-1); padding: var(--s-3) var(--s-4) var(--s-2); min-width: 0; }

@@ -514,6 +514,13 @@ type Filter struct {
 	Thread   string // "main", a numeric id, or a logcat tid
 	Version  string
 	AllSects bool // ignore Section
+
+	// HideTags drops every entry under these tags, and Skip every entry
+	// whose index it answers yes for — the viewer's "Hide this tag" and
+	// "Hide lines like this" (task 11.4). They narrow the stream before
+	// the other filters: a hidden entry shows in no facet count.
+	HideTags map[string]bool
+	Skip     func(i int) bool
 }
 
 // LevelMask builds a Levels bitmask from letters, e.g. "WE".
@@ -537,7 +544,7 @@ func LevelMask(letters string) uint8 {
 }
 
 // Matcher compiles a Filter against this index's tables into a predicate.
-func (ix *Index) Matcher(f Filter) func(e EntryRec) bool { return ix.matcher(f) }
+func (ix *Index) Matcher(f Filter) func(i int, e EntryRec) bool { return ix.matcher(f) }
 
 // Facets are the counts the viewer's facets panel shows (task 11.1): for
 // each level, tag, thread and version, how many entries of the section
@@ -547,6 +554,7 @@ func (ix *Index) Matcher(f Filter) func(e EntryRec) bool { return ix.matcher(f) 
 // the level counts lie. Matched is the entries every filter lets through.
 type Facets struct {
 	Total    int            // entries in the section
+	Hidden   int            // of those, the ones HideTags and Skip drop (11.4)
 	Matched  int            // entries every filter lets through
 	Levels   [8]int         // by parse.Level
 	Tags     map[uint16]int // by tag id
@@ -558,11 +566,15 @@ type Facets struct {
 func (ix *Index) Facets(f Filter) Facets {
 	out := Facets{Tags: map[uint16]int{}, Threads: map[uint32]int{}, Versions: map[uint16]int{}}
 	p := ix.parts(f)
-	for _, e := range ix.entries {
+	for i, e := range ix.entries {
 		if !f.AllSects && parse.Section(e.Section) != f.Section {
 			continue
 		}
 		out.Total++
+		if p.hidden(i, e) {
+			out.Hidden++
+			continue
+		}
 		lv, tg, vr, th := p.level(e), p.tag(e), p.version(e), p.thread(e)
 		if tg && vr && th {
 			out.Levels[e.Level&7]++
@@ -588,6 +600,7 @@ func (ix *Index) Facets(f Filter) Facets {
 type filterParts struct {
 	f          Filter
 	tagIDs     map[uint16]bool
+	hideTagIDs map[uint16]bool
 	versionID  int
 	hasVersion bool
 	threadID   uint32
@@ -604,6 +617,14 @@ func (ix *Index) parts(f Filter) filterParts {
 			}
 		}
 	}
+	if len(f.HideTags) > 0 {
+		p.hideTagIDs = map[uint16]bool{}
+		for id, t := range ix.tags {
+			if f.HideTags[t] {
+				p.hideTagIDs[uint16(id)] = true
+			}
+		}
+	}
 	if p.hasVersion {
 		for id, v := range ix.versions {
 			if v == f.Version {
@@ -617,6 +638,12 @@ func (ix *Index) parts(f Filter) filterParts {
 	return p
 }
 
+// hidden is the viewer's "hide" (11.4): a hidden tag, or an entry Skip
+// names
+func (p filterParts) hidden(i int, e EntryRec) bool {
+	return p.hideTagIDs[e.TagID] || (p.f.Skip != nil && p.f.Skip(i))
+}
+
 // markers and continuation-only entries follow the "all levels" rule
 func (p filterParts) level(e EntryRec) bool {
 	return p.f.Levels == 0 || e.Level > uint8(parse.LevelE) || p.f.Levels&(1<<e.Level) != 0
@@ -627,14 +654,15 @@ func (p filterParts) version(e EntryRec) bool {
 }
 func (p filterParts) thread(e EntryRec) bool { return !p.hasThread || e.ThreadID == p.threadID }
 
-// matcher compiles a Filter against this index's tables.
-func (ix *Index) matcher(f Filter) func(e EntryRec) bool {
+// matcher compiles a Filter against this index's tables; i is the
+// entry's index, which Skip is asked about.
+func (ix *Index) matcher(f Filter) func(i int, e EntryRec) bool {
 	p := ix.parts(f)
-	return func(e EntryRec) bool {
+	return func(i int, e EntryRec) bool {
 		if !f.AllSects && parse.Section(e.Section) != f.Section {
 			return false
 		}
-		return p.level(e) && p.tag(e) && p.version(e) && p.thread(e)
+		return !p.hidden(i, e) && p.level(e) && p.tag(e) && p.version(e) && p.thread(e)
 	}
 }
 
@@ -643,7 +671,7 @@ func (ix *Index) matcher(f Filter) func(e EntryRec) bool {
 func (ix *Index) Window(f Filter, offset, limit int) (indices []int, matched int) {
 	match := ix.matcher(f)
 	for i, e := range ix.entries {
-		if !match(e) {
+		if !match(i, e) {
 			continue
 		}
 		if matched >= offset && len(indices) < limit {
@@ -665,7 +693,7 @@ func (ix *Index) Locate(f Filter, n int) (entry, position int, ok bool) {
 	match := ix.matcher(f)
 	pos := 0
 	for k := 0; k < i; k++ {
-		if match(ix.entries[k]) {
+		if match(k, ix.entries[k]) {
 			pos++
 		}
 	}
