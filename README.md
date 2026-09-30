@@ -36,6 +36,14 @@ An obfuscated Android build logs under short class names such as `g7`. Where a r
 
 A rescan — *Apply to existing submissions* on the Rules page, *Rescan all* on Settings, or *Rescan* on one submission — re-creates that submission's events: dismissals and their notes are cleared, so a dismissed event comes back undismissed. Mutes stay, because a mute belongs to the signature, not the event. Each of the three buttons says so beside it.
 
+## Finding your way
+
+- **Ctrl+K** (⌘K on a Mac), or *Search or jump to…* in the top bar, opens the command palette on any page: type part of a device, a version, a user's message or a problem and open it. The pages, *Upload reports*, the keyboard help and the themes are there too.
+- **Filters say what they do.** Beside a log, the *Filters* panel lists every level, tag, thread and version with how many entries each would show; a click filters and *Clear* resets. Above the list and the analysis page, *Filtered by* shows each filter as a chip you can remove, and *Clear all* removes them all.
+- **Themes**: light, dark, high contrast, or the system's, from the button beside *Log out*. The choice stays in that browser.
+- **Phones** work: the list becomes cards and a report scrolls, the log keeping a screenful.
+- In the log viewer, `?` lists its keys.
+
 ## Environment
 
 One binary, one container, one database, whichever platforms the reports come from.

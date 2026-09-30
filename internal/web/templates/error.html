@@ -1,5 +1,8 @@
 {{define "content"}}
-<div class="title-row"><h1>{{.Title}}</h1></div>
-<div class="notice notice-error" role="alert" data-fragment="error-page">{{.Text}}</div>
-<p><a href="/">Back to the submissions</a></p>
+<div class="error-page">
+  <div class="code" aria-hidden="true">{{if eq .Title "Not found"}}404{{else}}!{{end}}</div>
+  <h1>{{.Title}}</h1>
+  <div class="notice notice-error" role="alert" data-fragment="error-page">{{.Text}}</div>
+  <div class="actions"><a class="btn btn-primary" href="/"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>Back to the submissions</a><button class="btn" type="button" data-palette-open><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Search or jump to…</button></div>
+</div>
 {{end}}

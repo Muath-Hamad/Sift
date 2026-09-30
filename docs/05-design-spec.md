@@ -6,6 +6,38 @@ Companion documents: `03-system-architecture.md` (what each screen shows and whi
 
 ---
 
+## 0. The 11.1 redesign — what replaced what
+
+The owner asked for a new UI (SIF-123, 2026-09-30): easy to control, easy to filter, usable by anyone in any situation. §1–§12 below are the original v1 design; where they disagree with this section, this section wins. The class names they define were kept, so the templates and the tests still speak them.
+
+**Replaced rules.**
+
+| v1 rule | Now |
+|---|---|
+| Dark only, no toggle (§1) | Light, Dark and High contrast, or the system's choice (`prefers-color-scheme`, `prefers-contrast: more`). The theme menu sits in the app bar; the choice is kept in the browser (`localStorage["sift-theme"]`) and `/static/js/theme.js`, a blocking script before the stylesheet, sets `data-theme` on `<html>` before the first paint. |
+| No brand accent (§3) | One accent, indigo (`--accent`), for what can be clicked or is selected: links, the primary button, the current page, a set filter. Level and severity colours still mean only level and severity. |
+| No shadows, no rounded cards, no all-caps labels (§3) | Cards (`--r-2`/`--r-3`) with soft shadows (`--shadow-1..3`); table headers and panel section titles in small capitals. A label a test or a screen reader reads as text stays in sentence case. |
+| Mobile is not a target (§1) | Phones work: see *Phones* below. |
+| No logo, text nav (§5) | A logo mark beside the wordmark; nav items carry an icon; the bar holds "Search or jump to…" (the palette) and the theme menu. |
+
+**Tokens.** `design/tokens.css` defines the light theme on `:root` and overrides it under `:root[data-theme="dark"]` and `:root[data-theme="contrast"]`. New beside §4's names: `--input-bg`, `--accent`, `--accent-hover`, `--accent-fg` (accent as text), `--accent-soft`, `--on-accent`, the `--sev-*-soft` fills badges sit on, `--bar-*` (timeline bars), `--danger-soft`, `--ok-soft`, `--row-w`/`--row-e` (warning and error row tints), `--scrim`, `--shadow-1..3`, `--t-2xl`, `--r-3`, `--r-pill`, `--ctl-h`, `--ctl-h-sm`, `--z-palette`, `--z-toast`. `--fg-3` is decoration only in every theme; readable quiet text is `--fg-2`. `internal/web/contrast_test.go` checks every text pair at 4.5:1 (focus ring 3:1) in each of the three themes.
+
+**New pieces.**
+- *Command palette* (`.palette`): Ctrl+K, ⌘K or the bar's button, on every page. Lists the pages, the common actions (upload, keyboard help, copy link, log out) and the themes; from two typed characters also the reports and signatures that match (`GET /api/search`, reports dated in the viewer's zone, severity as a badge). ↑↓ move, Enter opens, Ctrl/⌘+Enter opens in a new tab, Esc closes and gives focus back.
+- *Facets panel* (`.facets`, left of the log): Level, Tags (with a finder past eight tags, the busiest twelve then "Show all"), Thread and Version, each value with its count — the entries choosing it would show under every *other* filter (`GET /api/submissions/{id}/facets`) — and a thin proportion line under it. A click filters exactly as the toolbar does; the head has Clear and a close button. Open by default from 1100 px; its open or closed state is remembered.
+- *Filter chips* (`.active-filters`, `.chip-filter`): "Filtered by" above the list and the analysis page, one chip per filter that links to the page without it, then Clear all. A set filter's pill is `.select.is-set`. A date window is named in the viewer's zone (`data-local-window`, `time.js`).
+- *Report header*: `.tiles` are chips — Crashes, Errors, Exceptions tinted by severity when not zero, and Worst — then the facts as one wrapping line of label and value (`.hp-facts`), then the message (`.quote`). The rescan warning sits under the buttons it warns about. *Copy link* copies the page's address with the filters it shows.
+- *Toasts* (`.toasts`, bottom centre) confirm a copy; notices still appear where the action happened.
+- *Empty states* (`.empty-hero`): an icon, the sentence §10 gives, one line of help and at most one button.
+
+**Phones** (≤ 640 px, and the report page up to 768 px or under 560 px tall): the main links become a tab bar of icon over label; a submission row becomes a card (device and severity, then when, OS and app, then the counts that are not zero, then the message); the report page scrolls as a whole and the log keeps a screenful of its own; the facets and events panels open over the log. `html { scroll-padding-top }` keeps what scrolls into view clear of the sticky bar.
+
+**Contracts that did not move.** 20 px log rows and the level colours' meaning (§8); the timeline's column fit — 3 px columns, 2 px gaps, 4 px padding, which `timeline.go` assumes when it picks hour, day, week or month (§9); no inline `style` attributes and no inline scripts (the CSP); every error a sentence (§10).
+
+**Seeing it.** `make gallery GALLERY=dir THEMES=light,dark,contrast` writes every view, desktop and phone, in each theme (`e2e/gallery_test.go`).
+
+---
+
 ## 1. How to use this document
 
 **Deliver**

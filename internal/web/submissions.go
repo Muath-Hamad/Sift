@@ -135,6 +135,94 @@ func (lq listQuery) Values(page int) url.Values {
 	return v
 }
 
+// filterChip is one filter that narrows a list, shown above it as a chip
+// with the link that drops it (task 11.1).
+type filterChip struct {
+	Label, Value, Href string
+	// From and To are a date window's ends in epoch ms, To exclusive,
+	// so the page can name the window in the viewer's zone; Value is the
+	// same window in UTC for a page without scripts.
+	From, To int64
+}
+
+// Chips lists the filters that narrow the submissions list, in the order
+// the bar shows them, each with the page URL that keeps every other one.
+func (lq listQuery) Chips() []filterChip {
+	base := lq.Values(1)
+	without := func(keys ...string) string {
+		v := url.Values{}
+		for k, vs := range base {
+			v[k] = vs
+		}
+		for _, k := range keys {
+			v.Del(k)
+		}
+		if q := v.Encode(); q != "" {
+			return "/?" + q
+		}
+		return "/"
+	}
+	var out []filterChip
+	add := func(label, value string, keys ...string) {
+		out = append(out, filterChip{Label: label, Value: value, Href: without(keys...)})
+	}
+	when := "Uploaded"
+	if lq.Mode == "content" {
+		when = "Log date"
+	}
+	switch lq.Range {
+	case "7d", "30d", "90d":
+		add(when, "last "+strings.TrimSuffix(lq.Range, "d")+" days", "range")
+	case "custom":
+		add(when, chipDates(lq.From, lq.To), "from", "to", "range")
+		out[len(out)-1].From, out[len(out)-1].To = lq.From, lq.To
+	}
+	if lq.Query != "" {
+		add("Search", lq.Query, "q")
+	}
+	switch lq.Platform {
+	case "android":
+		add("Platform", "Android", "platform")
+	case "ios":
+		add("Platform", "iOS", "platform")
+	}
+	if lq.Version != "" {
+		add("Version", lq.Version, "version")
+	}
+	if lq.OS != "" {
+		add("OS", lq.OS, "os")
+	}
+	if lq.Device != "" {
+		add("Device", lq.Device, "device")
+	}
+	if lq.Severity != "" {
+		add("Severity", lq.Severity, "severity")
+	}
+	if lq.Reason != "" {
+		add("Reason", lq.Reason, "reason")
+	}
+	return out
+}
+
+// chipDates names a custom window in UTC days, "Sep 12 – Sep 18"; to is
+// the window's exclusive end, as the timeline sets it. time.js's
+// formatWindow says the same in the viewer's zone.
+func chipDates(from, to int64) string {
+	day := func(ms int64) string { return time.UnixMilli(ms).UTC().Format("Jan 2") }
+	switch {
+	case from != 0 && to != 0:
+		if a, b := day(from), day(to-1); a != b {
+			return a + " – " + b
+		}
+		return day(from)
+	case from != 0:
+		return "from " + day(from)
+	case to != 0:
+		return "until " + day(to-1)
+	}
+	return "custom"
+}
+
 // Active is whether any narrowing filter is set (the empty state differs).
 func (lq listQuery) Active() bool {
 	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Reason != "" || lq.Query != "" || lq.Range != "all"

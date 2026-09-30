@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -158,7 +159,8 @@ func TestPagesRenderWithNav(t *testing.T) {
 		if !strings.Contains(string(body), "<title>"+want+" · Sift</title>") {
 			t.Errorf("GET %s: title missing %q", path, want)
 		}
-		if !strings.Contains(string(body), `aria-current="page">`+want) {
+		// the nav item carries its icon before its name (task 11.1)
+		if !regexp.MustCompile(`aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-[a-z-]+"/></svg>` + want + `</a>`).MatchString(string(body)) {
 			t.Errorf("GET %s: nav does not mark %q current", path, want)
 		}
 		if strings.Contains(string(body), "cdn.") || strings.Contains(string(body), "https://") {

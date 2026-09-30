@@ -30,8 +30,28 @@ export function formatFull(ms) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} (${offset(d)})`;
 }
 
-// localize rewrites every <time data-local> under root.
+// formatDay is "Sep 18" in the browser's zone.
+export function formatDay(ms) {
+  const d = new Date(ms);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+// formatWindow names a date window the way the server's chipDates does
+// in UTC — "Sep 12 – Sep 18", "Sep 12", "from Sep 12", "until Sep 18" —
+// in the browser's zone; to is the window's exclusive end (11.1).
+export function formatWindow(from, to) {
+  const a = from ? formatDay(from) : "", b = to ? formatDay(to - 1) : "";
+  if (a && b) return a === b ? a : a + " – " + b;
+  return a ? "from " + a : b ? "until " + b : "";
+}
+
+// localize rewrites every <time data-local> under root, and every date
+// window marked data-local-window.
 export function localize(root = document) {
+  for (const w of root.querySelectorAll?.("[data-local-window]") ?? []) {
+    const text = formatWindow(Number(w.dataset.from) || 0, Number(w.dataset.to) || 0);
+    if (text) w.textContent = text;
+  }
   const list = root.matches?.("time[data-local]") ? [root] : [];
   for (const t of list.concat(Array.from(root.querySelectorAll?.("time[data-local]") ?? []))) {
     const ms = Number(t.getAttribute("datetime"));

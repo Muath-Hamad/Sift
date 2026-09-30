@@ -11,7 +11,20 @@
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const WEEK = 7 * DAY;
-const BODY = 142; // px available for bars: 160 canvas − 18 for x labels
+const BODY = 142; // px available for bars when the canvas cannot be measured
+
+// body is the height the bars may take: the canvas's own, less the band
+// its bottom padding keeps for the x labels. Measured, not assumed, so the
+// stylesheet can size the canvas (task 11.1) without the labels falling
+// off its edge.
+function body(canvas) {
+  const cs = getComputedStyle(canvas);
+  const h = canvas.clientHeight - parseFloat(cs.paddingTop || "0") - parseFloat(cs.paddingBottom || "0");
+  return h > 20 ? h : BODY;
+}
+function labelBand(canvas) {
+  return parseFloat(getComputedStyle(canvas).paddingBottom || "18") || 18;
+}
 const MONTH = 30 * DAY; // a month's nominal width; real month starts come from nextT
 const SIZE = { hour: HOUR, day: DAY, week: WEEK, month: MONTH };
 
@@ -139,12 +152,16 @@ Timeline.prototype.render = function () {
   const multiYear = new Date(d.from).getFullYear() !== new Date(d.to).getFullYear();
   let max = 1;
   for (const b of d.buckets) max = Math.max(max, b.total);
+  const barRoom = body(this.root);
 
-  // the max line, faint, with the number at its right end
-  const maxLine = el("div", "tl-max");
-  maxLine.style.bottom = 18 + BODY + "px";
-  maxLine.appendChild(el("span", null, String(max)));
-  this.root.appendChild(maxLine);
+  // the max line, faint, with the number at its right end; an empty
+  // window has no max to mark
+  if (d.buckets.length) {
+    const maxLine = el("div", "tl-max");
+    maxLine.style.bottom = labelBand(this.root) + barRoom + "px";
+    maxLine.appendChild(el("span", null, String(max)));
+    this.root.appendChild(maxLine);
+  }
 
   // one column per bucket across the whole window, empties included, so
   // the grid spacing is even; the starts are walked, since months vary
@@ -167,7 +184,7 @@ Timeline.prototype.render = function () {
         const n = b[sev];
         if (!n) continue;
         const bar = el("i", sev);
-        bar.style.height = Math.max(2, Math.round((n / max) * BODY)) + "px";
+        bar.style.height = Math.max(2, Math.round((n / max) * barRoom)) + "px";
         col.appendChild(bar);
       }
     }

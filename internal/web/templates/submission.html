@@ -4,46 +4,53 @@
 <div class="title-row">
   <a class="back" href="/"><svg class="icon"><use href="#i-chevron-left"/></svg>Submissions</a>
   <h1>{{.Heading}}</h1>
+  <div class="actions-col">
   <div class="actions">
+    <button class="btn" type="button" data-copy-link title="Copy a link to this report, with the filters it shows"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>Copy link</button>
     <a class="btn" href="/submissions/{{$s.ID}}/download"><svg class="icon"><use href="#i-download"/></svg>Download log</a>
     {{if .Admin}}{{if eq $s.ParseStatus "ready"}}<button class="btn" type="button" hx-post="/submissions/{{$s.ID}}/rescan" hx-target="#job-status" hx-swap="outerHTML"><svg class="icon"><use href="#i-refresh"/></svg>Rescan</button>{{end}}
     <button class="btn btn-danger" type="button" hx-get="/submissions/{{$s.ID}}/delete-confirm" hx-target="#job-status" hx-swap="innerHTML">Delete</button>{{end}}
   </div>
+  {{if .Admin}}{{if eq $s.ParseStatus "ready"}}{{template "rescan-warning"}}{{end}}{{end}}
+  </div>
 </div>
-{{if .Admin}}{{if eq $s.ParseStatus "ready"}}{{template "rescan-warning"}}{{end}}{{end}}
 
 <section class="panel header-panel" id="header-panel" data-submission="{{$s.ID}}">
-  <div class="meta">
-    <div><span class="k">Uploaded</span><span class="v"><time datetime="{{$s.UploadedAt}}" data-local>{{utc $s.UploadedAt}}</time></span></div>
-    {{if eq $s.ParseStatus "ready"}}
-    <div><span class="k">Log span</span><span class="v">{{span $s}}</span></div>
-    <div><span class="k">Lines</span><span class="v">{{n $s.LineCount}}</span></div>
-    <div><span class="k">Entries</span><span class="v">{{n $s.EntryCount}}</span></div>
-    {{else}}
-    <div><span class="k">File</span><span class="v">{{$s.OriginalName}}</span></div>
-    {{end}}
-    <div><span class="k">Status</span><span class="badge badge-status-{{$s.ParseStatus}}">{{if eq $s.ParseStatus "parsing"}}<i class="spinner"></i>{{end}}{{$s.ParseStatus}}</span></div>
+  <div class="hp-top">
+    {{if eq $s.ParseStatus "ready"}}<div class="tiles" role="group" aria-label="What went wrong">
+      <div class="tile tile-crash{{if eq $s.CrashCount 0}} zero{{end}}"><span class="tile-n">{{$s.CrashCount}}</span><span class="tile-l">Crashes</span></div>
+      <div class="tile tile-error{{if eq $s.ErrorCount 0}} zero{{end}}"><span class="tile-n">{{$s.ErrorCount}}</span><span class="tile-l">Errors</span></div>
+      <div class="tile tile-exception{{if eq $s.ExceptionCount 0}} zero{{end}}"><span class="tile-n">{{$s.ExceptionCount}}</span><span class="tile-l">Exceptions</span></div>
+      <div class="tile tile-worst"><span class="tile-l">Worst</span>{{if $s.WorstSeverity}}<span class="badge badge-sev-{{$s.WorstSeverity}}">{{$s.WorstSeverity}}</span>{{else}}<span class="badge badge-sev-clean">clean</span>{{end}}</div>
+    </div>{{end}}
+    <div class="meta hp-facts">
+      <div><span class="k">Uploaded</span><span class="v"><time datetime="{{$s.UploadedAt}}" data-local>{{utc $s.UploadedAt}}</time></span></div>
+      {{if eq $s.ParseStatus "ready"}}
+      <div><span class="k">Log span</span><span class="v">{{span $s}}</span></div>
+      <div><span class="k">Lines</span><span class="v">{{n $s.LineCount}}</span></div>
+      <div><span class="k">Entries</span><span class="v">{{n $s.EntryCount}}</span></div>
+      {{else}}
+      <div><span class="k">File</span><span class="v">{{$s.OriginalName}}</span></div>
+      {{end}}
+      <div><span class="k">Status</span><span class="badge badge-status-{{$s.ParseStatus}}">{{if eq $s.ParseStatus "parsing"}}<i class="spinner"></i>{{end}}{{$s.ParseStatus}}</span></div>
+      {{if eq $s.ParseStatus "ready"}}
+      {{if $s.Locale}}<div><span class="k">Locale</span><span class="v">{{$s.Locale}}</span></div>{{end}}
+      {{if $s.DaysInstalled}}<div><span class="k">Installed</span><span class="v">{{$s.DaysInstalled}} days</span></div>{{end}}
+      {{if $s.BuildVariant}}<div><span class="k">Variant</span><span class="v">{{$s.BuildVariant}}</span></div>{{end}}
+      {{/* 10.5: a log whose lines carry more than one version spans an update;
+           each later version links to the first line it wrote */}}
+      {{if gt (len $s.Versions) 1}}<div class="spans-update"><span class="k">Spans an update</span><span class="v mono">{{range $i, $v := $s.Versions}}{{if $i}} → <a href="/submissions/{{$s.ID}}?line={{$v.Line}}" title="Line {{n $v.Line}} is the first {{$v.Version}} wrote">{{$v.Version}}</a>{{else}}{{$v.Version}}{{end}}{{end}}</span></div>{{end}}
+      {{range $s.Flags}}<div><span class="badge badge-count" title="{{.}}">{{flag .}}</span></div>{{end}}
+      {{end}}
+    </div>
     <button class="btn btn-quiet btn-sm btn-icon collapse" type="button" aria-label="Collapse header" aria-expanded="true" data-collapse><svg class="icon"><use href="#i-chevron-up"/></svg></button>
   </div>
   {{if eq $s.ParseStatus "ready"}}
-  <div class="meta">
-    <div><span class="k">Crashes</span><span class="v{{if eq $s.CrashCount 0}} zero{{end}}">{{$s.CrashCount}}</span></div>
-    <div><span class="k">Errors</span><span class="v{{if eq $s.ErrorCount 0}} zero{{end}}">{{$s.ErrorCount}}</span></div>
-    <div><span class="k">Exceptions</span><span class="v{{if eq $s.ExceptionCount 0}} zero{{end}}">{{$s.ExceptionCount}}</span></div>
-    {{if $s.Locale}}<div><span class="k">Locale</span><span class="v">{{$s.Locale}}</span></div>{{end}}
-    {{if $s.DaysInstalled}}<div><span class="k">Installed</span><span class="v">{{$s.DaysInstalled}} days</span></div>{{end}}
-    {{if $s.BuildVariant}}<div><span class="k">Variant</span><span class="v">{{$s.BuildVariant}}</span></div>{{end}}
-    {{/* 10.5: a log whose lines carry more than one version spans an update;
-         each later version links to the first line it wrote */}}
-    {{if gt (len $s.Versions) 1}}<div class="spans-update"><span class="k">Spans an update</span><span class="v mono">{{range $i, $v := $s.Versions}}{{if $i}} → <a href="/submissions/{{$s.ID}}?line={{$v.Line}}" title="Line {{n $v.Line}} is the first {{$v.Version}} wrote">{{$v.Version}}</a>{{else}}{{$v.Version}}{{end}}{{end}}</span></div>{{end}}
-    <div><span class="k">Worst</span>{{if $s.WorstSeverity}}<span class="badge badge-sev-{{$s.WorstSeverity}}">{{$s.WorstSeverity}}</span>{{else}}<span class="badge badge-sev-clean">clean</span>{{end}}</div>
-    {{range $s.Flags}}<div><span class="badge badge-count" title="{{.}}">{{flag .}}</span></div>{{end}}
-  </div>
   {{if .Logs}}<div class="meta logs">
     {{range .Logs}}<div><span class="k">Log {{.N}}</span><span class="v mono">{{.Name}}{{if .DuplicateOf}} — {{if eq .DuplicateOf $s.ID}}a copy of another log in this upload, skipped{{else}}already in <a href="/submissions/{{.DuplicateOf}}">an earlier submission</a>, skipped{{end}}{{else}} · lines {{n .LineStart}}–{{n .LineEnd}}{{end}}</span></div>{{end}}
   </div>{{end}}
   {{end}}
-  {{if $s.UserMessage}}<p class="quote">“{{$s.UserMessage}}”</p>{{end}}
+  {{if $s.UserMessage}}<p class="quote"><svg class="icon" aria-hidden="true"><use href="#i-quote"/></svg><span>“{{$s.UserMessage}}”</span></p>{{end}}
 </section>
 
 <div id="job-status" data-fragment="job-status">
@@ -67,7 +74,22 @@
 {{/* Log and Logcat share one viewer; viewer.js switches the stream. */}}
 <div class="tabpanel" role="tabpanel" id="panel-log" aria-labelledby="tab-log" data-panel="log" data-panel-alt="logcat"{{if and (ne .Tab "log") (ne .Tab "logcat")}} hidden{{end}}>
   <div class="viewer-toolbar" id="viewer-toolbar">
-    <div class="bar">
+    <div class="bar bar-search">
+      <button class="btn btn-sm" type="button" aria-pressed="true" aria-controls="facets" title="Filters and their counts" data-facets-toggle><svg class="icon" aria-hidden="true"><use href="#i-panel-left"/></svg>Filters</button>
+      <div class="search search-wide">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <input type="text" id="search-input" aria-label="Search in log" placeholder="Search in log">
+        <button class="toggle" type="button" aria-pressed="false" title="Regular expression" data-search-regex>.*</button>
+        <button class="toggle" type="button" aria-pressed="false" title="Match case" data-search-case>Aa</button>
+        <button class="clear" type="button" aria-label="Clear search" data-search-clear hidden><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <span class="matches" id="search-matches" hidden></span>
+      <span class="grow"></span>
+      <span class="count" id="entry-count"></span>
+      <button class="btn btn-sm" type="button" aria-pressed="false" title="Wrap long lines (w)" data-wrap><svg class="icon" aria-hidden="true"><use href="#i-wrap"/></svg>Wrap</button>
+      <button class="btn btn-sm" type="button" aria-pressed="true" data-events-toggle><svg class="icon"><use href="#i-panel"/></svg>Events</button>
+    </div>
+    <div class="bar bar-filters">
       <div class="chips" role="group" aria-label="Levels">
         <button class="chip chip-lvl lvl-V" type="button" aria-pressed="true" aria-label="Verbose" title="Verbose (1)" data-level="V">V</button>
         <button class="chip chip-lvl lvl-D" type="button" aria-pressed="true" aria-label="Debug" title="Debug (2)" data-level="D">D</button>
@@ -82,23 +104,11 @@
       {{if .ThreadOptions}}<label class="select"><span class="label">Thread</span><select id="thread-select" aria-label="Thread"><option value="">any</option>{{range .ThreadOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>{{end}}
       <label class="select"><span class="label">Version</span><select id="version-select" aria-label="Version"><option value="">any</option>{{if $s.Versions}}{{range $s.Versions}}<option value="{{.Version}}">{{.Version}}</option>{{end}}{{else if $s.AppVersion}}<option value="{{$s.AppVersion}}">{{$s.AppVersion}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
       <span class="grow"></span>
-      <button class="btn btn-sm" type="button" aria-pressed="false" title="Wrap long lines (w)" data-wrap>Wrap</button>
-    </div>
-    <div class="bar">
-      <div class="search search-wide">
-        <svg class="icon"><use href="#i-search"/></svg>
-        <input type="text" id="search-input" aria-label="Search in log" placeholder="Search in log">
-        <button class="toggle" type="button" aria-pressed="false" title="Regular expression" data-search-regex>.*</button>
-        <button class="toggle" type="button" aria-pressed="false" title="Match case" data-search-case>Aa</button>
-        <button class="clear" type="button" aria-label="Clear search" data-search-clear hidden><svg class="icon"><use href="#i-x"/></svg></button>
-      </div>
-      <span class="matches" id="search-matches" hidden></span>
-      <span class="grow"></span>
-      <span class="count" id="entry-count"></span>
-      <button class="btn btn-sm" type="button" aria-pressed="true" data-events-toggle><svg class="icon"><use href="#i-panel"/></svg>Events</button>
+      <button class="btn btn-quiet btn-sm" type="button" data-clear-filters hidden><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Clear filters</button>
     </div>
   </div>
   <div class="viewer-wrap" id="viewer-wrap">
+    <aside class="facets" id="facets" aria-label="Filters and their counts" data-facets></aside>
     <div class="viewer" id="viewer" role="grid" aria-label="LOGGER" tabindex="0" data-submission="{{$s.ID}}" data-section="{{if eq .Tab "logcat"}}logcat{{else}}logger{{end}}"></div>
     {{template "events-panel" .Panel}}
   </div>

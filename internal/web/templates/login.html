@@ -3,17 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
 <title>Sign in · Sift</title>
+<script src="/static/js/theme.js"></script>
 <link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/js/shell.js"></script>
 </head>
 <body>
+{{template "icons"}}
 <main class="login">
   <form method="post" action="/login">
-    <h1 class="wordmark">Sift</h1>
+    <span class="brand"><span class="logo" aria-hidden="true"><svg class="icon"><use href="#i-logo"/></svg></span><span class="wordmark">Sift</span></span>
+    <h1>Sign in</h1>
+    <p class="lead">The debug-log workbench for your app's reports.</p>
     <div class="field">
       <label for="password">Password</label>
-      <input class="input" id="password" name="password" type="password" autocomplete="current-password" autofocus required{{if .Blocked}} disabled{{end}}>
+      <div class="pw">
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password" autofocus required{{if .Blocked}} disabled{{end}}>
+        <button class="btn btn-quiet btn-icon btn-sm reveal" type="button" data-reveal aria-controls="password" aria-pressed="false" aria-label="Show password"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+      </div>
     </div>
     <input type="hidden" name="next" value="{{.Next}}">
     <button class="btn btn-primary" type="submit"{{if .Blocked}} disabled{{end}}>Sign in</button>

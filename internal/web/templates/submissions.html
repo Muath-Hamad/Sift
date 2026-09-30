@@ -1,7 +1,7 @@
 {{define "head"}}<script type="module" src="/static/js/submissions.js"></script><script type="module" src="/static/js/upload.js"></script><script type="module" src="/static/js/timeline.js"></script>{{end}}
 {{define "content"}}
 <div class="title-row">
-  <h1>Submissions</h1>
+  <div class="title-text"><h1>Submissions</h1><p class="subtitle">Debug-log reports from your testers and users, newest first.</p></div>
   {{if .Admin}}<div class="actions"><button class="btn btn-primary" type="button" data-upload-toggle aria-controls="upload" aria-pressed="{{if .UploadOpen}}true{{else}}false{{end}}"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{end}}
 </div>
 
@@ -9,7 +9,7 @@
 {{if .Admin}}<form class="upload" id="upload" data-fragment="upload" method="post" action="/submissions" enctype="multipart/form-data"{{if not .UploadOpen}} hidden{{end}}>
   <div class="upload-head"><h2>Upload reports</h2><span class="upload-status" id="upload-status" aria-live="polite" hidden></span><button class="btn btn-quiet btn-sm btn-icon" type="button" data-upload-close aria-label="Close upload"><svg class="icon"><use href="#i-x"/></svg></button></div>
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
-  <label class="dropzone"><svg class="icon"><use href="#i-upload"/></svg>Drop report zips here or <span class="choose">choose files</span><input type="file" name="files[]" multiple accept=".zip,.gz,.txt,application/zip,application/gzip,text/plain" class="visually-hidden-input"></label>
+  <label class="dropzone"><span class="dz-icon" aria-hidden="true"><svg class="icon"><use href="#i-upload"/></svg></span><span class="dz-title">Drop report zips here or <span class="choose">choose files</span></span><span class="dz-hint">Android and iOS debug-log zips, a .gz or a .txt log · up to twenty at once</span><input type="file" name="files[]" multiple accept=".zip,.gz,.txt,application/zip,application/gzip,text/plain" class="visually-hidden-input"></label>
   <div class="upload-actions"><button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg>Upload</button></div>
   <div class="upload-rows" data-rows></div>
   {{if .Results}}{{template "upload-results" .Results}}{{end}}
@@ -21,6 +21,7 @@
   {{if eq .Filter.Range "custom"}}{{if .Filter.From}}<input type="hidden" name="from" value="{{.Filter.From}}">{{end}}{{if .Filter.To}}<input type="hidden" name="to" value="{{.Filter.To}}">{{end}}{{end}}
   <section class="timeline" data-fragment="timeline">
     <div class="timeline-toolbar">
+      <h2 class="card-title">Activity</h2>
       <div class="seg" role="group" aria-label="Timeline mode">
         <button type="button" data-set="mode" value="upload" aria-pressed="{{if eq .Filter.Mode "upload"}}true{{else}}false{{end}}">By upload date</button>
         <button type="button" data-set="mode" value="content" aria-pressed="{{if eq .Filter.Mode "content"}}true{{else}}false{{end}}">By log date</button>
@@ -35,14 +36,14 @@
     <div class="tl-selected" data-tl-selected hidden></div>
   </section>
   <div class="filter-bar">
-    <div class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="list-search" name="q" value="{{.Filter.Query}}" placeholder="Search message or filename" aria-label="Search message or filename"></div>
-    <label class="select"><span class="label">Platform</span><select name="platform" aria-label="Platform"><option value="">any</option><option value="android"{{if eq .Filter.Platform "android"}} selected{{end}}>Android</option><option value="ios"{{if eq .Filter.Platform "ios"}} selected{{end}}>iOS</option></select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-    <label class="select"><span class="label">Version</span><select name="version" aria-label="Version"><option value="">any</option>{{range .Options.Versions}}<option{{if eq . $.Filter.Version}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-    <label class="select"><span class="label">OS</span><select name="os" aria-label="OS"><option value="">any</option>{{range .Options.OSes}}<option{{if eq . $.Filter.OS}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-    <label class="select"><span class="label">Device</span><select name="device" aria-label="Device"><option value="">any</option>{{range .Options.Devices}}<option{{if eq . $.Filter.Device}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
-    <label class="select"><span class="label">Severity</span><select name="severity" aria-label="Severity"><option value="">any</option>{{range $s := list "critical" "high" "medium" "low" "clean"}}<option value="{{$s}}"{{if eq $s $.Filter.Severity}} selected{{end}}>{{$s}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <div class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="list-search" name="q" value="{{.Filter.Query}}" placeholder="Search message or filename" aria-label="Search message or filename" data-page-search></div>
+    <label class="select{{if .Filter.Platform}} is-set{{end}}"><span class="label">Platform</span><select name="platform" aria-label="Platform"><option value="">any</option><option value="android"{{if eq .Filter.Platform "android"}} selected{{end}}>Android</option><option value="ios"{{if eq .Filter.Platform "ios"}} selected{{end}}>iOS</option></select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select{{if .Filter.Version}} is-set{{end}}"><span class="label">Version</span><select name="version" aria-label="Version"><option value="">any</option>{{range .Options.Versions}}<option{{if eq . $.Filter.Version}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select{{if .Filter.OS}} is-set{{end}}"><span class="label">OS</span><select name="os" aria-label="OS"><option value="">any</option>{{range .Options.OSes}}<option{{if eq . $.Filter.OS}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select{{if .Filter.Device}} is-set{{end}}"><span class="label">Device</span><select name="device" aria-label="Device"><option value="">any</option>{{range .Options.Devices}}<option{{if eq . $.Filter.Device}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    <label class="select{{if .Filter.Severity}} is-set{{end}}"><span class="label">Severity</span><select name="severity" aria-label="Severity"><option value="">any</option>{{range $s := list "critical" "high" "medium" "low" "clean"}}<option value="{{$s}}"{{if eq $s $.Filter.Severity}} selected{{end}}>{{$s}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
     {{/* the Android feedback form's reason (10.2); shown once a report carries one */}}
-    {{if or .Options.Reasons .Filter.Reason}}<label class="select"><span class="label">Reason</span><select name="reason" aria-label="Reason"><option value="">any</option>{{range .Options.Reasons}}<option{{if eq . $.Filter.Reason}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>{{end}}
+    {{if or .Options.Reasons .Filter.Reason}}<label class="select{{if .Filter.Reason}} is-set{{end}}"><span class="label">Reason</span><select name="reason" aria-label="Reason"><option value="">any</option>{{range .Options.Reasons}}<option{{if eq . $.Filter.Reason}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>{{end}}
     <span class="spacer"></span>
     <span class="count" id="list-count">{{.List.Total}} {{plural .List.Total "submission" "submissions"}}</span>
   </div>
