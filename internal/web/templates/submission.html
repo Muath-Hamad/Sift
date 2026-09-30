@@ -102,6 +102,7 @@
       <div class="chips" id="tag-chips">
         <button class="chip chip-add" type="button" data-add-tag><svg class="icon"><use href="#i-plus"/></svg>Add tag</button>
       </div>
+      <div class="chips hide-chips" id="hide-chips" role="group" aria-label="Hidden lines" hidden></div>
       {{if .ThreadOptions}}<label class="select"><span class="label">Thread</span><select id="thread-select" aria-label="Thread"><option value="">any</option>{{range .ThreadOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>{{end}}
       <label class="select"><span class="label">Version</span><select id="version-select" aria-label="Version"><option value="">any</option>{{if $s.Versions}}{{range $s.Versions}}<option value="{{.Version}}">{{.Version}}</option>{{end}}{{else if $s.AppVersion}}<option value="{{$s.AppVersion}}">{{$s.AppVersion}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
       <span class="grow"></span>

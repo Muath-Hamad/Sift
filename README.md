@@ -39,6 +39,7 @@ A rescan — *Apply to existing submissions* on the Rules page, *Rescan all* on 
 ## Finding your way
 
 - **Ctrl+K** (⌘K on a Mac), or *Search or jump to…* in the top bar, opens the command palette on any page: type part of a device, a version, a user's message or a problem and open it. The pages, *Upload reports*, the keyboard help and the themes are there too.
+- **Hide the noise.** A log that repeats the same harmless line hundreds of times: hover the row and press its eye (or press `h` on it) to hide every line like it — the same message, whatever its ids and numbers — or everything under its tag, or show that line's kind alone. Hidden lines show as chips you can bring back.
 - **Filters say what they do.** Beside a log, the *Filters* panel lists every level, tag, thread and version with how many entries each would show; a click filters and *Clear* resets. Above the list and the analysis page, *Filtered by* shows each filter as a chip you can remove, and *Clear all* removes them all.
 - **Themes**: light, dark, high contrast, or the system's, from the button beside *Log out*. The choice stays in that browser.
 - **Phones** work: the list becomes cards and a report scrolls, the log keeping a screenful.

@@ -67,6 +67,11 @@ func (a *Analyzer) Analyze(ctx context.Context, id string) error {
 	if err := a.DB.WriteAnalysis(ctx, id, res); err != nil {
 		return fmt.Errorf("Could not store the analysis: %v", err)
 	}
+	// the viewer's "Hide lines like this" (11.4); without the file it
+	// builds one from the log on first use, so a failure here only costs time
+	if err := files.WriteSigIndex(filepath.Join(dir, files.SigIndexName), r.keys.keys, r.keys.ids); err != nil {
+		slog.Warn("could not write the signature index", "id", id, "err", err)
+	}
 	slog.Info("analyzed", "id", id, "signatures", len(res.Signatures), "events", len(res.Events), "worst", res.WorstSeverity, "took", time.Since(start).Round(time.Millisecond))
 	return nil
 }
@@ -85,6 +90,7 @@ type run struct {
 	tags     *tagLearner // the names the log's frames give its short tags (10.3)
 	versions []store.VersionStart
 	seenVer  map[string]bool
+	keys     sigRecorder // every entry's signature, for sigs.idx (11.4)
 }
 
 type threshold struct {
@@ -113,6 +119,7 @@ func (r *run) Entry(e *parse.Entry) error {
 	if e.Continued {
 		// the tail of a cut entry (task 9.2): the entry before it already
 		// carries the signature and any event; this is not a second one
+		r.keys.cont()
 		return nil
 	}
 	if e.Version != "" && !r.seenVer[e.Version] {
@@ -127,6 +134,7 @@ func (r *run) Entry(e *parse.Entry) error {
 	norm, isExc := Signature(e)
 	level := e.Level.String()
 	h := Hash(level, e.Tag, norm)
+	r.keys.add(KeyOf(h))
 	s := r.sigs[h]
 	if s == nil {
 		ver := e.Version

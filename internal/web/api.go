@@ -63,6 +63,8 @@ type linesResponse struct {
 	Lines    []lineItem `json:"lines"`
 	Tags     []string   `json:"tags,omitempty"`
 	Versions []string   `json:"versions,omitempty"`
+	// Hidden names the request's hide filters (11.4) on the first page
+	Hidden []hiddenItem `json:"hidden,omitempty"`
 }
 
 const (
@@ -125,6 +127,12 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 
 	split := s.deps.Pipeline.Registry.Split(parse.Platform(sub.Platform))
 	names := s.threadNames(r, id)
+	hide := readHideKeys(q)
+	si, err := s.applyHide(r, sub, dir, ix, hide, &f)
+	if err != nil {
+		s.apiFail(w, "Could not read the shapes of the log's lines.", err)
+		return
+	}
 
 	resp := linesResponse{Lines: []lineItem{}}
 	_, resp.Total = ix.Window(files.Filter{Section: f.Section}, 0, 0)
@@ -180,6 +188,9 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	if offset == 0 && q.Get("line") == "" {
 		resp.Tags = nonEmpty(ix.Tags())
 		resp.Versions = nonEmpty(ix.Versions())
+	}
+	if (offset == 0 || q.Get("line") != "") && (hide.active() || len(f.HideTags) > 0) {
+		resp.Hidden = hiddenItems(ix, logf, split, si, f.Section, hide, f.HideTags)
 	}
 	s.nameTags(r, id, resp.Lines)
 	writeJSON(w, resp)

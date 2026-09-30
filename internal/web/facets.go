@@ -16,6 +16,7 @@ import (
 // entries choosing it would show with every other filter kept.
 type facetsResponse struct {
 	Total    int            `json:"total"`
+	Hidden   int            `json:"hidden"` // entries the hide filters drop (11.4)
 	Matched  int            `json:"matched"`
 	Levels   map[string]int `json:"levels"`
 	Tags     []facetTag     `json:"tags"`
@@ -39,7 +40,8 @@ type facetValue struct {
 // filter parameters (section, levels, tags, thread, version).
 func (s *Server) apiFacets(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, err := s.deps.DB.GetSubmission(r.Context(), id); errors.Is(err, store.ErrNotFound) {
+	sub, err := s.deps.DB.GetSubmission(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
 		apiError(w, http.StatusNotFound, "There is no submission with that id.")
 		return
 	} else if err != nil {
@@ -62,12 +64,17 @@ func (s *Server) apiFacets(w http.ResponseWriter, r *http.Request) {
 		s.apiFail(w, "Could not open the log index.", err)
 		return
 	}
-	fc := ix.Facets(filterFromQuery(q, section))
+	f := filterFromQuery(q, section)
+	if _, err := s.applyHide(r, sub, dir, ix, readHideKeys(q), &f); err != nil {
+		s.apiFail(w, "Could not read the shapes of the log's lines.", err)
+		return
+	}
+	fc := ix.Facets(f)
 	writeJSON(w, s.facetsOf(r, id, ix, section, fc))
 }
 
 func (s *Server) facetsOf(r *http.Request, id string, ix *files.Index, section parse.Section, fc files.Facets) facetsResponse {
-	resp := facetsResponse{Total: fc.Total, Matched: fc.Matched, Levels: map[string]int{}}
+	resp := facetsResponse{Total: fc.Total, Hidden: fc.Hidden, Matched: fc.Matched, Levels: map[string]int{}}
 	for l := parse.LevelV; l <= parse.LevelE; l++ {
 		resp.Levels[l.String()] = fc.Levels[l]
 	}

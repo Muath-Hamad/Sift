@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.4 Hide lines like this one, from the row (SIF-126)
+- [x] A button on every log row, and `h` on the cursor row, opens a menu with counts: *Hide N lines like this* (the same level, tag and message shape the analysis signs), *Hide N lines tagged T*, *Show only the N lines like this*. What is hidden shows as chips with counts and ×, in the Filters panel too, with an Undo; the address carries it; the count, search's "hidden by filters" and every facet respect it. The analysis pass writes `sigs.idx` beside `log.idx`; a report analysed before gets one built from its log on first use, never by a rescan.
+
 ### 11.3 A Device tab for iOS reports (SIF-125)
 - [x] The phone by name (iPhone18,1 is the iPhone 17 Pro), iOS and its build, locale, country and language, the app's versions and each process's last full launch, the build's date and Xcode, the jailbreak check (a warning in the app's own words when it fails), the database size and the peak memory — read from the stored log when the tab first shows, so reports already on file have it. Anatomy §7.1.
 

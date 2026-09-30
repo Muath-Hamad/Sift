@@ -68,7 +68,15 @@ export class Viewer {
       caseSensitive: false,
       wrap: false,
       events: true,
+      // "Hide lines like this" (11.4): shapes by signature key, the one
+      // shape shown alone, and whole tags
+      hide: new Set(),
+      only: "",
+      xtags: new Set(),
     };
+    // what each hide names and hides, for its chip: "sig:k" | "tag:t" |
+    // "only:k" → {label, n}; filled by the row menu and the lines API
+    this.hideInfo = new Map();
     this.readURL();
 
     // data
@@ -94,7 +102,7 @@ export class Viewer {
     this.bindToolbar();
     this.bindKeys();
     document.addEventListener("sift:help", () => this.toggleHelp());
-    this.root.addEventListener("scroll", () => this.schedule());
+    this.root.addEventListener("scroll", () => { this.schedule(); this.closeHideMenu(); });
     this.root.addEventListener("copy", (e) => this.onNativeCopy(e));
     new ResizeObserver(() => this.schedule()).observe(this.root);
     this.reload();
@@ -148,7 +156,8 @@ export class Viewer {
   }
 
   filtersActive() {
-    return this.state.levels.size < LEVELS.length || this.state.tags.size > 0 || !!this.state.thread || !!this.state.version;
+    return this.state.levels.size < LEVELS.length || this.state.tags.size > 0 || !!this.state.thread || !!this.state.version ||
+      this.state.hide.size > 0 || !!this.state.only || this.state.xtags.size > 0;
   }
 
   // syncFilterUI lights the pills a filter is set on and offers the way out
@@ -227,6 +236,28 @@ export class Viewer {
       ul.appendChild(li);
     };
 
+    // what the row menu hid (11.4), first, with the way back
+    const hidden = this.hiddenList();
+    if (hidden.length) {
+      const hs = section("Hidden", data.hidden ? " · " + fmt(data.hidden) + " lines" : "");
+      for (const h of hidden) {
+        const li = el("li", "facet-hidden");
+        const label = h.label || (h.kind === "tag" ? h.key : "lines like one row");
+        const fl = el("span", "fl", (h.kind === "only" ? "Only: " : h.kind === "tag" ? "Tag: " : "") + label);
+        fl.title = label;
+        li.appendChild(fl);
+        if (h.n != null) li.appendChild(el("span", "fn", fmt(h.n)));
+        const x = el("button", "btn btn-quiet btn-sm btn-icon");
+        x.type = "button";
+        x.dataset.unhide = h.kind + ":" + h.key;
+        x.dataset.facetKey = "unhide-" + h.kind + "-" + h.key;
+        x.setAttribute("aria-label", (h.kind === "only" ? "Show everything again, not only " : "Show again: ") + label);
+        x.appendChild(svgIcon("i-x"));
+        li.appendChild(x);
+        hs.ul.appendChild(li);
+      }
+    }
+
     const names = { V: "Verbose", D: "Debug", I: "Info", W: "Warning", E: "Error" };
     const lv = section("Level");
     const lmax = Math.max(...LEVELS.map((l) => data.levels[l] || 0), 1);
@@ -283,6 +314,7 @@ export class Viewer {
     box.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
+      if (b.dataset.unhide !== undefined) { this.unhide(b.dataset.unhide); return; }
       if (b.dataset.facetLevel) { this.toggleLevel(b.dataset.facetLevel); return; }
       if (b.dataset.facetTag !== undefined) {
         const tag = b.dataset.facetTag;
@@ -316,6 +348,164 @@ export class Viewer {
     this.reload(true);
   }
 
+  // ---------- hide lines like this (task 11.4) ----------
+
+  // openHideMenu asks the server what the row's shape and tag cover and
+  // offers to hide either, or to show the shape alone.
+  async openHideMenu(pos, anchor) {
+    this.closeHideMenu(false);
+    const it = this.item(pos);
+    if (!it || it.lvl === "M") return;
+    const menu = el("div", "menu-pop row-menu");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Hide lines");
+    const status = el("div", "rm-status", "Counting the lines like this…");
+    status.setAttribute("role", "status");
+    menu.appendChild(status);
+    document.body.appendChild(menu);
+    const opener = document.activeElement;
+    this.hideMenu = { menu, anchor };
+    this.placeHideMenu();
+    const outside = (e) => { if (!menu.contains(e.target)) this.closeHideMenu(false); };
+    setTimeout(() => document.addEventListener("pointerdown", outside, { once: true }), 0);
+    this.hideMenu.outside = outside;
+    let like;
+    try {
+      like = await this.fetchJSON("like", new URLSearchParams({ e: String(it.e) }));
+    } catch (err) {
+      status.textContent = err.message || "Could not count the lines.";
+      return;
+    }
+    if (this.hideMenu?.menu !== menu) return;
+    menu.textContent = "";
+    const head = el("div", "rm-head", like.label || it.msg || "");
+    head.title = like.label || "";
+    menu.appendChild(head);
+    const items = [];
+    const item = (label, sub, run) => {
+      const b = el("button", "menu-item rm-item");
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.appendChild(el("span", "rm-l", label));
+      if (sub) b.appendChild(el("span", "rm-s", sub));
+      b.addEventListener("click", () => { this.closeHideMenu(false); run(); this.root.focus({ preventScroll: true }); });
+      menu.appendChild(b);
+      items.push(b);
+    };
+    item(`Hide ${plural(like.n, "line", "lines")} like this`, "the same message, whatever its ids and numbers", () => this.hideLike(like));
+    if (like.tag) item(`Hide ${plural(like.tagN, "line", "lines")} tagged ${like.tag}`, "everything under this tag", () => this.hideTag(like.tag, like.tagN));
+    item(`Show only the ${plural(like.n, "line", "lines")} like this`, "and hide everything else", () => this.showOnly(like));
+    this.placeHideMenu();
+    items[0].focus();
+    menu.addEventListener("keydown", (e) => {
+      const i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); this.closeHideMenu(false); (opener?.isConnected ? opener : this.root).focus({ preventScroll: true }); }
+    });
+  }
+
+  placeHideMenu() {
+    const m = this.hideMenu;
+    if (!m) return;
+    const a = (m.anchor?.isConnected ? m.anchor : this.root).getBoundingClientRect();
+    const w = m.menu.offsetWidth, h = m.menu.offsetHeight;
+    const top = a.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, a.top - 4 - h) : a.bottom + 4;
+    const left = Math.min(Math.max(8, a.right - w), window.innerWidth - w - 8);
+    m.menu.style.top = top + "px";
+    m.menu.style.left = left + "px";
+  }
+
+  closeHideMenu() {
+    const m = this.hideMenu;
+    if (!m) return;
+    this.hideMenu = null;
+    if (m.outside) document.removeEventListener("pointerdown", m.outside);
+    m.menu.remove();
+  }
+
+  hideLike(like) {
+    if (this.state.only === like.sig) this.state.only = "";
+    this.state.hide.add(like.sig);
+    this.hideInfo.set("sig:" + like.sig, { label: like.label, n: like.n });
+    this.renderHideChips();
+    this.reload(true);
+    this.flash(`Hid ${plural(like.n, "line", "lines")} like this one.`, { label: "Undo", run: () => this.unhide("sig:" + like.sig) });
+  }
+
+  hideTag(tag, n) {
+    this.state.xtags.add(tag);
+    if (this.state.tags.has(tag)) {
+      // a tag both picked and hidden would show nothing
+      this.state.tags.delete(tag);
+      for (const c of this.toolbar.querySelectorAll("#tag-chips [data-remove-tag]")) if (c.dataset.removeTag === tag) c.closest(".chip")?.remove();
+    }
+    this.hideInfo.set("tag:" + tag, { label: tag, n });
+    this.renderHideChips();
+    this.reload(true);
+    this.flash(`Hid ${plural(n, "line", "lines")} tagged ${tag}.`, { label: "Undo", run: () => this.unhide("tag:" + tag) });
+  }
+
+  showOnly(like) {
+    this.state.only = like.sig;
+    this.state.hide.delete(like.sig);
+    this.hideInfo.set("only:" + like.sig, { label: like.label, n: like.n });
+    this.renderHideChips();
+    this.reload(true);
+  }
+
+  // unhide takes one hide away: "sig:<key>", "tag:<tag>" or "only:<key>"
+  unhide(spec) {
+    const at = spec.indexOf(":");
+    const kind = spec.slice(0, at), key = spec.slice(at + 1);
+    if (kind === "sig") this.state.hide.delete(key);
+    else if (kind === "tag") this.state.xtags.delete(key);
+    else if (kind === "only" && this.state.only === key) this.state.only = "";
+    this.renderHideChips();
+    this.reload(true);
+  }
+
+  takeHidden(list) {
+    for (const h of list) this.hideInfo.set(h.kind + ":" + h.key, { label: h.label, n: h.n });
+    this.renderHideChips();
+    if (this.facetsData) this.renderFacets();
+  }
+
+  hiddenList() {
+    const out = [];
+    const add = (kind, key) => out.push({ kind, key, ...(this.hideInfo.get(kind + ":" + key) || {}) });
+    if (this.state.only) add("only", this.state.only);
+    for (const k of this.state.hide) add("sig", k);
+    for (const t of this.state.xtags) add("tag", t);
+    return out;
+  }
+
+  // renderHideChips draws what is hidden beside the filters: "Hidden",
+  // "Hidden tag" or "Only", a sample of the lines, how many, and ×.
+  renderHideChips() {
+    const box = this.toolbar.querySelector("#hide-chips");
+    if (!box) return;
+    box.textContent = "";
+    const prefix = { sig: "Hidden", tag: "Hidden tag", only: "Only" };
+    for (const h of this.hiddenList()) {
+      const label = h.label || (h.kind === "tag" ? h.key : "lines like one row");
+      const chip = el("span", "chip chip-hide chip-" + h.kind);
+      chip.appendChild(el("span", "ch-k", prefix[h.kind]));
+      const v = el("span", "ch-v", label);
+      v.title = label;
+      chip.appendChild(v);
+      if (h.n != null) chip.appendChild(el("span", "ch-n", fmt(h.n)));
+      const x = el("button");
+      x.type = "button";
+      x.dataset.unhide = h.kind + ":" + h.key;
+      x.setAttribute("aria-label", (h.kind === "only" ? "Show everything again, not only " : "Show again: ") + label);
+      x.appendChild(svgIcon("i-x"));
+      chip.appendChild(x);
+      box.appendChild(chip);
+    }
+    box.hidden = !box.childElementCount;
+  }
+
   removeTag(tag) {
     this.state.tags.delete(tag);
     for (const c of this.toolbar.querySelectorAll("#tag-chips [data-remove-tag]")) if (c.dataset.removeTag === tag) c.closest(".chip")?.remove();
@@ -347,6 +537,10 @@ export class Viewer {
     if (p.has("levels")) this.state.levels = new Set(p.get("levels").split("").filter((l) => LEVELS.includes(l)));
     if (!this.state.levels.size) this.state.levels = new Set(LEVELS); // none on is not a state (n9)
     if (p.get("tags")) this.state.tags = new Set(p.get("tags").split(",").filter(Boolean));
+    const key = (k) => /^[0-9a-f]{16}$/.test(k);
+    this.state.hide = new Set((p.get("hide") || "").split(",").filter(key));
+    this.state.only = key(p.get("only") || "") ? p.get("only") : "";
+    this.state.xtags = new Set((p.get("xtags") || "").split(",").filter(Boolean));
     this.state.thread = p.get("thread") || "";
     this.state.version = p.get("version") || "";
     this.state.q = p.get("q") || "";
@@ -366,6 +560,9 @@ export class Viewer {
     const set = (k, v, def) => (v === def ? p.delete(k) : p.set(k, v));
     set("levels", LEVELS.filter((l) => this.state.levels.has(l)).join(""), "VDIWE");
     set("tags", [...this.state.tags].join(","), "");
+    set("hide", [...this.state.hide].join(","), "");
+    set("only", this.state.only, "");
+    set("xtags", [...this.state.xtags].join(","), "");
     set("thread", this.state.thread, "");
     set("version", this.state.version, "");
     set("q", this.state.q, "");
@@ -381,6 +578,7 @@ export class Viewer {
     const t = this.toolbar;
     for (const b of t.querySelectorAll("[data-level]")) b.setAttribute("aria-pressed", String(this.state.levels.has(b.dataset.level)));
     for (const tag of this.state.tags) this.addTagChip(tag, false);
+    this.renderHideChips();
     const th = t.querySelector("#thread-select"); if (th) th.value = this.state.thread;
     const ve = t.querySelector("#version-select"); if (ve) ve.value = this.state.version;
     const q = t.querySelector("#search-input"); if (q) q.value = this.state.q;
@@ -401,6 +599,8 @@ export class Viewer {
       if (e.target.closest("[data-add-tag]")) { this.promptTag(); return; }
       const rm = e.target.closest("[data-remove-tag]");
       if (rm) { this.removeTag(rm.dataset.removeTag); return; }
+      const uh = e.target.closest("[data-unhide]");
+      if (uh) { this.unhide(uh.dataset.unhide); return; }
       if (e.target.closest("[data-wrap]")) { this.setWrap(!this.state.wrap); return; }
       if (e.target.closest("[data-events-toggle]")) { this.setEvents(!this.state.events); return; }
       if (e.target.closest("[data-facets-toggle]")) { this.setFacets(!this.facetsOn, true); return; }
@@ -534,6 +734,9 @@ export class Viewer {
     p.set("section", this.state.section);
     p.set("levels", LEVELS.filter((l) => this.state.levels.has(l)).join(""));
     if (this.state.tags.size) p.set("tags", [...this.state.tags].join(","));
+    if (this.state.hide.size) p.set("hide", [...this.state.hide].join(","));
+    if (this.state.only) p.set("only", this.state.only);
+    if (this.state.xtags.size) p.set("xtags", [...this.state.xtags].join(","));
     if (this.state.thread) p.set("thread", this.state.thread);
     if (this.state.version) p.set("version", this.state.version);
     for (const k in extra) p.set(k, extra[k]);
@@ -602,6 +805,7 @@ export class Viewer {
     const off = data.offset ?? 0;
     const lines = data.lines || [];
     if (off % PAGE === 0) this.pages.set(off / PAGE, lines);
+    if (data.hidden) this.takeHidden(data.hidden);
     this.matched = data.matched ?? 0;
     this.total = data.total ?? this.total;
     this.showCount();
@@ -636,6 +840,7 @@ export class Viewer {
       this.pages.set(pi, data.lines || []);
       this.matched = data.matched ?? 0;
       this.total = data.total ?? 0;
+      if (data.hidden) this.takeHidden(data.hidden);
       if (data.versions) this.fillSelect("#version-select", data.versions, this.state.version);
       this.showCount();
       return this.pages.get(pi);
@@ -837,6 +1042,18 @@ export class Viewer {
       fold.appendChild(document.createTextNode(open ? `${it.stack} ${what}` : `+${it.stack} ${what}`));
       cell(el("span", "fold-cell")).appendChild(fold);
     }
+    // "Hide lines like this" (11.4): shows on hover and on the cursor row;
+    // like the fold it is no Tab stop — h opens it on the cursor row
+    if (!isFrame && !it.frame) {
+      const hb = el("button", "hide-btn");
+      hb.type = "button";
+      hb.tabIndex = -1;
+      hb.dataset.hideRow = String(entryIndex);
+      hb.title = "Hide lines like this (h)";
+      hb.setAttribute("aria-label", "Hide lines like this");
+      hb.appendChild(svgIcon("i-eye-off"));
+      cell(el("span", "hide-cell")).appendChild(hb);
+    }
     return r;
   }
 
@@ -916,6 +1133,8 @@ export class Viewer {
     this.root.addEventListener("click", (e) => {
       const fold = e.target.closest("[data-fold]");
       if (fold) { this.toggleFold(Number(fold.dataset.fold)); return; }
+      const hb = e.target.closest("[data-hide-row]");
+      if (hb) { this.openHideMenu(Number(hb.dataset.hideRow), hb); return; }
       const tok = e.target.closest("[data-id-token]");
       if (tok) { this.openRelated(tok.dataset.idToken); return; }
       const tag = e.target.closest(".tag[data-tag]");
@@ -943,6 +1162,11 @@ export class Viewer {
       else if (k === "/") { e.preventDefault(); this.toolbar.querySelector("#search-input")?.focus(); }
       else if (k === "Escape") { this.closeRelated(); this.selected.clear(); this.render(); }
       else if (k === "w") { this.setWrap(!this.state.wrap); }
+      else if (k === "h" && this.cursor >= 0) {
+        e.preventDefault();
+        const row = this.body.querySelector(".row.cursor");
+        this.openHideMenu(this.cursor, row?.querySelector("[data-hide-row]") || row || this.root);
+      }
       else if (k === "?") { this.toggleHelp(); }
       else if (k >= "1" && k <= "5") { this.toggleLevel(LEVELS[Number(k) - 1]); }
       else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "c") { this.copySelection(e); }
@@ -1217,6 +1441,10 @@ export class Viewer {
     this.state.tags.clear();
     this.state.thread = "";
     this.state.version = "";
+    this.state.hide.clear();
+    this.state.only = "";
+    this.state.xtags.clear();
+    this.renderHideChips();
     for (const b of this.toolbar.querySelectorAll("[data-level]")) b.setAttribute("aria-pressed", "true");
     for (const c of this.toolbar.querySelectorAll("#tag-chips .chip:not(.chip-add)")) c.remove();
     const th = this.toolbar.querySelector("#thread-select"); if (th) th.value = "";
@@ -1226,11 +1454,18 @@ export class Viewer {
     if (this.state.q) this.runSearch();
   }
 
-  flash(text) {
+  flash(text, action) {
     for (const old of this.toolbar.querySelectorAll(":scope > .notice[data-flash]")) if (old.firstChild?.textContent === text) old.remove();
     const n = el("div", "notice notice-info", text);
     n.dataset.flash = "1";
     n.setAttribute("role", "status");
+    if (action) {
+      // an Undo beside the sentence (11.4)
+      const b = el("button", "btn btn-quiet btn-sm", action.label);
+      b.type = "button";
+      b.addEventListener("click", () => { n.remove(); action.run(); });
+      n.appendChild(b);
+    }
     const x = el("button", "x"); x.type = "button"; x.setAttribute("aria-label", "Dismiss"); x.dataset.noticeDismiss = "1"; x.appendChild(svgIcon("i-x"));
     n.appendChild(x);
     this.toolbar.appendChild(n);
@@ -1393,7 +1628,7 @@ export class Viewer {
     title.id = "kbd-overlay-title";
     panel.appendChild(title);
     const list = el("div", "kbd-list");
-    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["← / →", "Move between ids on the cursor row; Enter opens one"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["Ctrl+C", "Copy selected raw lines, or the selected text"], [/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K", "Search or jump to a report, a signature or a page"], ["?", "This overlay"]];
+    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["← / →", "Move between ids on the cursor row; Enter opens one"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["h", "Hide lines like the cursor row, or its tag"], ["Ctrl+C", "Copy selected raw lines, or the selected text"], [/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K", "Search or jump to a report, a signature or a page"], ["?", "This overlay"]];
     for (const [k, d] of rows) { list.appendChild(el("kbd", "kbd", k)); list.appendChild(el("span", "", d)); }
     panel.appendChild(list);
     const close = el("button", "btn btn-sm", "Close"); close.type = "button";
@@ -1445,6 +1680,11 @@ function timeOnly(ts) {
 
 // fmt groups a count with English digits whatever the browser's locale
 // (n13): the viewer's numbers read the same as the log's.
+// plural is "1 line", "212 lines"
+function plural(n, one, many) {
+  return `${fmt(n)} ${n === 1 ? one : many}`;
+}
+
 function fmt(n) {
   return Number(n).toLocaleString("en-US");
 }
