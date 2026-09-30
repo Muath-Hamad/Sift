@@ -48,7 +48,8 @@ func TestUploadRows(t *testing.T) {
 	if !strings.Contains(results["mock-submission.zip"], "Already uploaded on") {
 		t.Errorf("mock row = %q, want the duplicate sentence", results["mock-submission.zip"])
 	}
-	if !strings.Contains(results["screenshot.png"], "This file does not look like an Android or iOS debug log.") {
+	// named for what it is, with what to upload instead (11.7)
+	if !strings.Contains(results["screenshot.png"], "This file is a PNG image, not a debug log. In the app, send the debug log") {
 		t.Errorf("junk row = %q, want a rejection sentence", results["screenshot.png"])
 	}
 	if n := s.num(t, `document.querySelectorAll('form.upload [data-rows] .upload-row .result.reject').length`); n != 1 {

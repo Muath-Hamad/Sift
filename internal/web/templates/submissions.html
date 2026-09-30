@@ -18,6 +18,14 @@
   <div class="upload-head"><h2>Upload reports</h2><span class="upload-status" id="upload-status" aria-live="polite" hidden></span><button class="btn btn-quiet btn-sm btn-icon" type="button" data-upload-close aria-label="Close upload"><svg class="icon"><use href="#i-x"/></svg></button></div>
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <label class="dropzone"><span class="dz-icon" aria-hidden="true"><svg class="icon"><use href="#i-upload"/></svg></span><span class="dz-title">Drop report zips here or <span class="choose">choose files</span></span><span class="dz-hint">Android and iOS debug-log zips, a .gz or a .txt log · up to twenty at once</span><input type="file" name="files[]" multiple accept=".zip,.gz,.txt,application/zip,application/gzip,text/plain" class="visually-hidden-input"></label>
+  <details class="intro upload-help" data-intro="upload"><summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>What to upload, and how</summary>
+    <ul class="intro-list">
+      <li><strong>Android:</strong> the tester sends the debug log from the app (<em>Submit debug log</em>). It makes a zip named like <code>Android_…zip</code> with <code>DebugLogs.txt</code> and <code>Feedback.txt</code> inside. Upload that zip as it is.</li>
+      <li><strong>iOS:</strong> the tester shares the debug log from the app (<em>Share debug log</em>). It makes a zip named like <code>iOS_…zip</code> with the app's logs and the tester's message inside. Upload that zip as it is.</li>
+      <li>One zip per report, up to twenty at once: drop them all together. A single <code>.txt</code>, <code>.log</code> or <code>.gz</code> taken from a report works too.</li>
+      <li>No need to unzip, zip again or rename anything. Not a debug log: screenshots, screen recordings, <code>adb logcat</code> output, RAR or 7z archives, password-protected zips — Sift says which one it got and what to upload instead.</li>
+    </ul>
+  </details>
   <div class="upload-actions"><button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg>Upload</button></div>
   <div class="upload-rows" data-rows></div>
   {{if .Results}}{{template "upload-results" .Results}}{{end}}

@@ -3,8 +3,10 @@ package ingest
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Muath-Hamad/sift/internal/parse"
@@ -114,7 +116,8 @@ func TestFinderArtefactsAreNotMembers(t *testing.T) {
 	}
 
 	only := build(t, map[string][]byte{"__MACOSX/" + folder + "._DebugLogs.txt": mockBytes(t)}, []string{"__MACOSX/" + folder + "._DebugLogs.txt"})
-	if _, err := Extract(only, registry(t), DefaultLimits); err != ErrNoLogInZip {
+	// the refusal says so and what to upload instead (11.7)
+	if _, err := Extract(only, registry(t), DefaultLimits); !errors.Is(err, ErrNoLogInZip) || !strings.HasPrefix(err.Error(), "This zip holds no debug log. ") {
 		t.Errorf("a zip of Finder artefacts only: err = %v, want %v", err, ErrNoLogInZip)
 	}
 }
@@ -127,7 +130,8 @@ func TestFeedbackFileIsNotALog(t *testing.T) {
 	if err := os.WriteFile(p, []byte("======== FEEDBACK =========\nReason: Something's not working\nComment:\nlate\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Extract(p, registry(t), DefaultLimits); err != ErrNotLog {
+	// named for what it is (11.7)
+	if _, err := Extract(p, registry(t), DefaultLimits); !errors.Is(err, ErrNotLog) || !strings.Contains(err.Error(), "the message the app writes beside the log (Feedback.txt), without the log") {
 		t.Errorf("Feedback.txt alone: err = %v, want %v", err, ErrNotLog)
 	}
 }

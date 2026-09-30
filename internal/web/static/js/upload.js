@@ -60,6 +60,28 @@ if (form) {
     pump();
   }
 
+  // dropped turns a drop into files; a folder gets a row saying what to
+  // upload instead (task 11.7) — a browser uploads files, and a report's
+  // folder is what the app's zip unpacks to. Items are read at once: they
+  // are gone once the drop event returns.
+  function dropped(dt) {
+    const folders = new Set();
+    for (const it of Array.from(dt?.items || [])) {
+      const entry = it.webkitGetAsEntry?.();
+      if (entry?.isDirectory) folders.add(entry.name);
+    }
+    for (const name of folders) {
+      refuse(name, "This is a folder. Upload the zip the app made for the report, not the folder unpacked from it, or zip the folder and upload that.");
+    }
+    return Array.from(dt?.files || []).filter((f) => !folders.has(f.name));
+  }
+
+  function refuse(name, sentence) {
+    const row = el("div", "upload-row");
+    row.append(el("span", "name", name), el("span", "size", "—"), el("span", "progress"), el("span", "result reject", sentence));
+    rows.appendChild(row);
+  }
+
   function pump() {
     while (active < PARALLEL && queue.length) send(queue.shift());
   }
@@ -123,7 +145,8 @@ if (form) {
   zone.addEventListener("drop", (e) => {
     e.preventDefault();
     zone.classList.remove("over");
-    if (e.dataTransfer?.files?.length) add(Array.from(e.dataTransfer.files));
+    const files = dropped(e.dataTransfer);
+    if (files.length) add(files);
   });
   // dropping anywhere on the page opens the section and takes the files
   document.addEventListener("dragover", (e) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
@@ -132,6 +155,7 @@ if (form) {
     e.preventDefault();
     form.hidden = false;
     document.querySelector("[data-upload-toggle]")?.setAttribute("aria-pressed", "true");
-    add(Array.from(e.dataTransfer.files));
+    const files = dropped(e.dataTransfer);
+    if (files.length) add(files);
   });
 }
