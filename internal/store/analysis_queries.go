@@ -232,6 +232,50 @@ func (d *DB) TopSignatures(ctx context.Context, f AnalysisFilter, q SignatureQue
 	return out, more, nil
 }
 
+// SignatureRef is a signature found from one log line (task 11.12): its id
+// for /signatures/{id}, and how many reports and lines have it.
+type SignatureRef struct {
+	ID      int64
+	Reports int
+	Lines   int
+}
+
+// SignatureByKey finds the signature whose hash starts with key: the
+// sixteen hex digits sigs.idx keeps for a line. The prefix is a range on
+// the hash's unique index. None, or two sharing the prefix, is
+// ErrNotFound: a line links to one signature or to none.
+func (d *DB) SignatureByKey(ctx context.Context, key string) (*SignatureRef, error) {
+	if len(key) != 16 || strings.Trim(key, "0123456789abcdef") != "" {
+		return nil, ErrNotFound
+	}
+	rows, err := d.r.QueryContext(ctx, `SELECT id FROM signatures WHERE hash >= ? AND hash < ? LIMIT 2`, key, key+"g")
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(ids) != 1 {
+		return nil, ErrNotFound
+	}
+	ref := &SignatureRef{ID: ids[0]}
+	if err := d.r.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(count), 0) FROM signature_occurrences WHERE signature_id = ?`, ref.ID).
+		Scan(&ref.Reports, &ref.Lines); err != nil {
+		return nil, err
+	}
+	return ref, nil
+}
+
 // SignatureStatFor is one signature's row under the filter, whatever its
 // level, section or mute state. It is what a mute action answers with.
 func (d *DB) SignatureStatFor(ctx context.Context, id int64, f AnalysisFilter) (*SignatureStat, error) {

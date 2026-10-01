@@ -41,6 +41,8 @@
 .rm-l { font: 500 var(--t-md) var(--font-ui); }
 .rm-s { color: var(--fg-2); font: var(--t-xs) var(--font-ui); }
 .rm-status { padding: 8px 10px; color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
+.rm-sep { height: 1px; margin: 2px 0; background: var(--line-0); }
+a.menu-item.rm-item { color: inherit; text-decoration: none; }
 .chip-hide { background: var(--bg-2); }
 .chip-hide .ch-k { color: var(--fg-2); }
 .chip-hide .ch-v { max-width: 260px; overflow: hidden; text-overflow: ellipsis; font: var(--t-xs) var(--font-mono); color: var(--fg-0); }

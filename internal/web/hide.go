@@ -230,13 +230,18 @@ func entryLabel(ix *files.Index, logf *os.File, split func(parse.Section, string
 }
 
 // likeResponse is what a row's menu offers (task 11.4): the row's shape
-// and tag, and how many entries of its stream each would hide.
+// and tag, and how many entries of its stream each would hide; and the
+// shape's signature across every report (11.12), when the analysis has
+// one for it.
 type likeResponse struct {
-	Sig   string `json:"sig"`
-	Label string `json:"label"`
-	N     int    `json:"n"`
-	Tag   string `json:"tag"`
-	TagN  int    `json:"tagN"`
+	Sig     string `json:"sig"`
+	Label   string `json:"label"`
+	N       int    `json:"n"`
+	Tag     string `json:"tag"`
+	TagN    int    `json:"tagN"`
+	SigID   int64  `json:"sigId,omitempty"`
+	Reports int    `json:"reports,omitempty"`
+	Lines   int    `json:"lines,omitempty"`
 }
 
 // apiLike answers GET /api/submissions/{id}/like?e=<entry>.
@@ -296,5 +301,11 @@ func (s *Server) apiLike(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resp.Label = entryLabel(ix, logf, s.deps.Pipeline.Registry.Split(parse.Platform(sub.Platform)), ei)
+	switch ref, err := s.deps.DB.SignatureByKey(r.Context(), resp.Sig); {
+	case err == nil:
+		resp.SigID, resp.Reports, resp.Lines = ref.ID, ref.Reports, ref.Lines
+	case !errors.Is(err, store.ErrNotFound):
+		slog.Warn("could not find the line's signature", "id", id, "sig", resp.Sig, "err", err) // the menu still hides
+	}
 	writeJSON(w, resp)
 }

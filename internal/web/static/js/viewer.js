@@ -358,7 +358,7 @@ export class Viewer {
     if (!it || it.lvl === "M") return;
     const menu = el("div", "menu-pop row-menu");
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "Hide lines");
+    menu.setAttribute("aria-label", "Lines like this");
     const status = el("div", "rm-status", "Counting the lines like this…");
     status.setAttribute("role", "status");
     menu.appendChild(status);
@@ -395,6 +395,17 @@ export class Viewer {
     item(`Hide ${plural(like.n, "line", "lines")} like this`, "the same message, whatever its ids and numbers", () => this.hideLike(like));
     if (like.tag) item(`Hide ${plural(like.tagN, "line", "lines")} tagged ${like.tag}`, "everything under this tag", () => this.hideTag(like.tag, like.tagN));
     item(`Show only the ${plural(like.n, "line", "lines")} like this`, "and hide everything else", () => this.showOnly(like));
+    if (like.sigId) {
+      // the same shape in every report: its signature's page (11.12)
+      menu.appendChild(el("div", "rm-sep"));
+      const a = el("a", "menu-item rm-item rm-across");
+      a.href = `/signatures/${like.sigId}`;
+      a.setAttribute("role", "menuitem");
+      a.appendChild(el("span", "rm-l", "See it across all reports"));
+      a.appendChild(el("span", "rm-s", like.reports > 1 ? `in ${plural(like.reports, "report", "reports")} · ${plural(like.lines, "line", "lines")}` : "only this report has it so far"));
+      menu.appendChild(a);
+      items.push(a);
+    }
     this.placeHideMenu();
     items[0].focus();
     menu.addEventListener("keydown", (e) => {
