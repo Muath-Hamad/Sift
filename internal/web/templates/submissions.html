@@ -2,7 +2,7 @@
 {{define "content"}}
 <div class="title-row">
   <div class="title-text"><h1>Submissions</h1><p class="subtitle">Debug-log reports from your testers and users, newest first.</p></div>
-  {{if .Admin}}<div class="actions"><button class="btn btn-primary" type="button" data-upload-toggle aria-controls="upload" aria-pressed="{{if .UploadOpen}}true{{else}}false{{end}}"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{end}}
+  {{if .Admin}}<div class="actions">{{if .ImportOn}}<button class="btn" type="button" data-import-toggle aria-controls="import" aria-pressed="{{if .ImportOpen}}true{{else}}false{{end}}"><svg class="icon"><use href="#i-download"/></svg>Import from MinIO</button>{{end}}<button class="btn btn-primary" type="button" data-upload-toggle aria-controls="upload" aria-pressed="{{if .UploadOpen}}true{{else}}false{{end}}"><svg class="icon"><use href="#i-upload"/></svg>Upload reports</button></div>{{end}}
 </div>
 <details class="intro" data-intro="submissions"><summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How this page works</summary>
   <ul class="intro-list">
@@ -31,6 +31,27 @@
   <div class="upload-rows" data-rows></div>
   {{if .Results}}{{template "upload-results" .Results}}{{end}}
 </form>{{end}}
+
+{{if .ImportOn}}<section class="upload import" id="import" aria-labelledby="import-title"{{if not .ImportOpen}} hidden{{end}}>
+  <div class="upload-head"><h2 id="import-title">Import from MinIO</h2><button class="btn btn-quiet btn-sm btn-icon" type="button" data-import-close aria-label="Close the import"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <p class="import-what">Sift runs the import command set in <code>.env</code>. It copies the debug logs uploaded in the days you pick into an empty folder, and Sift then reads each one as an upload, with the same checks; a report already here is skipped.</p>
+  <p class="import-cmd"><span class="label">SIFT_MINIO_COMMAND</span><code>{{.ImportCommand}}</code></p>
+  <form class="import-form" method="post" action="/imports" hx-post="/imports" hx-target="#import-run" hx-swap="outerHTML">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="import-quick" role="group" aria-label="Import the last">
+      <button class="btn" type="submit" name="days" value="1">Last day</button>
+      <button class="btn" type="submit" name="days" value="7">Last 7 days</button>
+      <button class="btn" type="submit" name="days" value="30">Last 30 days</button>
+    </div>
+    <div class="import-dates">
+      <label class="field-inline">From <input class="input" type="date" name="from" value="{{.ImportFrom}}"></label>
+      <label class="field-inline">To <input class="input" type="date" name="to" value="{{.ImportTo}}"></label>
+      <button class="btn btn-primary" type="submit">Import these days</button>
+      <span class="dim small">Whole days in UTC, both included.</span>
+    </div>
+  </form>
+  {{template "import-run" .Import}}
+</section>{{end}}
 
 <form id="filters" class="filters" hx-get="/submissions" hx-target="#submissions-list" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change, submit, input changed delay:300ms from:#list-search">
   <input type="hidden" name="mode" value="{{.Filter.Mode}}">

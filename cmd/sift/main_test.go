@@ -311,3 +311,17 @@ func TestReclaimNowShrinksTheDatabase(t *testing.T) {
 		t.Errorf("-reclaim on a read-only data directory = %v, want one sentence naming the fix", err)
 	}
 }
+
+// TestRunRefusesAnImportCommandThatDoesNotParse is 11.14: an unclosed
+// quote in SIFT_MINIO_COMMAND stops startup with a sentence, not the
+// first import.
+func TestRunRefusesAnImportCommandThatDoesNotParse(t *testing.T) {
+	cfg := config.Defaults
+	cfg.DataDir = filepath.Join(t.TempDir(), "data")
+	cfg.AdminPassword = "smoke-test"
+	cfg.MinioCommand = `mc cp 'minio/logs "$SIFT_IMPORT_DIR"`
+	err := run(context.Background(), cfg, nil)
+	if err == nil || err.Error() != "SIFT_MINIO_COMMAND does not read as a command: a ' quote is not closed. Write it on one line, and close every quote" {
+		t.Errorf("run = %v, want the command's sentence", err)
+	}
+}

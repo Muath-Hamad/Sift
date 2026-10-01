@@ -276,6 +276,32 @@ func TestGalleryDeviceWarnings(t *testing.T) {
 	g.snapAll("16d-report-android-device-warnings", false, themes)
 }
 
+// TestGalleryImport photographs the admin's import from MinIO (11.14): a
+// run that fetched the mock, and the README's mc command on a machine
+// without mc, which is the sentence an owner without mc meets first.
+func TestGalleryImport(t *testing.T) {
+	dir, themes := galleryDir(t)
+	s := newSessionWith(t, cpImport(t))
+	g := &gallery{t: t, s: s, dir: dir}
+	g.viewport(1440, 900)
+	s.login(t)
+	s.click(t, "opening the import", "[data-import-toggle]")
+	s.click(t, "the last 7 days", `#import .import-quick button[value="7"]`)
+	s.waitSelector(t, "the file's row", `#import-run .upload-row .result a[href^="/submissions/"]`)
+	g.snapAll("27-import-from-minio", false, themes)
+
+	s = newSessionWith(t, func(cfg *config.Config) {
+		cfg.MinioCommand = `mc cp --recursive --newer-than "$SIFT_NEWER_THAN" --older-than "$SIFT_OLDER_THAN" minio/debuglogs/ "$SIFT_IMPORT_DIR/"`
+	})
+	g = &gallery{t: t, s: s, dir: dir}
+	g.viewport(1440, 900)
+	s.login(t)
+	s.click(t, "opening the import", "[data-import-toggle]")
+	s.click(t, "the last 7 days", `#import .import-quick button[value="7"]`)
+	s.waitSelector(t, "the failure", `#import-run .notice-error`)
+	g.snapAll("28-import-without-mc", false, themes)
+}
+
 // galleryDir is where make gallery wants the pictures and in which themes;
 // a run without SIFT_E2E_GALLERY skips the photographing.
 func galleryDir(t *testing.T) (dir string, themes []string) {

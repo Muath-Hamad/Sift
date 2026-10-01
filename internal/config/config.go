@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -46,6 +47,13 @@ type Config struct {
 	// ("Signal 5.24.7.40 (9309)"), on both platforms (task 10.7). The
 	// owner's app is a fork with its own name, which may change again.
 	AppName string
+	// MinioCommand fetches debug logs from the team's MinIO for the admin's
+	// import (task 11.14), the one exception to Sift's no-outbound-calls
+	// rule; empty turns the import off. Sift runs it with the date range
+	// and an empty folder in SIFT_IMPORT_* variables, then reads what it
+	// left there as uploads. MinioTimeout bounds one run.
+	MinioCommand string
+	MinioTimeout time.Duration
 }
 
 // Defaults are the values used when a variable is unset or empty.
@@ -62,6 +70,7 @@ var Defaults = Config{
 	AppPackagePrefix: "org.thoughtcrime.securesms",
 	ViewerAccess:     "admin",
 	AppName:          "Signal",
+	MinioTimeout:     10 * time.Minute,
 }
 
 // Load reads configuration through getenv, which lets tests supply their
@@ -112,6 +121,14 @@ func Load(getenv func(string) string) (Config, error) {
 		c.AppPackagePrefix = v
 	}
 	c.IOSAppPrefix = getenv("SIFT_IOS_APP_PREFIX")
+	c.MinioCommand = strings.TrimSpace(getenv("SIFT_MINIO_COMMAND"))
+	if v := getenv("SIFT_MINIO_TIMEOUT"); v != "" {
+		d, perr := time.ParseDuration(v)
+		if perr != nil || d <= 0 {
+			return Config{}, fmt.Errorf("SIFT_MINIO_TIMEOUT must be a positive duration such as 10m or 1h, got %q", v)
+		}
+		c.MinioTimeout = d
+	}
 
 	c.AdminPassword = getenv("SIFT_ADMIN_PASSWORD")
 	if c.AdminPassword == "" {
@@ -213,6 +230,8 @@ func (c Config) Vars() []Var {
 		{Name: "SIFT_APP_NAME", Value: c.AppName},
 		{Name: "SIFT_APP_PACKAGE_PREFIX", Value: c.AppPackagePrefix},
 		{Name: "SIFT_IOS_APP_PREFIX", Value: c.IOSAppPrefix},
+		{Name: "SIFT_MINIO_COMMAND", Value: MaskCredentials(c.MinioCommand)},
+		{Name: "SIFT_MINIO_TIMEOUT", Value: duration(c.MinioTimeout)},
 	}
 	for i := range vars {
 		if vars[i].Value == "" {
@@ -287,4 +306,15 @@ func boolVar(getenv func(string) string, name string, def bool) (bool, error) {
 		return false, fmt.Errorf("%s must be true or false, got %q", name, v)
 	}
 	return b, nil
+}
+
+// credentialsRe is the user:password@ of a URL, as in an mc host given
+// inline: https://KEY:SECRET@minio.example.com. A secret key may hold a
+// slash, so the password runs to the @.
+var credentialsRe = regexp.MustCompile(`://[^/\s:@'"]+:[^\s@'"]+@`)
+
+// MaskCredentials hides a URL's user:password@ in a command shown on a
+// page (task 11.14); the rest of the command stays readable.
+func MaskCredentials(cmd string) string {
+	return credentialsRe.ReplaceAllString(cmd, "://•••:•••@")
 }

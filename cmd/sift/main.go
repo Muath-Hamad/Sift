@@ -69,6 +69,13 @@ func main() {
 // port 0 and needs to know what it got.
 func run(ctx context.Context, cfg config.Config, ready func(addr string)) error {
 	slog.Info("starting", "version", version, "config", cfg.String())
+	// an import command that does not parse stops here, not at the first
+	// import (11.14)
+	if cfg.MinioCommand != "" {
+		if _, err := ingest.Words(cfg.MinioCommand, func(string) string { return "" }); err != nil {
+			return fmt.Errorf("SIFT_MINIO_COMMAND does not read as a command: %v. Write it on one line, and close every quote", err)
+		}
+	}
 
 	dataDir, err := files.New(cfg.DataDir)
 	if err != nil {
@@ -125,7 +132,10 @@ func run(ctx context.Context, cfg config.Config, ready func(addr string)) error 
 		return err
 	}
 
-	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dataDir, Pipeline: pipe, Version: version})
+	// the admin's import from MinIO (11.14): the configured command, run
+	// under the server's context so a shutdown stops it
+	imp := &ingest.Importer{Command: cfg.MinioCommand, Timeout: cfg.MinioTimeout, TmpDir: dataDir.TmpDir(), Receive: pipe.Receive, Base: ctx}
+	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dataDir, Pipeline: pipe, Importer: imp, Version: version})
 	if err != nil {
 		return fmt.Errorf("http setup failed: %v", err)
 	}

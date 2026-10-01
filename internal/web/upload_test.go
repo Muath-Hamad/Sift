@@ -71,7 +71,8 @@ func newPipelineServerWith(t *testing.T, mutate func(*config.Config)) (*Server, 
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	s, err := New(Deps{Config: cfg, DB: db, Files: dir, Pipeline: pipe, Version: "test"})
+	imp := &ingest.Importer{Command: cfg.MinioCommand, Timeout: cfg.MinioTimeout, TmpDir: dir.TmpDir(), Receive: pipe.Receive, Base: ctx} // as main builds it (11.14)
+	s, err := New(Deps{Config: cfg, DB: db, Files: dir, Pipeline: pipe, Importer: imp, Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}

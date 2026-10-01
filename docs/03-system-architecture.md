@@ -16,7 +16,7 @@ This document is the source of truth for how Sift is built. `04-tasks.md` sequen
 - Detect crashes, ANRs, exceptions, errors, blocked threads, and admin-defined patterns automatically.
 - Aggregate across submissions: recurring signatures, counts by version/OS/device.
 - Let the admin mute signatures, dismiss events, and add/disable rules.
-- Run as one static binary in one container, ≤ 30 MB idle RSS, ≤ 20 MB image, fully offline.
+- Run as one static binary in one container, ≤ 30 MB idle RSS, ≤ 20 MB image, fully offline, but for the admin's import from MinIO (task 11.14), which runs a configured command.
 
 **Non-goals (v1)**
 - Multi-user. Export. Alerting. External integrations. Realtime push. Charts library. Light theme.
@@ -630,7 +630,7 @@ In `content` mode a submission contributes to every bucket its `[content_start, 
 - Uploads: size cap, zip-slip protection, decompression bomb guard (reject if decompressed > 8 × compressed or > 256 MB), path components never taken from the archive.
 - Headers: `Content-Security-Policy: default-src 'self'`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`.
 - Log content is rendered via `html/template` (auto-escaped). The viewer builds DOM via `textContent`, never `innerHTML` with log text.
-- No outbound network calls anywhere in the codebase. A test asserts that the binary imports no package that dials out except `net/http` server usage.
+- No outbound network calls anywhere in Sift's code. The one exception is the admin's import from MinIO (task 11.14, accepted by the owners). Sift starts the command in `SIFT_MINIO_COMMAND`, which may reach the network, only when the admin presses Import. The command's environment has Sift's passwords removed, and it fills a folder under `DATA_DIR/tmp` that Sift then reads through the upload's `Receive`. `TestOnlyTheImportStartsPrograms` keeps `os/exec` to `internal/ingest/import.go`.
 
 ---
 
@@ -681,7 +681,7 @@ Query budget: every analysis page must render in < 300 ms with 1 000 submissions
 
 ## 15. Configuration
 
-See `02-agent-instructions.md` §Environment. Additional optional vars: `SIFT_APP_PACKAGE_PREFIX` (default `org.thoughtcrime.securesms`; Android `top_app_frame`), `SIFT_IOS_APP_PREFIX` (default settled by 2i.0a; iOS `top_app_frame`), `SIFT_COOKIE_SECURE` (default `false`), `SIFT_BIND` (default `0.0.0.0`). All of them are in the env table in `02-agent-instructions.md`. `GET /settings` displays effective values with the password redacted.
+See `02-agent-instructions.md` §Environment. Additional optional vars: `SIFT_APP_PACKAGE_PREFIX` (default `org.thoughtcrime.securesms`; Android `top_app_frame`), `SIFT_IOS_APP_PREFIX` (default settled by 2i.0a; iOS `top_app_frame`), `SIFT_COOKIE_SECURE` (default `false`), `SIFT_BIND` (default `0.0.0.0`), `SIFT_MINIO_COMMAND` (unset: no import) and `SIFT_MINIO_TIMEOUT` (default `10m`) for the admin's import from MinIO (task 11.14). All of them are in the env table in `02-agent-instructions.md`. `GET /settings` displays effective values with the password redacted.
 
 ---
 
