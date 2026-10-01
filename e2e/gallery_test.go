@@ -26,18 +26,7 @@ import (
 // SIFT_E2E_GALLERY_THEMES (default: the page's own). It runs only when
 // SIFT_E2E_GALLERY names the directory to write into — `make gallery`.
 func TestGallery(t *testing.T) {
-	dir := os.Getenv("SIFT_E2E_GALLERY")
-	if dir == "" {
-		t.Skip("set SIFT_E2E_GALLERY to a directory (make gallery) to photograph every view")
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	themes := strings.Split(os.Getenv("SIFT_E2E_GALLERY_THEMES"), ",")
-	if len(themes) == 0 || themes[0] == "" {
-		themes = []string{"default"}
-	}
-
+	dir, themes := galleryDir(t)
 	s := newLongSession(t, 15*time.Minute)
 	g := &gallery{t: t, s: s, dir: dir}
 	g.viewport(1440, 900)
@@ -181,6 +170,10 @@ func TestGallery(t *testing.T) {
 		// what the log says about the phone (11.3)
 		g.page("/submissions/"+ios+"?tab=device", "#device-facts .fact")
 		g.snap(p+"16b-report-ios-device", false)
+		// an Android phone (11.11); TestGalleryDeviceWarnings shows one
+		// whose log has delivery problems
+		g.page("/submissions/"+android+"?tab=device", "#device-facts .fact")
+		g.snap(p+"16c-report-android-device", false)
 
 		g.page("/analysis?range=all", "#analysis-filters")
 		g.snap(p+"17-analysis", true)
@@ -244,14 +237,7 @@ func TestGallery(t *testing.T) {
 // TestGalleryViewers photographs what a viewer sees (11.5, 11.6): in open
 // mode, a reader without a password adding a name, then reviewing.
 func TestGalleryViewers(t *testing.T) {
-	dir := os.Getenv("SIFT_E2E_GALLERY")
-	if dir == "" {
-		t.Skip("set SIFT_E2E_GALLERY to a directory (make gallery) to photograph every view")
-	}
-	themes := strings.Split(os.Getenv("SIFT_E2E_GALLERY_THEMES"), ",")
-	if len(themes) == 0 || themes[0] == "" {
-		themes = []string{"default"}
-	}
+	dir, themes := galleryDir(t)
 	s := newSessionWith(t, func(cfg *config.Config) { cfg.ViewerAccess = "open" })
 	g := &gallery{t: t, s: s, dir: dir}
 	g.viewport(1440, 900)
@@ -273,6 +259,39 @@ func TestGalleryViewers(t *testing.T) {
 	s.run(t, "opening the review", chromedp.Evaluate(`document.querySelector(".review-pill").click()`, nil))
 	s.waitFor(t, "the review panel", `!document.querySelector(".review-pop").hidden`)
 	g.snapAll("26-viewer-review", false, themes)
+}
+
+// TestGalleryDeviceWarnings photographs an Android report's Device tab
+// whose log has five delivery problems turned on (11.11), on a server of
+// its own so the main gallery's lists keep their seven reports.
+func TestGalleryDeviceWarnings(t *testing.T) {
+	dir, themes := galleryDir(t)
+	s := newSession(t)
+	g := &gallery{t: t, s: s, dir: dir}
+	g.viewport(1440, 900)
+	s.login(t)
+	id := s.uploadZip(t, unhealthyAndroidLog(t))
+	s.waitReady(t, id)
+	g.page("/submissions/"+id+"?tab=device", "#device-facts .fact")
+	g.snapAll("16d-report-android-device-warnings", false, themes)
+}
+
+// galleryDir is where make gallery wants the pictures and in which themes;
+// a run without SIFT_E2E_GALLERY skips the photographing.
+func galleryDir(t *testing.T) (dir string, themes []string) {
+	t.Helper()
+	dir = os.Getenv("SIFT_E2E_GALLERY")
+	if dir == "" {
+		t.Skip("set SIFT_E2E_GALLERY to a directory (make gallery) to photograph every view")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	themes = strings.Split(os.Getenv("SIFT_E2E_GALLERY_THEMES"), ",")
+	if len(themes) == 0 || themes[0] == "" {
+		themes = []string{"default"}
+	}
+	return dir, themes
 }
 
 type gallery struct {

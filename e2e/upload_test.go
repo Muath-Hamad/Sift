@@ -66,7 +66,7 @@ func TestUploadMock(t *testing.T) {
 	// And the tabs the parsed report earns are present.
 	tabs := []string{}
 	s.jsonEval(t, `[...document.querySelectorAll("#tabs [role=tab]")].map(b => b.dataset.tab)`, &tabs)
-	want := []string{"log", "logcat", "events", "sections", "jobs", "metrics"}
+	want := []string{"log", "logcat", "events", "sections", "device", "jobs", "metrics"} // Device since 11.11
 	if strings.Join(tabs, ",") != strings.Join(want, ",") {
 		t.Errorf("tabs = %v, want %v", tabs, want)
 	}

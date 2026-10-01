@@ -150,7 +150,7 @@
 </div>
 
 {{if .HasDevice}}<div class="tabpanel scroll" role="tabpanel" id="panel-device" aria-labelledby="tab-device" data-panel="device"{{if ne .Tab "device"}} hidden{{end}}>
-  <p class="tab-intro">What the log says about the phone and the app build that wrote it: the model, iOS, the locale, the app's versions, the jailbreak check, storage and memory.</p>
+  <p class="tab-intro">{{if eq $s.Platform "ios"}}What the log says about the phone and the app build that wrote it: the model, iOS, the locale, the app's versions, the jailbreak check, storage and memory.{{else}}What the log says about the phone and the app build that wrote it: the model, Android, whether messages can reach the phone (push, background limits, notifications), the app build and memory. A warning marks what keeps messages from arriving on time.{{end}}</p>
   {{if .Device}}{{template "device-facts" .Device}}{{else}}<div id="device-facts" hx-get="/submissions/{{$s.ID}}/device" hx-trigger="intersect once" hx-swap="outerHTML"><p class="muted">Reading the log…</p></div>{{end}}
 </div>{{end}}
 {{if .HasJobs}}<div class="tabpanel scroll" role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
