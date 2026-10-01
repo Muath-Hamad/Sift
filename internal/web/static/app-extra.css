@@ -374,3 +374,11 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-2); background: 
   .upload-row .result { grid-column: 1 / -1; white-space: normal; }
   .login form { padding: var(--s-5); }
 }
+
+/* new to you (task 11.13): a dot before the device, its name bold while
+   unopened; a ring when someone changed the review since you looked */
+.new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.new-dot.changed { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+.subs tr[data-new="unopened"] > td:nth-child(2) a { font-weight: 650; }
+.check.new-only { white-space: nowrap; }
+.check.new-only .new-count { margin-left: 6px; background: var(--accent-soft); color: var(--accent-fg); }

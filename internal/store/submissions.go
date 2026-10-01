@@ -60,6 +60,10 @@ type Submission struct {
 	// Review is the report's review (task 11.5), nil when it is new; the
 	// list fills it, GetSubmission leaves it to ReviewFor.
 	Review *Review
+	// New says whether the report is new to the list's reader (11.13):
+	// "unopened" (they never opened it), "changed" (someone else changed
+	// its review since they last did), or "".
+	New string
 }
 
 // VersionStart is one app version a log carries: where its lines start

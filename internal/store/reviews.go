@@ -130,3 +130,60 @@ func (d *DB) fillReviews(ctx context.Context, rows []*Submission) error {
 	}
 	return q.Err()
 }
+
+// newToPred is a report new to a reader (11.13), with the reader's name
+// three times: never opened by them, or its review changed by someone
+// else after they last opened it.
+const newToPred = `(NOT EXISTS (SELECT 1 FROM report_views v WHERE v.submission_id = submissions.id AND v.name = ?)
+	OR EXISTS (SELECT 1 FROM report_views v JOIN reviews r ON r.submission_id = v.submission_id
+		WHERE v.submission_id = submissions.id AND v.name = ? AND r.at > v.last_at AND r.name <> ?))`
+
+// fillNew marks the rows new to name (11.13): "unopened" when they never
+// opened it, "changed" when someone else changed its review since they
+// last did. It reads the reviews fillReviews put on the rows.
+func (d *DB) fillNew(ctx context.Context, rows []*Submission, name string) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	ph := make([]string, len(rows))
+	args := make([]any, 0, len(rows)+1)
+	args = append(args, name)
+	for i, s := range rows {
+		ph[i] = "?"
+		args = append(args, s.ID)
+	}
+	q, err := d.r.QueryContext(ctx, `SELECT submission_id, last_at FROM report_views WHERE name = ? AND submission_id IN (`+strings.Join(ph, ",")+`)`, args...)
+	if err != nil {
+		return err
+	}
+	defer q.Close()
+	last := make(map[string]int64, len(rows))
+	for q.Next() {
+		var id string
+		var at int64
+		if err := q.Scan(&id, &at); err != nil {
+			return err
+		}
+		last[id] = at
+	}
+	if err := q.Err(); err != nil {
+		return err
+	}
+	for _, s := range rows {
+		at, seen := last[s.ID]
+		switch {
+		case !seen:
+			s.New = "unopened"
+		case s.Review != nil && s.Review.At > at && s.Review.Name != name:
+			s.New = "changed"
+		}
+	}
+	return nil
+}
+
+// CountNew is how many reports are new to name (11.13), under no filter.
+func (d *DB) CountNew(ctx context.Context, name string) (int, error) {
+	var n int
+	err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM submissions WHERE `+newToPred, name, name, name).Scan(&n)
+	return n, err
+}
