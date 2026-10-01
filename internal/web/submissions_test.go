@@ -232,13 +232,38 @@ func TestSubmissionsListEmptyAndDelete(t *testing.T) {
 	if got := rowIDs(getList(t, s, c, "")); len(got) != 3 {
 		t.Errorf("after delete: %v", got)
 	}
-	// retry from the list answers the same way
+	// retry from the list answers the same way. The worker takes the row
+	// at once and, with no stored log, fails it again — maybe before any
+	// GET could see it queued, so the queued list is tested on its own,
+	// with no worker (11.10). Here: once settled, the list stops polling.
 	res = do(t, s, "POST", "/submissions/"+ids[2]+"/retry?from=list", opts{cookie: c, htmx: true})
 	if res.StatusCode != 200 || res.Header.Get("HX-Trigger") != "submission-updated" {
 		t.Errorf("retry from list = %d %v", res.StatusCode, res.Header)
 	}
-	// a queued row makes the fragment poll
-	if body := getList(t, s, c, ""); !strings.Contains(body, "every 3s") || !(strings.Contains(body, `badge-status-queued`) || strings.Contains(body, `badge-status-parsing`)) {
-		t.Errorf("queued row should poll: %s", body)
+	if sub := waitReady(t, s, ids[2]); sub.ParseStatus != "failed" || strings.Contains(sub.ParseError, "line 4021") {
+		t.Errorf("the retried row settled as %s (%q): want failed again, by the worker", sub.ParseStatus, sub.ParseError)
+	}
+	if body := getList(t, s, c, ""); strings.Contains(body, "every 3s") {
+		t.Errorf("a settled list still polls: %s", body)
+	}
+}
+
+// TestAQueuedRowMakesTheListPoll (11.10): the list polls while a row is
+// queued or parsing, and not when none is. No worker runs here, so
+// nothing settles the row before the list is read.
+func TestAQueuedRowMakesTheListPoll(t *testing.T) {
+	s := newTestServer(t)
+	c := login(t, s)
+	ids := seedList(t, s)
+	if body := getList(t, s, c, ""); strings.Contains(body, "every 3s") {
+		t.Errorf("a list with nothing queued polls: %s", body)
+	}
+	for _, status := range []string{"queued", "parsing"} {
+		if _, err := s.deps.DB.Writer().ExecContext(context.Background(), `UPDATE submissions SET parse_status = ? WHERE id = ?`, status, ids[2]); err != nil {
+			t.Fatal(err)
+		}
+		if body := getList(t, s, c, ""); !strings.Contains(body, "every 3s") || !strings.Contains(body, "badge-status-"+status) {
+			t.Errorf("a %s row does not make the list poll: %s", status, body)
+		}
 	}
 }
