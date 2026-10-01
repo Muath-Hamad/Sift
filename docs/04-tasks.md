@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.12 From a log line, see it across all reports (SIF-134)
+- [x] The row menu (its button, or `h`) gains *See it across all reports*: the line's signature page, with every report that has lines like it, their versions and devices, and when it first appeared. The menu counts "in N reports · M lines". `GET /api/submissions/{id}/like` answers with the signature's id and counts, found by the `sigs.idx` key as a prefix of `signatures.hash`.
+
 ### 11.11 A Device tab for Android reports (SIF-133)
 - [x] The owner's pick from the ideas offered after 11.3. The phone, Android and its build, the screen, the app build (version, commit, the servers the variant talks to, days installed), and what decides whether messages reach the phone. That covers Play Services and FCM, the background restriction, the app-standby bucket, registration, message notifications and their channel, the notification permission and the network when sent. Memory too. A warning marks what delays messages. It is read from the stored log's prefix sections when the tab first shows, so reports already on file have it. Anatomy §3.1.
 

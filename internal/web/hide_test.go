@@ -37,6 +37,12 @@ func TestHideLinesLikeThisOne(t *testing.T) {
 	if len(like.Sig) != 16 || like.N != 3 || like.Tag != "JobRunner" || like.TagN != 57 || !strings.HasPrefix(like.Label, "JobRunner: [JOB::") || !strings.Contains(like.Label, "Failing after surpassing") {
 		t.Fatalf("like = %+v", like)
 	}
+	// the shape across every report (11.12): its signature, one report so far
+	if like.SigID == 0 || like.Reports != 1 || like.Lines != 3 {
+		t.Errorf("like's signature = id %d in %d reports, %d lines; want an id in 1 report, 3 lines", like.SigID, like.Reports, like.Lines)
+	} else if page := readBody(do(t, s, "GET", "/signatures/"+strconv.FormatInt(like.SigID, 10), opts{cookie: c})); !strings.Contains(page, "Failing after surpassing") || !strings.Contains(page, "Open at line 743") {
+		t.Error("the like answer's signature is not the line's: its page lacks the message or line 743")
+	}
 
 	// hide the shape: its three lines go, and the first page names it
 	out, _ := getLines(t, s, c, id, "section=logger&hide="+like.Sig)
