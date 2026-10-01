@@ -302,6 +302,36 @@ func TestGalleryImport(t *testing.T) {
 	g.snapAll("28-import-without-mc", false, themes)
 }
 
+// TestGalleryAcrossAndNew photographs 11.12 and 11.13 at their best, on a
+// server of its own so the main gallery's lists keep seven reports: two
+// reports sharing a line, its row menu counting both, and a list new to a
+// reader who has opened neither.
+func TestGalleryAcrossAndNew(t *testing.T) {
+	dir, themes := galleryDir(t)
+	s := newSessionWith(t, func(cfg *config.Config) { cfg.ViewerAccess = "open" })
+	g := &gallery{t: t, s: s, dir: dir}
+	g.viewport(1440, 900)
+	s.loginAs(t, "Reviewer A")
+	id := s.uploadMock(t)
+	s.waitReady(t, s.uploadZip(t, unhealthyAndroidLog(t)))
+	s.waitReady(t, id)
+
+	g.page("/submissions/"+id+"?line=743", `#viewer .rows .row[data-n="743"]`)
+	s.clickUntil(t, "putting the cursor on line 743", `#viewer .rows .row[data-n="743"] .ts`,
+		`document.querySelector('#viewer .rows .row.cursor')?.dataset.n === "743"`)
+	s.run(t, "pressing h", chromedp.KeyEvent("h"))
+	s.waitFor(t, "the item with both reports", `document.querySelector(".row-menu .rm-across .rm-s")?.textContent === "in 2 reports · 6 lines"`)
+	g.snapAll("07d-report-across-all-reports", false, themes)
+
+	s.run(t, "signing out", chromedp.Evaluate(`document.querySelector('.nav form[action="/logout"]').submit()`, nil))
+	s.waitFor(t, "signed out", `location.pathname === "/" && !!document.querySelector('.nav a[href^="/login"]')`)
+	s.run(t, "giving a name", chromedp.Evaluate(`document.querySelector(".nav-name").click()`, nil))
+	s.run(t, "as Reviewer C", chromedp.SetValue("#session-name", "Reviewer C", chromedp.ByID))
+	s.click(t, "saving it", `.name-pop button[type="submit"]`)
+	s.waitText(t, "both new to C", `document.querySelector(".check.new-only .badge-count")?.textContent ?? ""`, "2")
+	g.snapAll("29-new-to-you", false, themes)
+}
+
 // galleryDir is where make gallery wants the pictures and in which themes;
 // a run without SIFT_E2E_GALLERY skips the photographing.
 func galleryDir(t *testing.T) (dir string, themes []string) {
