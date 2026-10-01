@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.11 A Device tab for Android reports (SIF-133)
+- [x] The owner's pick from the ideas offered after 11.3. The phone, Android and its build, the screen, the app build (version, commit, the servers the variant talks to, days installed), and what decides whether messages reach the phone. That covers Play Services and FCM, the background restriction, the app-standby bucket, registration, message notifications and their channel, the notification permission and the network when sent. Memory too. A warning marks what delays messages. It is read from the stored log's prefix sections when the tab first shows, so reports already on file have it. Anatomy §3.1.
+
 ### 11.7 Catch a wrong upload and say how to upload it right (SIF-129)
 - [x] Every refusal names what the file was — a picture, a video, a PDF or Word file, a RAR/7z/tar archive, a password-protected zip, several reports packed together (zips or logs, by platform), the message without its log, `adb logcat` output, an empty file, a damaged `.gz` — and ends with the fix; the app's zip zipped again is simply read; a dropped folder is caught in the browser. The upload panel has *What to upload, and how*; the README a table of refusals and fixes.
 

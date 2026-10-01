@@ -87,6 +87,25 @@ Each section is the `getContent` of one `LogSection` class (`src: logsubmit/LogS
 
 A section parser that fails on a row records a warning and goes on; the mock parses with none.
 
+### 3.1 What the Device tab reads (task 11.11)
+
+The report's Device tab reads these rows from the stored log with the parser's own section code (`parse/android/device.go`). It stops at the first stream line, because every row is in the prefix. A row the log lacks is left out. A two-state value the format does not name is shown as written, never guessed at.
+
+| Group | Row | From | Warning when |
+|---|---|---|---|
+| Phone | Model, Android (the build is the `DISPLAY` part), Screen, Font scale, CPU architectures (`ABIs`), Locale | SYSINFO | — |
+| Message delivery | Google Play Services, FCM push | SYSINFO `Play Services`, `FCM` | `false`: without FCM the app must hold its own connection open |
+| | Background restriction | SYSINFO `BkgRestricted` | `true`: Android stops the app in the background |
+| | App standby bucket (the lowest lately as a note) | POWER `Current bucket`, `Lowest bucket` | either is `Rare`, `Restricted` or `Never` |
+| | Registered with the server, Account refused by the server | KEY PREFERENCES `Push Registered`, `Unauthorized Received` | not registered; refused |
+| | Message notifications, Messages channel | NOTIFICATIONS, and the `messages_<n>` channel's `importance` | off; `LOW (2)` or below |
+| | Notification permission | PERMISSIONS `android.permission.POST_NOTIFICATIONS` (Android 13 and later) | `NO` |
+| | Network when sent | CONSTRAINTS `NetworkConstraint` | `false` |
+| App | Version (build code and commit), Package, Build variant (the servers and the build type), Installed for (first build), Linked devices, Censorship circumvention, Client deprecated | SYSINFO, KEY PREFERENCES `Client Deprecated` | deprecated |
+| Memory | Phone memory and how much was free, Low on memory, App memory | SYSINFO `MemInfo` (`lowMemory`), `Memory` | `lowMemory: true` |
+
+The oracle's phone is healthy: no warning.
+
 ## 4. LOGCAT
 
 `LOGCAT` is the device's own log buffer, `logcat -d` read line by line (`src: LogSectionLogcat`), in the default `threadtime` format, scrubbed like everything else. It is not Signal's output and can hold anything the system wrote.

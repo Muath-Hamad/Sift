@@ -13,6 +13,7 @@ func Register(r *parse.Registry, opts Options) error {
 		Sniff:    Sniff,
 		New:      func() parse.Parser { return NewParser(opts) },
 		Split:    Split,
+		Device:   Device,
 	})
 }
 

@@ -62,6 +62,7 @@ func TestEveryPageSaysWhatItIsFor(t *testing.T) {
 			"<em>Dismiss</em> marks one as checked",
 			`<p class="tab-intro">The parts of the report around the log: the device and system (SYSINFO)`,
 			`<p class="tab-intro">How long app start-up and common actions took on this device, in milliseconds`,
+			`<p class="tab-intro">What the log says about the phone and the app build that wrote it: the model, Android, whether messages can reach the phone`,
 		}},
 		{"/submissions/" + ios, []string{
 			`<p class="tab-intro">The facts each app launch writes into the log (LAUNCH)`,
