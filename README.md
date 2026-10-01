@@ -85,6 +85,8 @@ One binary, one container, one database, whichever platforms the reports come fr
 | `SIFT_APP_NAME` | `Signal` | The app's name in each report's header, before its version: `Signal 5.24.7.40 (9309)` |
 | `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this package prefix is the app frame in an exception's signature |
 | `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app executable's name as it appears in stack frames; unset, the first frame outside Apple's images stands in |
+| `SIFT_MINIO_COMMAND` | *(unset)* | The command that fetches debug logs from MinIO for the admin's **Import from MinIO**; unset, there is no import. See [Import from MinIO](#import-from-minio) |
+| `SIFT_MINIO_TIMEOUT` | `10m` | How long one import's command may run before Sift stops it |
 
 **Changing the app's name.** Each report's header reads like `samsung SM-G988B · Android 13 · Signal 5.24.7.40 (9309)`. To show your own app's name instead of "Signal", set `SIFT_APP_NAME` in `.env` and restart (`docker compose up -d`, or `make run` again):
 
@@ -93,6 +95,53 @@ SIFT_APP_NAME='App Chats'   # single quotes when the name has a space
 ```
 
 Leave it unset for "Signal". The Settings page shows the name in use.
+
+## Import from MinIO
+
+Besides uploading, the admin can pull the debug logs the app sent to your MinIO. Press **Import from MinIO** on the Submissions page, then pick *Last day*, *Last 7 days*, *Last 30 days*, or two dates. Sift runs one command you choose, which copies the logs uploaded in those days into an empty folder. Sift then reads each file the way it reads an upload: the same checks, the same sentences, and a report already here is skipped. One import runs at a time; the panel follows it, and the list shows what it added.
+
+This is the one time Sift reaches the network, and only through your command, when the admin presses Import. The owners agreed to this exception; every other part of Sift stays offline.
+
+**The command** is `SIFT_MINIO_COMMAND` in `.env`. Change it there and restart (`docker compose up -d`, or `make run` again). The import panel and the Settings page show the command in use. With the MinIO client, `mc`:
+
+```sh
+SIFT_MINIO_COMMAND='mc cp --recursive --newer-than "$SIFT_NEWER_THAN" --older-than "$SIFT_OLDER_THAN" minio/debuglogs/ "$SIFT_IMPORT_DIR/"'
+MC_HOST_minio='https://ACCESS_KEY:SECRET_KEY@minio.example.com'
+```
+
+Put your own alias, bucket and folder in place of `minio/debuglogs/` (`<alias>/<bucket>/<folder>/`). `MC_HOST_minio` gives `mc` the server and the keys for the alias `minio` without a settings file; the alias in the command is the name after `MC_HOST_`. Keep both values in single quotes, so nothing in them is expanded before Sift reads them. The Settings page hides a `user:password@` in the command; keys in `MC_HOST_…` never show.
+
+What Sift gives the command, as environment variables:
+
+| Variable | Example | What it is |
+|---|---|---|
+| `$SIFT_IMPORT_DIR` | `/data/tmp/import-123` | An empty folder: copy the logs here. Sift also starts the command in it. |
+| `$SIFT_FROM`, `$SIFT_TO` | `2026-09-25T00:00:00Z` | The range in UTC; `SIFT_TO` itself is not included |
+| `$SIFT_FROM_DATE`, `$SIFT_TO_DATE` | `2026-09-25`, `2026-10-01` | The first and the last day, both included |
+| `$SIFT_NEWER_THAN`, `$SIFT_OLDER_THAN` | `7d`, `0s` | The range as `mc` durations counted back from now, for `--newer-than` and `--older-than` |
+
+**How Sift runs it.** The command is one line of words, not a shell script. Sift splits it at spaces, honours `'single'` and `"double"` quotes and `\`, and fills in `$NAME` and `${NAME}` from the variables above and from its own environment, so it also runs in Sift's Docker image, which has no shell. There are no pipes, `&&`, `>` or `*`. If the fetch needs them, put it in a script and make the command `sh /path/to/fetch.sh`, on a system that has `sh`. The command gets Sift's environment without Sift's passwords, so whatever you set in `.env` for it, such as `MC_HOST_…`, reaches it.
+
+Other commands work as long as they leave the files in `$SIFT_IMPORT_DIR`: `mc mirror --newer-than "$SIFT_NEWER_THAN" minio/debuglogs/ "$SIFT_IMPORT_DIR/"`, or a script of your own. Folders inside it are fine; hidden files and `__MACOSX` are ignored. Each file must be a report as the app makes it (`Android_…zip`, `iOS_…zip`, or a `.txt` or `.gz` log), and one import reads at most 500 files.
+
+**Try it by hand first**, with the same variables:
+
+```sh
+mkdir -p /tmp/try
+SIFT_IMPORT_DIR=/tmp/try SIFT_NEWER_THAN=7d SIFT_OLDER_THAN=0s \
+  sh -c 'mc cp --recursive --newer-than "$SIFT_NEWER_THAN" --older-than "$SIFT_OLDER_THAN" minio/debuglogs/ "$SIFT_IMPORT_DIR/"'
+ls -R /tmp/try
+```
+
+**Where `mc` must be.** The command runs where Sift runs. Running Sift directly, install `mc` on that machine. Sift's Docker image holds only Sift, so build one with `mc` added and point compose's `image:` at it, for example:
+
+```Dockerfile
+FROM minio/mc AS mc
+FROM sift:latest
+COPY --from=mc /usr/bin/mc /usr/bin/mc
+```
+
+**When an import fails**, the panel says why in a sentence: `mc` is not installed where Sift runs, the command failed (its exit status and its last line, such as an access error), it ran longer than `SIFT_MINIO_TIMEOUT`, or it left no files for those days. *What the command wrote* shows its output.
 
 ## Who can see what
 

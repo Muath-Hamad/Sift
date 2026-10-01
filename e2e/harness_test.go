@@ -106,7 +106,8 @@ func startAppWith(t *testing.T, mutate func(*config.Config)) *app {
 		mutate(&cfg)
 	}
 
-	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dir, Pipeline: pipe, Version: "e2e"})
+	imp := &ingest.Importer{Command: cfg.MinioCommand, Timeout: cfg.MinioTimeout, TmpDir: dir.TmpDir(), Receive: pipe.Receive, Base: ctx} // as main builds it (11.14)
+	srv, err := web.New(web.Deps{Config: cfg, DB: db, Files: dir, Pipeline: pipe, Importer: imp, Version: "e2e"})
 	if err != nil {
 		t.Fatalf("http setup: %v", err)
 	}

@@ -382,3 +382,17 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-2); background: 
 .subs tr[data-new="unopened"] > td:nth-child(2) a { font-weight: 650; }
 .check.new-only { white-space: nowrap; }
 .check.new-only .new-count { margin-left: 6px; background: var(--accent-soft); color: var(--accent-fg); }
+
+/* the import from MinIO (task 11.14): the upload's card, its command
+   shown, the quick ranges, two dates and the run's rows */
+.import .import-what { color: var(--fg-1); font: var(--t-sm) var(--font-ui); max-width: 80ch; }
+.import .import-cmd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--s-2); font: var(--t-sm) var(--font-ui); }
+.import .import-cmd .label { color: var(--fg-2); font: 600 var(--t-xs) var(--font-ui); letter-spacing: .04em; }
+.import .import-cmd code { min-width: 0; overflow-wrap: anywhere; font: var(--t-sm) var(--font-mono); background: var(--bg-2); border-radius: var(--r-1); padding: 2px 6px; }
+.import-form { display: flex; flex-direction: column; gap: var(--s-3); }
+.import-quick, .import-dates { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.import-dates .field-inline { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-1); font: var(--t-sm) var(--font-ui); }
+.import-run { display: flex; flex-direction: column; gap: var(--s-2); }
+.import-run:empty { display: none; }
+.import-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--fg-0); font: var(--t-sm) var(--font-ui); }
+.import-output pre { max-height: 240px; overflow: auto; padding: var(--s-2); background: var(--bg-2); border-radius: var(--r-1); font: var(--t-xs) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }

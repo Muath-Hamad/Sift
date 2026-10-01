@@ -54,6 +54,16 @@
      changed by someone else since they opened it. */}}
 {{define "new-dot"}}{{if eq .New "unopened"}}<span class="new-dot" role="img" aria-label="New to you" title="New to you: you have not opened it"></span>{{else if eq .New "changed"}}<span class="new-dot changed" role="img" aria-label="Review changed since you looked" title="{{with .Review}}{{if eq .State "reviewed"}}Marked reviewed{{else}}Put in review{{end}} by {{.Name}} since you last opened it{{end}}"></span>{{end}}{{end}}
 
+{{/* The MinIO import's last run (11.14): polled while it runs; its files
+     read as an upload's rows. */}}
+{{define "import-run"}}<div class="import-run" id="import-run" data-fragment="import-run"{{if and .Run .Run.Running}} hx-get="/imports/latest" hx-trigger="every 2s" hx-swap="outerHTML"{{end}} aria-live="polite">
+{{with .Notice}}<div class="notice notice-error" role="alert">{{.}}</div>{{end}}
+{{with .Run}}<p class="import-state">{{if eq .State "fetching"}}<i class="spinner"></i>Running the import command for {{$.Range}}…{{else if eq .State "reading"}}<i class="spinner"></i>Reading the {{.Files}} {{plural .Files "file" "files"}} it fetched: {{len .Receipts}} done…{{else if eq .State "done"}}{{if .Sentence}}{{.Sentence}}{{else}}Imported {{$.Range}}: {{$.Summary}}.{{end}}{{else}}The import of {{$.Range}} failed.{{end}} <span class="dim">Started by {{.By}} at <time datetime="{{.Started.UnixMilli}}" data-local>{{utc .Started.UnixMilli}}</time>.</span></p>
+{{if eq .State "failed"}}<div class="notice notice-error" role="alert">{{.Sentence}}</div>{{end}}
+{{if .Receipts}}{{template "upload-results" .Receipts}}{{end}}
+{{if and .Output (eq .State "failed")}}<details class="import-output"><summary>What the command wrote</summary><pre>{{.Output}}</pre></details>{{end}}{{end}}
+</div>{{end}}
+
 {{define "delete-confirm-row"}}<tr class="sub wide" data-confirm><td colspan="12"><div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}?from=list" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-row-dismiss>Keep</button></span></div></td></tr>{{end}}
 {{/* events tab, dismiss (5.6) — the full-width Events tab list, with the
      dismiss and restore actions. The compact list docked beside the

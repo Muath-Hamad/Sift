@@ -258,6 +258,13 @@ type submissionsPage struct {
 	Options    *store.FilterOptions
 	Results    []ingest.Receipt
 	UploadOpen bool
+	// the import from MinIO (11.14), when it is configured
+	ImportOn      bool
+	ImportOpen    bool       // ?import=1, or a run to follow
+	ImportCommand string     // SIFT_MINIO_COMMAND, credentials masked
+	ImportFrom    string     // the date fields' first value: six days ago, UTC
+	ImportTo      string     // and today
+	Import        importView // the last run
 }
 
 // submissionsPage renders the home page; results, when set, come from a
@@ -273,13 +280,22 @@ func (s *Server) submissionsPage(w http.ResponseWriter, r *http.Request, results
 		s.fail(w, "Could not list submissions.", err)
 		return
 	}
-	s.renderPage(w, "submissions", submissionsPage{
+	page := submissionsPage{
 		pageData:   pageData{Here: here(r), Admin: auth.IsAdmin(r.Context()), Viewer: auth.IsViewer(r.Context()), Name: auth.NameOf(r.Context()), Title: "Submissions", Nav: "submissions", Version: s.deps.Version, CSRF: auth.CSRFToken(auth.TokenFromContext(r.Context()))},
 		ListData:   ld,
 		Options:    opts,
 		Results:    results,
 		UploadOpen: len(results) > 0 || !ld.Any || r.URL.Query().Get("upload") == "1",
-	})
+	}
+	if page.Admin && s.importOn() {
+		now := time.Now().UTC()
+		run := s.deps.Importer.Last()
+		page.ImportOn, page.ImportCommand = true, s.importCommand()
+		page.ImportOpen = r.URL.Query().Get("import") == "1" || (run != nil && run.Running())
+		page.ImportFrom, page.ImportTo = now.AddDate(0, 0, -6).Format("2006-01-02"), now.Format("2006-01-02")
+		page.Import = s.importViewOf(run, "")
+	}
+	s.renderPage(w, "submissions", page)
 }
 
 // submissionsList is GET /submissions: the fragment for htmx, the page

@@ -15,7 +15,7 @@ These are product requirements, not preferences.
 1. **Footprint.** Target ≤ 30 MB idle RSS and ≤ 20 MB container image. Every dependency must justify itself. If a feature cannot be built within these limits, flag it rather than blow the budget.
 2. **Single static binary.** Go, `CGO_ENABLED=0`. Static assets are embedded with `embed`. The container is `FROM scratch` or `gcr.io/distroless/static`. No shell in the final image.
 3. **No build step for the frontend.** htmx + hand-written vanilla JS + hand-written CSS. No npm, no bundler, no TypeScript, no framework. htmx is vendored as a single file in the repo.
-4. **Offline.** The service must work with no network access. No CDN links, no font services, no external API calls, no telemetry. Fonts are system fonts.
+4. **Offline.** The service must work with no network access. No CDN links, no font services, no external API calls, no telemetry. Fonts are system fonts. One exception, accepted by the owner and the repository's owner on 2026-10-02 (task 11.14): the admin's **Import from MinIO** runs the command in `SIFT_MINIO_COMMAND`, which may reach the network. Sift's own code still dials nothing, the command runs only when the admin presses Import, and with the variable unset nothing leaves the machine. `os/exec` lives in `internal/ingest/import.go` alone (`TestOnlyTheImportStartsPrograms`).
 5. **SQLite only.** `modernc.org/sqlite` (pure Go). One database file. No second datastore, no second container.
 6. **Single admin, optional read-only viewers.** One admin password from an environment variable; the admin alone adds, changes and deletes. `SIFT_VIEWER_ACCESS` may open reading to viewers — anyone on the network (`open`) or whoever knows `SIFT_VIEWER_PASSWORD` (`password`) — who read everything and change nothing (task 1.2, SIF-74; README "Who can see what"). Session cookie that records which of the two it is. No user table, no registration, no roles beyond admin and viewer.
 7. **Raw logs are never mutated.** The uploaded file is stored byte-for-byte. Everything derived from it lives in the database or in sidecar index files and can be regenerated from the raw file.
@@ -141,6 +141,8 @@ make size       # print binary size and image size — run after every task that
 | `SIFT_APP_NAME` | `Signal` | The app's name in a report's header, before its version (task 10.7) |
 | `SIFT_APP_PACKAGE_PREFIX` | `org.thoughtcrime.securesms` | Android: first stack frame under this prefix is `top_app_frame` |
 | `SIFT_IOS_APP_PREFIX` | *(unset)* | iOS: same role, the app executable's name as it appears in stack frames; unset, the first frame outside Apple's images stands in (`docs/reference/ios-debuglog-anatomy.md` §11.11) |
+| `SIFT_MINIO_COMMAND` | *(unset)* | The command that fetches debug logs from MinIO for the admin's import (task 11.14; README "Import from MinIO"); unset, there is no import |
+| `SIFT_MINIO_TIMEOUT` | `10m` | How long one import's command may run before Sift stops it |
 
 The service refuses to start without `SIFT_ADMIN_PASSWORD` and says why.
 

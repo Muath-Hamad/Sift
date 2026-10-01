@@ -23,6 +23,7 @@ type Deps struct {
 	DB       *store.DB
 	Files    *files.Dir
 	Pipeline *ingest.Pipeline
+	Importer *ingest.Importer // the admin's import from MinIO (11.14); off when nil or without a command
 	Version  string
 
 	// Auth, when set, replaces the session middleware built from Config
@@ -129,6 +130,9 @@ func New(deps Deps) (*Server, error) {
 	s.mux.Handle("GET /rules", deps.Auth(http.HandlerFunc(s.rulesPage)))
 	if deps.DB != nil {
 		s.mux.Handle("POST /rules", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleCreate))))
+		// the admin's import from MinIO (11.14); both are the admin's alone
+		s.mux.Handle("POST /imports", deps.Auth(auth.CSRF(http.HandlerFunc(s.importStart))))
+		s.mux.Handle("GET /imports/latest", deps.Auth(http.HandlerFunc(s.importLatest)))
 		s.mux.Handle("PUT /rules/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleUpdate))))
 		s.mux.Handle("DELETE /rules/{id}", deps.Auth(auth.CSRF(http.HandlerFunc(s.ruleDelete))))
 		s.mux.Handle("GET /rules/{id}/delete-confirm", deps.Auth(http.HandlerFunc(s.ruleDeleteConfirm))) // asks first, as a submission's delete does (task 8.22)

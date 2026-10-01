@@ -15,9 +15,19 @@ const setOpen = (open) => {
   toggle?.setAttribute("aria-pressed", String(open));
   if (open) upload.querySelector("input[type=file]")?.focus({ preventScroll: true });
 };
+// ---- the import from MinIO (11.14) ----
+const imp = $("#import");
+const setImport = (open) => {
+  if (!imp) return;
+  imp.hidden = !open;
+  $("[data-import-toggle]")?.setAttribute("aria-pressed", String(open));
+  if (open) imp.querySelector(".import-quick button")?.focus({ preventScroll: true });
+};
 document.addEventListener("click", (e) => {
   if (e.target.closest("[data-upload-toggle]")) setOpen(upload.hidden);
   if (e.target.closest("[data-upload-close]")) setOpen(false);
+  if (e.target.closest("[data-import-toggle]")) setImport(imp.hidden);
+  if (e.target.closest("[data-import-close]")) setImport(false);
 });
 
 // ---- the segmented controls write a hidden input and let htmx submit ----

@@ -145,10 +145,11 @@ func readMethod(method string) bool {
 }
 
 // adminOnlyPath names the pages a viewer never sees even though they are
-// read with GET: the Rules and Settings pages, the index rebuild, and a
-// delete confirmation, which only precedes a delete.
+// read with GET: the Rules and Settings pages, the index rebuild, a
+// delete confirmation, which only precedes a delete, and the MinIO
+// import's progress (11.14).
 func adminOnlyPath(p string) bool {
-	return p == "/settings" || p == "/rules" || strings.HasPrefix(p, "/rules/") || p == "/rebuild-indexes" || strings.HasSuffix(p, "/delete-confirm")
+	return p == "/settings" || p == "/rules" || strings.HasPrefix(p, "/rules/") || p == "/rebuild-indexes" || strings.HasSuffix(p, "/delete-confirm") || p == "/imports" || strings.HasPrefix(p, "/imports/")
 }
 
 // TokenFromContext returns the session token Require stored, or "".

@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.14 Import debug logs from MinIO by date (SIF-136)
+- [x] **Import from MinIO** on the admin's Submissions page: the last day, 7 or 30 days, or two dates. Sift runs `SIFT_MINIO_COMMAND` with `$SIFT_IMPORT_DIR`, `$SIFT_FROM`/`$SIFT_TO`, `$SIFT_FROM_DATE`/`$SIFT_TO_DATE` and `$SIFT_NEWER_THAN`/`$SIFT_OLDER_THAN`, then reads each file the command left as an upload: the same checks, duplicates skipped, at most 500 files. The command is split into words by Sift, with no shell, so it runs in the distroless image. It is shown in the panel and on Settings, with credentials masked, and documented in the README with an `mc cp` example and `MC_HOST_<alias>`. It is the one exception to the offline rule, accepted by the owners. `mc` is not installed on the owner's host, so it is untested here; the command contract is tested with the test binary and `cp` as fetchers.
+
 ### 11.13 New since your last look (SIF-135)
 - [x] A reader with a name sees a dot on each report new to them: one they never opened (its name in bold), or one whose review someone else changed since they last opened it (a ring saying who). Their own reviews are not news. *New to you* in the filter bar counts them and lists only them (`?unseen=1`). Opening a report clears its mark. Built on 11.5's `report_views` and `reviews`, with no new table.
 
