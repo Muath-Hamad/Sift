@@ -46,6 +46,7 @@ func listParams(r *http.Request) listQuery {
 	f.Severity = oneOf(q.Get("severity"), "clean", "low", "medium", "high", "critical")
 	f.Reason = strings.TrimSpace(q.Get("reason"))
 	f.Review = oneOf(q.Get("review"), "new", "reviewing", "reviewed")
+	f.NewOnly = q.Get("unseen") == "1" // the reader is the session's, never the address's (11.13)
 	f.Query = strings.TrimSpace(q.Get("q"))
 	f.Page = intParam(q.Get("page"), 1)
 	if f.Page < 1 {
@@ -127,6 +128,9 @@ func (lq listQuery) Values(page int) url.Values {
 	set("severity", lq.Severity)
 	set("reason", lq.Reason)
 	set("review", lq.Review)
+	if lq.NewOnly {
+		v.Set("unseen", "1")
+	}
 	set("q", lq.Query)
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
@@ -206,6 +210,9 @@ func (lq listQuery) Chips() []filterChip {
 	if lq.Review != "" {
 		add("Review", map[string]string{"new": "not reviewed", "reviewing": "in review", "reviewed": "reviewed"}[lq.Review], "review")
 	}
+	if lq.NewOnly {
+		add("Showing", "new to you", "unseen")
+	}
 	return out
 }
 
@@ -230,7 +237,7 @@ func chipDates(from, to int64) string {
 
 // Active is whether any narrowing filter is set (the empty state differs).
 func (lq listQuery) Active() bool {
-	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Reason != "" || lq.Query != "" || lq.Range != "all"
+	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Reason != "" || lq.Query != "" || lq.Range != "all" || lq.NewOnly
 }
 
 // ListData is what the list fragment renders.
@@ -242,6 +249,7 @@ type ListData struct {
 	RefreshURL string // this page under the current filters
 	Poll       bool   // rows are queued or parsing: poll
 	NextURL    string // set while another page exists
+	NewCount   int    // how many reports are new to the reader (11.13); 0 without a name
 }
 
 type submissionsPage struct {
@@ -291,6 +299,10 @@ func (s *Server) submissionsList(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) ListData(r *http.Request) (ListData, error) {
 	lq := listParams(r)
+	// what is new to the reader (11.13) needs a name; without one there is
+	// nothing to mark and the filter is off
+	lq.Reader = auth.NameOf(r.Context())
+	lq.NewOnly = lq.NewOnly && lq.Reader != ""
 	res, err := s.deps.DB.ListSubmissions(r.Context(), lq.ListFilter)
 	if err != nil {
 		return ListData{}, err
@@ -305,6 +317,11 @@ func (s *Server) ListData(r *http.Request) (ListData, error) {
 		any = n > 0
 	}
 	ld := ListData{Manage: auth.IsAdmin(r.Context()), Filter: lq, List: res, Any: any}
+	if lq.Reader != "" {
+		if ld.NewCount, err = s.deps.DB.CountNew(r.Context(), lq.Reader); err != nil {
+			return ListData{}, err
+		}
+	}
 	ld.RefreshURL = "/submissions?" + lq.Values(res.Page).Encode()
 	ld.Poll = res.Pending()
 	if res.HasMore() {

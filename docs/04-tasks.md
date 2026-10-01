@@ -603,6 +603,9 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 - [x] Phones: a tab bar, reports as cards, and a report page that scrolls with the log keeping a screenful; what scrolls into view clears the sticky bar.
 - [x] `make gallery GALLERY=dir THEMES=light,dark,contrast` photographs every view, desktop and phone, for review.
 
+### 11.13 New since your last look (SIF-135)
+- [x] A reader with a name sees a dot on each report new to them: one they never opened (its name in bold), or one whose review someone else changed since they last opened it (a ring saying who). Their own reviews are not news. *New to you* in the filter bar counts them and lists only them (`?unseen=1`). Opening a report clears its mark. Built on 11.5's `report_views` and `reviews`, with no new table.
+
 ### 11.12 From a log line, see it across all reports (SIF-134)
 - [x] The row menu (its button, or `h`) gains *See it across all reports*: the line's signature page, with every report that has lines like it, their versions and devices, and when it first appeared. The menu counts "in N reports · M lines". `GET /api/submissions/{id}/like` answers with the signature's id and counts, found by the `sigs.idx` key as a prefix of `signatures.hash`.
 

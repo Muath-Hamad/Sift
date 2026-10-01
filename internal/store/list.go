@@ -38,6 +38,8 @@ type ListFilter struct {
 	Severity string // clean|low|medium|high|critical
 	Reason   string // the Android feedback form's reason, exactly (10.2)
 	Review   string // new|reviewing|reviewed (11.5)
+	Reader   string // the reader's name: rows say whether they are new to them (11.13)
+	NewOnly  bool   // only the rows new to Reader
 	Query    string // LIKE over user_message and original_name
 	Page     int    // 1-based
 	PageSize int    // default 50
@@ -134,6 +136,9 @@ func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, er
 	default:
 		add(`EXISTS (SELECT 1 FROM reviews r WHERE r.submission_id = submissions.id AND r.state = ?)`, f.Review)
 	}
+	if f.NewOnly && f.Reader != "" {
+		add(newToPred, f.Reader, f.Reader, f.Reader)
+	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		like := "%" + escapeLike(q) + "%"
 		add(`(COALESCE(user_message,'') LIKE ? ESCAPE '\' OR original_name LIKE ? ESCAPE '\')`, like, like)
@@ -166,6 +171,12 @@ func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, er
 	// each row's review (11.5), in one query for the page
 	if err := d.fillReviews(ctx, res.Rows); err != nil {
 		return nil, fmt.Errorf("list reviews: %w", err)
+	}
+	// and whether it is new to the reader (11.13), from those reviews
+	if f.Reader != "" {
+		if err := d.fillNew(ctx, res.Rows, f.Reader); err != nil {
+			return nil, fmt.Errorf("list what is new: %w", err)
+		}
 	}
 	return res, nil
 }

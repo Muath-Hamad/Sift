@@ -9,6 +9,7 @@
     <li>A <strong>report</strong> is the zip a tester sends from the app — <em>Submit debug log</em> on Android, <em>Share debug log</em> on iOS — or a bare .txt or .gz log. {{if .Admin}}<strong>Upload reports</strong> takes up to twenty at once; {{end}}Sift reads each one and flags what went wrong.</li>
     <li><strong>Activity</strong> counts the reports per day, coloured by the worst problem each had. Click a bar to list that day, drag across bars for a range, or switch to the dates the logs were written.</li>
     <li>The pills narrow the list; every filter you set shows as a chip you can remove.</li>
+    {{if .Name}}<li>A <span class="new-dot" aria-hidden="true"></span>dot marks a report new to you: one you have not opened yet, or whose review someone changed since you did. <strong>New to you</strong> lists only those.</li>{{end}}
     <li>A row's coloured edge and <strong>Severity</strong> say how bad it was — critical, high, medium, low or clean — and the counts say how many crashes, errors and exceptions the log has. Open a row to read its log.</li>
   </ul>
 </details>
@@ -60,6 +61,7 @@
     <label class="select{{if .Filter.Severity}} is-set{{end}}"><span class="label">Severity</span><select name="severity" aria-label="Severity"><option value="">any</option>{{range $s := list "critical" "high" "medium" "low" "clean"}}<option value="{{$s}}"{{if eq $s $.Filter.Severity}} selected{{end}}>{{$s}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
     {{/* the Android feedback form's reason (10.2); shown once a report carries one */}}
     <label class="select{{if .Filter.Review}} is-set{{end}}"><span class="label">Review</span><select name="review" aria-label="Review"><option value="">any</option><option value="new"{{if eq .Filter.Review "new"}} selected{{end}}>not reviewed</option><option value="reviewing"{{if eq .Filter.Review "reviewing"}} selected{{end}}>in review</option><option value="reviewed"{{if eq .Filter.Review "reviewed"}} selected{{end}}>reviewed</option></select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+    {{if .Name}}<label class="check new-only{{if .Filter.NewOnly}} is-set{{end}}" title="Reports you have not opened, and reports whose review changed since you did"><input type="checkbox" name="unseen" value="1"{{if .Filter.NewOnly}} checked{{end}}>New to you{{if .NewCount}}<span class="badge badge-count new-count">{{.NewCount}}</span>{{end}}</label>{{end}}
     {{if or .Options.Reasons .Filter.Reason}}<label class="select{{if .Filter.Reason}} is-set{{end}}"><span class="label">Reason</span><select name="reason" aria-label="Reason"><option value="">any</option>{{range .Options.Reasons}}<option{{if eq . $.Filter.Reason}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>{{end}}
     <span class="spacer"></span>
     <span class="count" id="list-count">{{.List.Total}} {{plural .List.Total "submission" "submissions"}}</span>
