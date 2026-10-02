@@ -39,6 +39,7 @@
   --accent-fg: #3b33c4;
   --accent-soft: #ecebff;
   --on-accent: #ffffff;
+  --logo-found: #fbbf24;
 
   /* log levels */
   --lvl-v: #586476;
@@ -125,6 +126,7 @@
   --accent-fg: #a9a4ff;
   --accent-soft: #221f4d;
   --on-accent: #ffffff;
+  --logo-found: #fbbf24;
   --lvl-v: #9ea7b5;
   --lvl-d: #7fb2ff;
   --lvl-i: #6fd497;
@@ -182,6 +184,7 @@
   --accent-fg: #ffd400;
   --accent-soft: #262000;
   --on-accent: #000000;
+  --logo-found: currentColor;
   --lvl-v: #e6e6e6;
   --lvl-d: #8fd3ff;
   --lvl-i: #7dffa0;

@@ -39,6 +39,7 @@
   --accent-fg: #3b33c4;
   --accent-soft: #ecebff;
   --on-accent: #ffffff;
+  --logo-found: #fbbf24;
 
   /* log levels */
   --lvl-v: #586476;
@@ -125,6 +126,7 @@
   --accent-fg: #a9a4ff;
   --accent-soft: #221f4d;
   --on-accent: #ffffff;
+  --logo-found: #fbbf24;
   --lvl-v: #9ea7b5;
   --lvl-d: #7fb2ff;
   --lvl-i: #6fd497;
@@ -182,6 +184,7 @@
   --accent-fg: #ffd400;
   --accent-soft: #262000;
   --on-accent: #000000;
+  --logo-found: currentColor;
   --lvl-v: #e6e6e6;
   --lvl-d: #8fd3ff;
   --lvl-i: #7dffa0;
@@ -269,7 +272,8 @@ code, kbd, .mono { font-family: var(--font-mono); }
   background: linear-gradient(140deg, var(--accent) 0%, var(--accent-hover) 100%); color: var(--on-accent);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), var(--shadow-1);
 }
-.brand .logo .icon { width: 18px; height: 18px; stroke-width: 2; }
+.brand .logo .icon { width: 22px; height: 22px; }
+.logo-found { stroke: var(--logo-found); } /* the logo's head line: the line you were looking for (11.16) */
 .brand .wordmark, .nav .wordmark { font: 700 17px/1 var(--font-ui); letter-spacing: -0.02em; color: var(--fg-0); }
 .nav-links { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .nav a.nav-item {

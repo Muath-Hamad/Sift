@@ -190,7 +190,7 @@ Weights: 400 and 600 only. Headings are 600 at `--t-lg`/`--t-xl`; never larger.
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-- Wordmark "Sift" is plain text, `--t-md` 600, `--fg-0`. No logo.
+- Wordmark "Sift" is plain text, `--t-md` 600, `--fg-0`, beside the logo (11.16): a beetle drawn from log lines (`#i-logo`, a 24-unit symbol) on the accent tile. Each body row is two segments split down the middle, like a wing seam or a timestamp and its message. The head line is `--logo-found`: amber in light and dark, the tile's ink in high contrast. `static/logo.svg` is the same mark on its tile, as one file: the browser tab's icon and the README's header.
 - Nav items `--t-md`, `--fg-1`; current item `--fg-0` with a 2 px bottom border in `--fg-0`. No pill backgrounds.
 - No sidebar. No footer. No breadcrumbs — page titles carry context.
 - Page title row: title at `--t-xl` left, primary actions right. Everything left-aligned; never centered.
