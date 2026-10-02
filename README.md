@@ -1,3 +1,5 @@
+<p align="center"><img src="internal/web/static/logo.svg" width="96" height="96" alt="Sift's logo: a beetle drawn from log lines"></p>
+
 # Sift
 
 Sift is a self-hosted workbench for the debug logs a privacy-first messaging app's users send in, from its Android and iOS builds alike. Drop in one report or a hundred; each is parsed, its crashes and errors are flagged, and across reports Sift shows which problems recur, how many devices they hit, and which app version introduced them — all on your own machine, with no network access required and no byte leaving your building. One Go binary, one SQLite file, one container; the two platforms share every screen.
