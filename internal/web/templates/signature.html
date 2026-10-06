@@ -1,4 +1,4 @@
-{{define "head"}}<script type="module" src="/static/js/time.js"></script>{{end}}
+{{define "head"}}<script type="module" src="/static/js/time.js"></script><script type="module" src="/static/js/sort.js"></script>{{end}}
 {{define "content"}}
 {{template "signature-head" .Head}}
 
@@ -6,22 +6,22 @@
   <div class="block"><h2>By line version</h2>
     <p class="muted small">The app version written on each occurring line; one report can span an upgrade. The Version filter elsewhere is the report's own version.</p>
     {{if .Versions}}
-    <table class="table"><thead><tr><th>Line version</th><th class="num">Files</th><th class="num">Total</th></tr></thead>
+    <table class="table" data-sort-table="sig-versions"><thead><tr>{{template "csort-th" (dict "L" "Line version" "T" "ver")}}{{template "csort-th" (dict "L" "Files" "T" "num" "C" "num" "S" "descending")}}{{template "csort-th" (dict "L" "Total" "T" "num" "C" "num")}}</tr></thead>
       <tbody>{{range .Versions}}<tr><td class="mono">{{if .Version}}{{.Version}}{{else}}unknown{{end}}</td><td class="num">{{n .Files}}</td><td class="num">{{n .Total}}</td></tr>{{end}}</tbody></table>
     {{else}}<p class="empty">No versions in the selected range.</p>{{end}}
   </div>
   <div class="block"><h2>By device</h2>
     {{if .Devices}}
-    <table class="table"><thead><tr><th>Device</th><th>OS</th><th class="num">Files</th><th class="num">Total</th></tr></thead>
+    <table class="table" data-sort-table="sig-devices"><thead><tr>{{template "csort-th" (dict "L" "Device" "T" "text")}}{{template "csort-th" (dict "L" "OS" "T" "ver")}}{{template "csort-th" (dict "L" "Files" "T" "num" "C" "num" "S" "descending")}}{{template "csort-th" (dict "L" "Total" "T" "num" "C" "num")}}</tr></thead>
       <tbody>{{range .Devices}}<tr><td>{{if .Device}}{{.Device}}{{else}}unknown{{end}}</td><td>{{if .OSVersion}}{{if eq .Platform "ios"}}iOS{{else}}Android{{end}} {{.OSVersion}}{{end}}</td><td class="num">{{n .Files}}</td><td class="num">{{n .Total}}</td></tr>{{end}}</tbody></table>
     {{else}}<p class="empty">No devices in the selected range.</p>{{end}}
   </div>
 </div>
 
-<div class="block"><h2>Submissions <span class="muted mono count-plain{{if eq .Head.Sig.Files 0}} dim{{end}}">{{n .Head.Sig.Files}}</span></h2>
+<div class="block" id="sig-subs"><h2>Submissions <span class="muted mono count-plain{{if eq .Head.Sig.Files 0}} dim{{end}}">{{n .Head.Sig.Files}}</span></h2>
   {{if .Subs}}
   <div class="table-wrap"><table class="table" data-fragment="submissions-list">
-    <thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th class="row-actions"></th></tr></thead>
+    <thead><tr>{{range .SubHeads}}{{template "sort-th" .}}{{end}}<th class="row-actions"></th></tr></thead>
     <tbody>{{range .Subs}}<tr class="show-actions">
       <td class="mono"><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
       <td><a href="/submissions/{{.ID}}">{{with .DeviceName}}{{.}}{{else}}Unknown device{{end}}</a></td>

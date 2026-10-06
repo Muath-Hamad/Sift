@@ -1,4 +1,4 @@
-{{define "head"}}<script type="module" src="/static/js/submission.js"></script>{{end}}
+{{define "head"}}<script type="module" src="/static/js/submission.js"></script><script type="module" src="/static/js/sort.js"></script>{{end}}
 {{define "content"}}
 {{$s := .S}}
 <div class="title-row">
@@ -156,8 +156,8 @@
 {{if .HasJobs}}<div class="tabpanel scroll" role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs" data-panel="jobs"{{if ne .Tab "jobs"}} hidden{{end}}>
   <p class="tab-intro">The background jobs the app had waiting when the report was made — sending, downloading, syncing — with what each was waiting for and how often it had tried. Click an id to see every line that names it.</p>
   {{if .Jobs}}
-  <div class="table-wrap"><table class="table">
-    <thead><tr><th>Id</th><th>Job</th><th>Queue</th><th>Constraints</th><th class="num">Attempt</th><th class="num">Max</th><th class="num">Lifespan</th><th>Running</th><th>Memory only</th></tr></thead>
+  <div class="table-wrap"><table class="table" data-sort-table="jobs">
+    <thead><tr>{{template "csort-th" (dict "L" "Id" "T" "text")}}{{template "csort-th" (dict "L" "Job" "T" "text")}}{{template "csort-th" (dict "L" "Queue" "T" "text")}}{{template "csort-th" (dict "L" "Constraints" "T" "text")}}{{template "csort-th" (dict "L" "Attempt" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "Max" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "Lifespan" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "Running" "T" "bool")}}{{template "csort-th" (dict "L" "Memory only" "T" "bool")}}</tr></thead>
     <tbody>
       {{range .Jobs}}<tr>
         <td class="mono"><span class="id-token" role="button" tabindex="0" data-id-token="{{.JobID}}">{{.JobID}}</span></td>
@@ -175,8 +175,8 @@
 {{if .HasMetrics}}<div class="tabpanel scroll" role="tabpanel" id="panel-metrics" aria-labelledby="tab-metrics" data-panel="metrics"{{if ne .Tab "metrics"}} hidden{{end}}>
   <p class="tab-intro">How long app start-up and common actions took on this device, in milliseconds: p50 is the typical time, p90 and p99 the slow cases. Indented rows are the steps inside each one.</p>
   {{if .Metrics}}
-  <table class="table metrics-table">
-    <thead><tr><th>Event</th><th class="num">Count</th><th class="num">p50</th><th class="num">p90</th><th class="num">p99</th></tr></thead>
+  <table class="table metrics-table" data-sort-table="metrics">
+    <thead><tr>{{template "csort-th" (dict "L" "Event" "T" "text")}}{{template "csort-th" (dict "L" "Count" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "p50" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "p90" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "p99" "T" "num" "C" "num")}}</tr></thead>
     <tbody>
       {{range .Metrics}}<tr{{if .Split}} class="split"{{end}}><td class="mono">{{if .Split}}{{.Split}}{{else}}{{.Event}}{{end}}</td><td class="num">{{if .Split}}{{else}}{{.Count}}{{end}}</td><td class="num">{{.P50}}</td><td class="num">{{.P90}}</td><td class="num">{{.P99}}</td></tr>{{end}}
     </tbody>

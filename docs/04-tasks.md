@@ -649,7 +649,7 @@ The owner's notes (2026-10-07) after the v1.0.0 tag: each filter row can both sh
 - [ ] A click on a pill's label, padding or chevron opens it, not just a click on its value. Every filter and sort control is audited the same way.
 
 ### 12.4 Click a column header to sort; click again to reverse (SIF-142)
-- [ ] Column headers sort every data table, most to least first. Paged lists are sorted on the server, and the address keeps the sort.
+- [x] Every data table's header is a button: the first click sorts its column most to least — newest, longest, worst first; a name A to Z — the next click the other way round, and the sorted header carries `aria-sort` and an arrow. The submissions list, a signature's reports and the recurring problems sort in SQL from a fixed list of keys (`sort=<key>&dir=asc|desc`, left out for the default) with a tiebreak that keeps pages stable; versions compare by their numbers, and a value a row lacks sorts last both ways. The pager, the chips, the refresh, *Clear all* and the filter forms keep the sort; *by files* and *by occurrences* are two of the headers' sorts, and old `?sort=total` links still work. The tables whose rows are all on the page — Exceptions, Tags, By version, a signature's versions and devices, Rules, Jobs and Metrics — sort in the browser (`static/js/sort.js`), a metric's steps moving with it and Rules keeping its sort when the pane is drawn again. On a phone the list's headers are a row of sort pills.
 
 ### 12.5 The analysis tiles say what they count and open what is behind them (SIF-143)
 - [ ] An info pill on each tile. Each tile opens the reports behind its number, and from there each event's line.

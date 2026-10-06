@@ -48,6 +48,7 @@ func listParams(r *http.Request) listQuery {
 	f.Review = oneOf(q.Get("review"), "new", "reviewing", "reviewed")
 	f.NewOnly = q.Get("unseen") == "1" // the reader is the session's, never the address's (11.13)
 	f.Query = strings.TrimSpace(q.Get("q"))
+	f.Sort = readSort(q, listCols, listDefaultSort) // a column header's (12.4)
 	f.Page = intParam(q.Get("page"), 1)
 	if f.Page < 1 {
 		f.Page = 1
@@ -98,8 +99,8 @@ func oneOf(v string, allowed ...string) string {
 	return ""
 }
 
-// Values renders the filter back into a query string, for the pager and
-// the fragment's polling URL.
+// Values renders the filter and the sort back into a query string, for
+// the pager, the chips and the fragment's polling URL.
 func (lq listQuery) Values(page int) url.Values {
 	v := url.Values{}
 	set := func(k, s string) {
@@ -132,6 +133,7 @@ func (lq listQuery) Values(page int) url.Values {
 		v.Set("unseen", "1")
 	}
 	set("q", lq.Query)
+	setSort(v, lq.Sort, listDefaultSort)
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
 	}
@@ -250,6 +252,8 @@ type ListData struct {
 	Poll       bool   // rows are queued or parsing: poll
 	NextURL    string // set while another page exists
 	NewCount   int    // how many reports are new to the reader (11.13); 0 without a name
+
+	Heads []sortHeader // the column headers, each a sort (12.4)
 }
 
 type submissionsPage struct {
@@ -339,6 +343,7 @@ func (s *Server) ListData(r *http.Request) (ListData, error) {
 		}
 	}
 	ld.RefreshURL = "/submissions?" + lq.Values(res.Page).Encode()
+	ld.Heads = listHeads(lq)
 	ld.Poll = res.Pending()
 	if res.HasMore() {
 		ld.NextURL = "/submissions?" + lq.Values(res.Page+1).Encode()

@@ -78,12 +78,12 @@ const SectionAny = -1
 // top list excludes LOGCAT and shows warnings and errors by default; the
 // exception list is the same with is_exception).
 type SignatureQuery struct {
-	Levels      string // letters, e.g. "WE"; "" means every level
-	Section     int    // 0 logger, 1 logcat, SectionAny for both
-	Exceptions  bool   // only is_exception = 1
-	SortByTotal bool   // order by occurrences instead of files
-	Limit       int
-	Offset      int
+	Levels     string // letters, e.g. "WE"; "" means every level
+	Section    int    // 0 logger, 1 logcat, SectionAny for both
+	Exceptions bool   // only is_exception = 1
+	Sort       Sort   // a SignatureSorts key; the zero value is the most files first (12.4)
+	Limit      int
+	Offset     int
 }
 
 func (q SignatureQuery) where(alias string) (string, []any) {
@@ -110,12 +110,7 @@ func (q SignatureQuery) where(alias string) (string, []any) {
 	return b.String(), args
 }
 
-func (q SignatureQuery) order() string {
-	if q.SortByTotal {
-		return " ORDER BY total DESC, files DESC, g.id"
-	}
-	return " ORDER BY files DESC, total DESC, g.id"
-}
+func (q SignatureQuery) order() string { return signatureOrder(q.Sort) }
 
 // AnalysisSummary is the panel across the top of the analysis page.
 type AnalysisSummary struct {
@@ -673,17 +668,17 @@ type SignatureSubmission struct {
 }
 
 // SignatureSubmissions lists the submissions this signature occurs in,
-// newest upload first. It reads the occurrences first and the submission
-// rows second so `submissions` and `signature_occurrences` never have to
-// share a SELECT list (both have an app_version column).
-func (d *DB) SignatureSubmissions(ctx context.Context, id int64, f AnalysisFilter, limit int) ([]SignatureSubmission, error) {
+// sorted as the submissions list sorts (12.4): the newest upload first
+// unless sort names a column. It reads the occurrences first and the
+// submission rows second so `submissions` and `signature_occurrences`
+// never have to share a SELECT list (both have an app_version column).
+func (d *DB) SignatureSubmissions(ctx context.Context, id int64, f AnalysisFilter, sort Sort, limit int) ([]SignatureSubmission, error) {
 	pred, args := f.where("s")
 	args = append([]any{id}, args...)
 	args = append(args, limit)
 	rows, err := d.r.QueryContext(ctx, `SELECT o.submission_id, o.count, o.first_line
 		FROM signature_occurrences o JOIN submissions s ON s.id = o.submission_id
-		WHERE o.signature_id = ?`+pred+`
-		ORDER BY s.uploaded_at DESC, s.id DESC LIMIT ?`, args...)
+		WHERE o.signature_id = ?`+pred+submissionOrder(sort, "s.")+` LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}

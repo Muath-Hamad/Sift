@@ -41,6 +41,7 @@ type ListFilter struct {
 	Reader   string // the reader's name: rows say whether they are new to them (11.13)
 	NewOnly  bool   // only the rows new to Reader
 	Query    string // LIKE over user_message and original_name
+	Sort     Sort   // a SubmissionSorts key; the zero value is the newest upload first (12.4)
 	Page     int    // 1-based
 	PageSize int    // default 50
 }
@@ -74,7 +75,8 @@ func (r *ListResult) Pending() bool {
 	return false
 }
 
-// ListSubmissions applies the filter and returns one page, newest first.
+// ListSubmissions applies the filter and returns one page, sorted by
+// f.Sort: the newest upload first unless it names a column (12.4).
 func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, error) {
 	if f.PageSize <= 0 {
 		f.PageSize = 50
@@ -153,7 +155,7 @@ func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, er
 		return nil, fmt.Errorf("count submissions: %w", err)
 	}
 	pageArgs := append(append([]any{}, args...), f.PageSize, res.Offset())
-	rows, err := d.r.QueryContext(ctx, `SELECT `+submissionCols+` FROM submissions`+cond+` ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?`, pageArgs...)
+	rows, err := d.r.QueryContext(ctx, `SELECT `+submissionCols+` FROM submissions`+cond+submissionOrder(f.Sort, "submissions.")+` LIMIT ? OFFSET ?`, pageArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("list submissions: %w", err)
 	}

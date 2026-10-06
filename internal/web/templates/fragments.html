@@ -23,11 +23,13 @@
 {{define "delete-confirm"}}<div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-notice-dismiss>Keep</button></span></div>{{end}}
 
 {{define "submissions-list"}}<div id="submissions-list" data-fragment="submissions-list" hx-get="{{.RefreshURL}}" hx-trigger="submission-updated from:body{{if .Poll}}, every 3s{{end}}" hx-swap="outerHTML">
+{{/* the sort a header set (12.4) rides with the filter form, so a filter change keeps it */}}
+{{if .Filter.Sorted}}<input type="hidden" name="sort" value="{{.Filter.Sort.Key}}" form="filters"><input type="hidden" name="dir" value="{{.Filter.SortDir}}" form="filters">{{end}}
 {{/* first run: the upload section is already open above and the title row
      has its Upload button, so the empty state is only the sentence (8.22) */}}
-{{with .Filter.Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong{{if or .From .To}} data-local-window data-from="{{.From}}" data-to="{{.To}}"{{end}}>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="/">Clear all</a></div>{{end}}
-{{if not .List.Rows}}{{if .Any}}{{if .Filter.NewOnly}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-review"/></svg></span><p class="empty-title">Nothing new to you.</p><p class="empty-text">You have opened every report here, and nobody changed a review since you did.</p><a class="btn" href="/">Show every report</a></div>{{else}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-filter"/></svg></span><p class="empty-title">No submissions match these filters.</p><p class="empty-text">Remove a filter above, or clear them all to see every report.</p><a class="btn" href="/">Clear filters</a></div>{{end}}{{else}}{{if .Manage}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span><p class="empty-title">No reports yet. Drop a zip to get started.</p><p class="empty-text">Upload the zip the app's “Submit debug log” or “Share debug log” produces; Sift reads it, finds the problems and keeps it here.</p></div>{{else}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span><p class="empty-title">No reports yet.</p><p class="empty-text">Reports appear here once the admin uploads them.</p></div>{{end}}{{end}}{{else}}
-<div class="table-wrap"><table class="table subs"><thead><tr><th>Uploaded</th><th>Device</th><th>OS</th><th>App</th><th>Span</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th><th>Status</th><th>Severity</th><th>Review</th><th class="row-actions"></th></tr></thead>
+{{with .Filter.Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong{{if or .From .To}} data-local-window data-from="{{.From}}" data-to="{{.To}}"{{end}}>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="{{$.Filter.ClearURL}}">Clear all</a></div>{{end}}
+{{if not .List.Rows}}{{if .Any}}{{if .Filter.NewOnly}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-review"/></svg></span><p class="empty-title">Nothing new to you.</p><p class="empty-text">You have opened every report here, and nobody changed a review since you did.</p><a class="btn" href="{{$.Filter.ClearURL}}">Show every report</a></div>{{else}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-filter"/></svg></span><p class="empty-title">No submissions match these filters.</p><p class="empty-text">Remove a filter above, or clear them all to see every report.</p><a class="btn" href="{{$.Filter.ClearURL}}">Clear filters</a></div>{{end}}{{else}}{{if .Manage}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span><p class="empty-title">No reports yet. Drop a zip to get started.</p><p class="empty-text">Upload the zip the app's “Submit debug log” or “Share debug log” produces; Sift reads it, finds the problems and keeps it here.</p></div>{{else}}<div class="empty empty-hero"><span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span><p class="empty-title">No reports yet.</p><p class="empty-text">Reports appear here once the admin uploads them.</p></div>{{end}}{{end}}{{else}}
+<div class="table-wrap"><table class="table subs"><thead><tr>{{range .Heads}}{{template "sort-th" .}}{{end}}<th class="row-actions"></th></tr></thead>
 <tbody>
 {{range .List.Rows}}{{$failed := eq .ParseStatus "failed"}}{{$pending := or (eq .ParseStatus "queued") (eq .ParseStatus "parsing")}}<tr data-id="{{.ID}}" data-href="/submissions/{{.ID}}"{{if .WorstSeverity}} data-sev="{{.WorstSeverity}}"{{end}}{{with .New}} data-new="{{.}}"{{end}}>
   <td class="mono"><time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time></td>
@@ -49,6 +51,16 @@
 <div class="pager">{{.List.First}}–{{.List.Last}} of {{.List.Total}}{{if .NextURL}}<a class="btn btn-quiet btn-sm" href="{{.NextURL}}" hx-get="{{.NextURL}}" hx-target="#submissions-list" hx-swap="outerHTML" hx-push-url="true">Older</a>{{end}}</div>{{end}}
 <span data-count hidden>{{.List.Total}} {{plural .List.Total "submission" "submissions"}}</span>
 </div>{{end}}
+
+{{/* A column header that sorts its table (12.4). "sort-th" is a paged
+     list's: the button fetches the list sorted by the column and leaves
+     the address in the bar. "csort-th" is a table whose rows are all on
+     the page, which static/js/sort.js sorts in place: L is its text, T how
+     its cells compare (num, text, sev, lvl, ver, bool), C the th's class
+     and S the aria-sort of the order the server sent. The arrow shows on
+     the sorted column, and on another one under the pointer or the focus. */}}
+{{define "sort-th"}}<th{{with .Class}} class="{{.}}"{{end}}{{with .AriaSort}} aria-sort="{{.}}"{{end}}><button class="th-sort" type="button" id="{{.ID}}" title="{{.Title}}"{{if .FirstAsc}} data-first="asc"{{end}} hx-get="{{.Get}}" hx-target="{{.Target}}"{{with .Select}} hx-select="{{.}}"{{end}} hx-swap="outerHTML" hx-push-url="{{.Push}}">{{.Label}}<svg class="icon sort-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button></th>{{end}}
+{{define "csort-th"}}<th{{with .C}} class="{{.}}"{{end}}{{with .S}} aria-sort="{{.}}"{{end}}><button class="th-sort" type="button" data-sort="{{.T}}"{{if eq .T "text"}} data-first="asc"{{end}}>{{.L}}<svg class="icon sort-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button></th>{{end}}
 
 {{/* A report new to the reader (11.13): never opened, or its review
      changed by someone else since they opened it. */}}
@@ -139,14 +151,14 @@
 {{template "rule-editor" .}}
 </div>{{end}}
 
-{{define "rules-list"}}<div class="table-wrap"><table class="table" id="rules-list" data-fragment="rules-list">
-  <thead><tr><th>On</th><th>Severity</th><th>Name</th><th>Kind</th><th>Scope</th><th>Match</th><th class="row-actions"></th></tr></thead>
+{{define "rules-list"}}<div class="table-wrap"><table class="table" id="rules-list" data-fragment="rules-list" data-sort-table="rules">
+  <thead><tr>{{template "csort-th" (dict "L" "On" "T" "num")}}{{template "csort-th" (dict "L" "Severity" "T" "sev")}}{{template "csort-th" (dict "L" "Name" "T" "text")}}{{template "csort-th" (dict "L" "Kind" "T" "text")}}{{template "csort-th" (dict "L" "Scope" "T" "text")}}{{template "csort-th" (dict "L" "Match" "T" "text")}}<th class="row-actions"></th></tr></thead>
   <tbody>{{range .Rows}}{{template "rule-row" .}}{{end}}</tbody>
 </table></div>
 {{if not .Custom}}<div class="empty">No custom rules. Clone a built-in or add a new one.<button class="btn" type="button" hx-get="/rules?edit=new" hx-target="#rules-pane" hx-swap="outerHTML"><svg class="icon"><use href="#i-plus"/></svg>New rule</button></div>{{end}}
 {{end}}
 
-{{define "rule-row"}}<tr id="rule-{{.ID}}" class="{{if .Editing}}editing {{end}}{{if not .Enabled}}muted-row{{end}}"><td><button class="switch" type="button" role="switch" aria-checked="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enabled" hx-post="/rules/{{.ID}}/toggle" hx-target="closest tr" hx-swap="outerHTML"></button></td><td>{{if eq .Kind "exception"}}<span class="badge badge-sev-clean" data-severity="by-level" title="The line's level decides: E is high, W medium, anything else low.">by level</span>{{else}}<span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{end}}</td><td>{{.Name}}</td><td>{{.Kind}}</td><td>{{.Scope}}</td><td class="mono trunc" title="{{.Match}}">{{.Match}}</td><td class="row-actions">{{if .Builtin}}<span class="muted">built-in</span><button class="btn btn-quiet btn-sm" type="button" hx-post="/rules/{{.ID}}/clone" hx-target="#rules-pane" hx-swap="outerHTML">Clone</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" aria-pressed="{{if .Editing}}true{{else}}false{{end}}" hx-get="/rules?edit={{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Edit</button><button class="btn btn-quiet btn-sm" type="button" hx-get="/rules/{{.ID}}/delete-confirm" hx-target="closest tr" hx-swap="afterend">Delete</button>{{end}}</td></tr>{{end}}
+{{define "rule-row"}}<tr id="rule-{{.ID}}" class="{{if .Editing}}editing {{end}}{{if not .Enabled}}muted-row{{end}}"><td data-sort-value="{{if .Enabled}}1{{else}}0{{end}}"><button class="switch" type="button" role="switch" aria-checked="{{if .Enabled}}true{{else}}false{{end}}" aria-label="Enabled" hx-post="/rules/{{.ID}}/toggle" hx-target="closest tr" hx-swap="outerHTML"></button></td><td>{{if eq .Kind "exception"}}<span class="badge badge-sev-clean" data-severity="by-level" title="The line's level decides: E is high, W medium, anything else low.">by level</span>{{else}}<span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span>{{end}}</td><td>{{.Name}}</td><td>{{.Kind}}</td><td>{{.Scope}}</td><td class="mono trunc" title="{{.Match}}">{{.Match}}</td><td class="row-actions">{{if .Builtin}}<span class="muted">built-in</span><button class="btn btn-quiet btn-sm" type="button" hx-post="/rules/{{.ID}}/clone" hx-target="#rules-pane" hx-swap="outerHTML">Clone</button>{{else}}<button class="btn btn-quiet btn-sm" type="button" aria-pressed="{{if .Editing}}true{{else}}false{{end}}" hx-get="/rules?edit={{.ID}}" hx-target="#rules-pane" hx-swap="outerHTML">Edit</button><button class="btn btn-quiet btn-sm" type="button" hx-get="/rules/{{.ID}}/delete-confirm" hx-target="closest tr" hx-swap="afterend">Delete</button>{{end}}</td></tr>{{end}}
 
 {{/* A rule's Delete asks first, in a row under the rule, as a submission's
      does (8.22). Keep redraws the pane, which drops the question: the
@@ -182,12 +194,14 @@
 {{define "signatures-list"}}<div class="block" id="signatures-list" data-fragment="signatures-list">
 <div class="table-title"><h2>Recurring problems</h2>
   <div class="seg" role="group" aria-label="Sort">
-    <button type="button" aria-pressed="{{if eq .Sort "total"}}false{{else}}true{{end}}" hx-get="{{.FilesURL}}" hx-target="#signatures-list" hx-swap="outerHTML" hx-push-url="{{.FilesPushURL}}">by files</button>
-    <button type="button" aria-pressed="{{if eq .Sort "total"}}true{{else}}false{{end}}" hx-get="{{.TotalURL}}" hx-target="#signatures-list" hx-swap="outerHTML" hx-push-url="{{.TotalPushURL}}">by occurrences</button>
+    <button type="button" aria-pressed="{{if .ByFiles}}true{{else}}false{{end}}" hx-get="{{.FilesURL}}" hx-target="#signatures-list" hx-swap="outerHTML" hx-push-url="{{.FilesPushURL}}">by files</button>
+    <button type="button" aria-pressed="{{if .ByTotal}}true{{else}}false{{end}}" hx-get="{{.TotalURL}}" hx-target="#signatures-list" hx-swap="outerHTML" hx-push-url="{{.TotalPushURL}}">by occurrences</button>
   </div>
 </div>
+{{/* the sort a header set (12.4) rides with the filter bar's form, so a filter change keeps it */}}
+{{with .F}}{{if .SortKey}}<input type="hidden" name="sort" value="{{.SortKey}}" form="analysis-filters"><input type="hidden" name="dir" value="{{.SortDir}}" form="analysis-filters">{{end}}{{end}}
 {{if .Rows}}<div class="table-wrap"><table class="table">
-  <thead><tr><th class="num">Files</th><th class="num">Total</th><th class="lvl-cell">Lvl</th><th>Tag</th><th>Signature</th><th class="row-actions"></th></tr></thead>
+  <thead><tr>{{range .Heads}}{{template "sort-th" .}}{{end}}<th class="row-actions"></th></tr></thead>
   <tbody>{{range .Rows}}{{template "signature-row" .}}{{end}}</tbody>
 </table></div>
 {{if or .PrevURL .NextURL}}<div class="pager">{{if .PrevURL}}<button class="btn btn-quiet btn-sm" type="button" hx-get="{{.PrevURL}}" hx-target="#signatures-list" hx-swap="outerHTML"><svg class="icon"><use href="#i-chevron-left"/></svg>Previous</button>{{end}}<span class="muted">Page {{.Page}}</span>{{if .NextURL}}<button class="btn btn-quiet btn-sm" type="button" hx-get="{{.NextURL}}" hx-target="#signatures-list" hx-swap="outerHTML">Next<svg class="icon"><use href="#i-chevron-right"/></svg></button>{{end}}</div>{{end}}

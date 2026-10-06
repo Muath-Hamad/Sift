@@ -78,3 +78,17 @@ document.body.addEventListener("htmx:afterSwap", (e) => {
   const target = $("#list-count");
   if (c && target) target.textContent = c.textContent;
 });
+
+// ---- on a phone the headers are a row of sort pills (12.4) ----
+// A drawn list starts that row at its left end; bring the sorted column's
+// pill into view, so the reader sees what the list is sorted by.
+const showSorted = () => {
+  const th = $("#submissions-list thead th[aria-sort]");
+  const row = th?.parentElement;
+  if (!row || row.scrollWidth <= row.clientWidth) return;
+  const pill = th.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  if (pill.left < box.left || pill.right > box.right) row.scrollLeft += pill.left - box.left - (box.width - pill.width) / 2;
+};
+showSorted();
+document.body.addEventListener("htmx:afterSettle", showSorted);

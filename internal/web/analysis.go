@@ -59,8 +59,10 @@ type filterView struct {
 	ShowMuted bool
 	Levels    string // letters, "" = every level
 	Section   int    // 0 logger, 1 logcat, store.SectionAny
-	Sort      string // "files" | "total"
 	Page      int
+
+	// Sort is the recurring problems' column (12.4); by files is the default
+	Sort store.Sort
 
 	Options store.AnalysisOptions
 	Ranges  []rangeOption
@@ -105,9 +107,13 @@ func (f *filterView) values() url.Values {
 }
 
 // link builds a URL that carries the whole filter, plus any overrides
-// given as key/value pairs. An empty value removes the parameter.
+// given as key/value pairs. An empty value removes the parameter. A link
+// back to the page keeps the recurring problems' sort (12.4).
 func (f *filterView) link(path string, kv ...string) string {
 	q := f.values()
+	if path == "/analysis" {
+		setSort(q, f.Sort, recurringDefaultSort)
+	}
 	for i := 0; i+1 < len(kv); i += 2 {
 		if kv[i+1] == "" {
 			q.Del(kv[i])
@@ -224,14 +230,11 @@ func (s *Server) readFilter(r *http.Request) (store.AnalysisFilter, *filterView)
 		ShowMuted: q.Get("show_muted") == "1",
 		Levels:    levelSet(q.Get("levels")),
 		Section:   sectionFromKey(q.Get("section")),
-		Sort:      pick(q.Get("sort"), "files", "total"),
+		Sort:      readSort(q, recurringCols, recurringDefaultSort), // ?sort=total is the old "by occurrences" link, and still is
 		Page:      1,
 	}
 	if !q.Has("levels") {
 		v.Levels = defaultLevels
-	}
-	if v.Sort == "" {
-		v.Sort = "files"
 	}
 	if n, err := strconv.Atoi(q.Get("page")); err == nil && n > 1 {
 		v.Page = n
@@ -404,9 +407,14 @@ func (f *filterView) rows(stats []store.SignatureStat) []sigRow {
 // its pager, and the sentence to show when it is empty.
 type sigList struct {
 	Rows []sigRow
-	Sort string
-	Page int
-	More bool
+	F    *filterView
+	// the toggle is two of the headers' sorts: by files is Files most
+	// first, by occurrences Total most first (12.4)
+	ByFiles bool
+	ByTotal bool
+	Heads   []sortHeader
+	Page    int
+	More    bool
 	// the sort toggle: the fragment to fetch and the page URL to push
 	FilesURL     string
 	TotalURL     string
@@ -533,31 +541,35 @@ func (s *Server) analysisSignatures(w http.ResponseWriter, r *http.Request) {
 // the fragment needs.
 func (s *Server) signatureList(r *http.Request, f store.AnalysisFilter, v *filterView) (sigList, error) {
 	q := store.SignatureQuery{
-		Levels:      v.Levels,
-		Section:     v.Section,
-		SortByTotal: v.Sort == "total",
-		Limit:       sigPageSize,
-		Offset:      (v.Page - 1) * sigPageSize,
+		Levels:  v.Levels,
+		Section: v.Section,
+		Sort:    v.Sort,
+		Limit:   sigPageSize,
+		Offset:  (v.Page - 1) * sigPageSize,
 	}
 	stats, more, err := s.deps.DB.TopSignatures(r.Context(), f, q)
 	if err != nil {
 		return sigList{}, err
 	}
+	byFiles, byTotal := store.Sort{Key: "files"}, store.Sort{Key: "total"}
 	list := sigList{
 		Rows:         v.rows(stats),
-		Sort:         v.Sort,
+		F:            v,
+		ByFiles:      v.Sort == byFiles,
+		ByTotal:      v.Sort == byTotal,
+		Heads:        v.recurringHeads(),
 		Page:         v.Page,
 		More:         more,
-		FilesURL:     v.link("/analysis/signatures", "sort", "", "page", ""),
-		TotalURL:     v.link("/analysis/signatures", "sort", "total", "page", ""),
-		FilesPushURL: v.link("/analysis", "sort", "", "page", ""),
-		TotalPushURL: v.link("/analysis", "sort", "total", "page", ""),
+		FilesURL:     v.sortLink("/analysis/signatures", byFiles, 1),
+		TotalURL:     v.sortLink("/analysis/signatures", byTotal, 1),
+		FilesPushURL: v.sortLink("/analysis", byFiles, 1),
+		TotalPushURL: v.sortLink("/analysis", byTotal, 1),
 	}
 	if more {
-		list.NextURL = v.link("/analysis/signatures", "sort", sortParam(v.Sort), "page", strconv.Itoa(v.Page+1))
+		list.NextURL = v.sortLink("/analysis/signatures", v.Sort, v.Page+1)
 	}
 	if v.Page > 1 {
-		list.PrevURL = v.link("/analysis/signatures", "sort", sortParam(v.Sort), "page", pageParam(v.Page-1))
+		list.PrevURL = v.sortLink("/analysis/signatures", v.Sort, v.Page-1)
 	}
 	if len(list.Rows) == 0 {
 		switch {
@@ -572,20 +584,6 @@ func (s *Server) signatureList(r *http.Request, f store.AnalysisFilter, v *filte
 	return list, nil
 }
 
-func sortParam(sort string) string {
-	if sort == "total" {
-		return "total"
-	}
-	return ""
-}
-
-func pageParam(n int) string {
-	if n <= 1 {
-		return ""
-	}
-	return strconv.Itoa(n)
-}
-
 // -------------------------------------------------------- signature page
 
 type signaturePage struct {
@@ -595,6 +593,7 @@ type signaturePage struct {
 	Versions []store.SignatureVersion
 	Devices  []store.SignatureDevice
 	Subs     []signatureSubRow
+	SubHeads []sortHeader // the report list's headers, each a sort (12.4)
 }
 
 type signatureSubRow struct {
@@ -653,7 +652,9 @@ func (s *Server) signature(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "Could not break the signature down by device.", err)
 		return
 	}
-	subs, err := db.SignatureSubmissions(ctx, id, f, 50)
+	sort := readSort(r.URL.Query(), subsCols, listDefaultSort)
+	p.SubHeads = subsHeads(v, strconv.FormatInt(id, 10), sort)
+	subs, err := db.SignatureSubmissions(ctx, id, f, sort, 50)
 	if err != nil {
 		s.fail(w, "Could not list the submissions this signature occurs in.", err)
 		return

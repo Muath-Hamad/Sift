@@ -1,4 +1,4 @@
-{{define "head"}}<script type="module" src="/static/js/analysis.js"></script>{{end}}
+{{define "head"}}<script type="module" src="/static/js/analysis.js"></script><script type="module" src="/static/js/sort.js"></script>{{end}}
 {{define "content"}}
 {{$f := .F}}
 <div class="title-row"><div class="title-text"><h1>Analysis</h1><p class="subtitle">What recurs across the reports: the problems, the exceptions, the busiest tags and each version.</p></div></div>
@@ -25,7 +25,7 @@
   <span class="count">{{n .Summary.Submissions}} {{if eq .Summary.Submissions 1}}submission{{else}}submissions{{end}}</span>
 </form>
 
-{{with .F.Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="/analysis">Clear all</a></div>{{end}}
+{{with .F.Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="{{$.F.ClearURL}}">Clear all</a></div>{{end}}
 
 <section class="stats" aria-label="Summary">
   <div class="stat stat-subs"><span class="n{{if eq .Summary.Submissions 0}} dim{{end}}">{{n .Summary.Submissions}}</span><span class="l">submissions</span></div>
@@ -41,8 +41,8 @@
   <div class="block">
     <h2>Exceptions</h2>
     {{if .Exceptions}}
-    <div class="table-wrap"><table class="table exceptions-table">
-      <thead><tr><th class="num">Files</th><th class="num">Total</th><th class="lvl-cell">Lvl</th><th>Exception</th><th class="row-actions"></th></tr></thead>
+    <div class="table-wrap"><table class="table exceptions-table" data-sort-table="exceptions">
+      <thead><tr>{{template "csort-th" (dict "L" "Files" "T" "num" "C" "num" "S" "descending")}}{{template "csort-th" (dict "L" "Total" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "Lvl" "T" "lvl" "C" "lvl-cell")}}{{template "csort-th" (dict "L" "Exception" "T" "text")}}<th class="row-actions"></th></tr></thead>
       <tbody>{{range .Exceptions}}{{template "exception-row" .}}{{end}}</tbody>
     </table></div>
     {{else}}<p class="empty">No exceptions in this range.</p>{{end}}
@@ -50,8 +50,8 @@
   <div class="block">
     <h2>Tags</h2>
     {{if .Tags}}
-    <div class="table-wrap"><table class="table">
-      <thead><tr><th>Tag</th><th class="num">Files</th><th class="num">Total</th></tr></thead>
+    <div class="table-wrap"><table class="table" data-sort-table="tags">
+      <thead><tr>{{template "csort-th" (dict "L" "Tag" "T" "text")}}{{template "csort-th" (dict "L" "Files" "T" "num" "C" "num" "S" "descending")}}{{template "csort-th" (dict "L" "Total" "T" "num" "C" "num")}}</tr></thead>
       <tbody>{{range .Tags}}<tr><td class="trunc" title="{{.Tag}}{{with .Name}} ({{.}}){{end}}">{{.Tag}}{{with .Name}} <span class="tag-name">({{.}})</span>{{end}}</td><td class="num">{{n .Files}}</td><td class="num">{{n .Total}}</td></tr>{{end}}</tbody>
     </table></div>
     {{else}}<p class="empty">No tags in this range.</p>{{end}}
@@ -59,8 +59,8 @@
   <div class="block">
     <h2>By version</h2>
     {{if .Versions}}
-    <div class="table-wrap"><table class="table" data-fragment="version-table">
-      <thead><tr><th>Version</th><th class="num">Subs</th><th class="num">Crash</th><th class="num">Err</th><th class="num">Exc</th></tr></thead>
+    <div class="table-wrap"><table class="table" data-fragment="version-table" data-sort-table="versions">
+      <thead><tr>{{template "csort-th" (dict "L" "Version" "T" "ver")}}{{template "csort-th" (dict "L" "Subs" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "Crash" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "Err" "T" "num" "C" "num")}}{{template "csort-th" (dict "L" "Exc" "T" "num" "C" "num")}}</tr></thead>
       <tbody>{{range .Versions}}<tr{{if .Current}} class="sel"{{end}}>
         <td class="mono"><a href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{if .Version}}{{.Version}}{{else}}unknown{{end}}</a></td>
         <td class="num">{{n .Submissions}}</td>

@@ -80,7 +80,7 @@ func TestWhoHasSeenAndReviewedAReport(t *testing.T) {
 
 	// the list shows it and filters by it
 	list := readBody(do(t, s, "GET", "/", opts{cookie: admin}))
-	if !strings.Contains(list, `<th>Review</th>`) || !strings.Contains(list, `<span class="review-tag review-reviewed" title="Reviewed by Reviewer A">`) {
+	if !strings.Contains(list, `id="sort-list-review"`) || !strings.Contains(list, `<span class="review-tag review-reviewed" title="Reviewed by Reviewer A">`) {
 		t.Error("the list does not show the review")
 	}
 	if list := readBody(do(t, s, "GET", "/?review=reviewed", opts{cookie: admin})); !strings.Contains(list, `data-id="`+id+`"`) || !strings.Contains(list, `Review: <strong>reviewed</strong>`) {
