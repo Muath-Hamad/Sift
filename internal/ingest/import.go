@@ -152,8 +152,18 @@ func (im *Importer) run(ctx context.Context, run *ImportRun) {
 		im.finish(run, ImportFailed, "Sift could not make a folder for the import in its data directory's tmp folder. Check that Sift can write there.")
 		return
 	}
-	defer os.RemoveAll(dir)
+	state, sentence := im.fetchAndRead(ctx, run, dir)
+	// the run ends with its folder gone, so whoever sees it finished finds
+	// nothing left behind (12.6)
+	if err := os.RemoveAll(dir); err != nil {
+		slog.Warn("import: could not remove its folder", "dir", dir, "err", err)
+	}
+	im.finish(run, state, sentence)
+}
 
+// fetchAndRead runs the command in dir and reads what it left there as
+// uploads. It says how the run ends; run finishes the run once dir is gone.
+func (im *Importer) fetchAndRead(ctx context.Context, run *ImportRun, dir string) (state, sentence string) {
 	vars := ImportVars(dir, run.From, run.To, time.Now())
 	words, err := Words(im.Command, func(name string) string {
 		if v, ok := vars[name]; ok {
@@ -162,8 +172,7 @@ func (im *Importer) run(ctx context.Context, run *ImportRun) {
 		return os.Getenv(name)
 	})
 	if err != nil {
-		im.finish(run, ImportFailed, "SIFT_MINIO_COMMAND does not read as a command: "+err.Error()+".")
-		return
+		return ImportFailed, "SIFT_MINIO_COMMAND does not read as a command: " + err.Error() + "."
 	}
 	timeout := im.Timeout
 	if timeout <= 0 {
@@ -183,34 +192,27 @@ func (im *Importer) run(ctx context.Context, run *ImportRun) {
 	switch {
 	case err == nil:
 	case ctx.Err() != nil:
-		im.finish(run, ImportFailed, "The import stopped because Sift is shutting down.")
-		return
+		return ImportFailed, "The import stopped because Sift is shutting down."
 	case errors.Is(cctx.Err(), context.DeadlineExceeded):
-		im.finish(run, ImportFailed, fmt.Sprintf("The import command ran longer than SIFT_MINIO_TIMEOUT (%s) and was stopped. Import fewer days, or raise the timeout.", timeout))
-		return
+		return ImportFailed, fmt.Sprintf("The import command ran longer than SIFT_MINIO_TIMEOUT (%s) and was stopped. Import fewer days, or raise the timeout.", timeout)
 	case errors.As(err, &exit):
-		im.finish(run, ImportFailed, fmt.Sprintf("The import command failed (exit status %d)%s", exit.ExitCode(), lastWords(out.String())))
-		return
+		return ImportFailed, fmt.Sprintf("The import command failed (exit status %d)%s", exit.ExitCode(), lastWords(out.String()))
 	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
-		im.finish(run, ImportFailed, fmt.Sprintf("Sift could not find %s, the program SIFT_MINIO_COMMAND runs, where Sift runs. Install it there (README, Import from MinIO) or change the command.", filepath.Base(words[0])))
-		return
+		return ImportFailed, fmt.Sprintf("Sift could not find %s, the program SIFT_MINIO_COMMAND runs, where Sift runs. Install it there (README, Import from MinIO) or change the command.", filepath.Base(words[0]))
 	default:
 		slog.Error("import: the command did not start", "command", words[0], "err", err)
-		im.finish(run, ImportFailed, "Sift could not start the import command. Sift's log has the reason.")
-		return
+		return ImportFailed, "Sift could not start the import command. Sift's log has the reason."
 	}
 
 	paths, err := importFiles(dir)
 	if err != nil {
 		slog.Error("import: could not list what the command fetched", "dir", dir, "err", err)
-		im.finish(run, ImportFailed, "Sift could not read the folder the import command filled. Sift's log has the reason.")
-		return
+		return ImportFailed, "Sift could not read the folder the import command filled. Sift's log has the reason."
 	}
 	im.update(run, func(r *ImportRun) { r.Files, r.State = len(paths), ImportReading })
 	if len(paths) == 0 {
-		im.finish(run, ImportDone, fmt.Sprintf("The command left no files: no debug logs were uploaded from %s until %s, or the command puts them somewhere other than $SIFT_IMPORT_DIR.",
-			run.From.UTC().Format("Jan 2 15:04"), run.To.UTC().Format("Jan 2 15:04 MST")))
-		return
+		return ImportDone, fmt.Sprintf("The command left no files: no debug logs were uploaded from %s until %s, or the command puts them somewhere other than $SIFT_IMPORT_DIR.",
+			run.From.UTC().Format("Jan 2 15:04"), run.To.UTC().Format("Jan 2 15:04 MST"))
 	}
 	limit := im.MaxFiles
 	if limit <= 0 {
@@ -220,8 +222,7 @@ func (im *Importer) run(ctx context.Context, run *ImportRun) {
 		rc := Receipt{Name: filepath.Base(p)}
 		switch {
 		case ctx.Err() != nil:
-			im.finish(run, ImportFailed, "The import stopped because Sift is shutting down.")
-			return
+			return ImportFailed, "The import stopped because Sift is shutting down."
 		case i >= limit:
 			rc.Err = fmt.Errorf("Not read: one import reads at most %d files. Import fewer days.", limit)
 		default:
@@ -229,7 +230,7 @@ func (im *Importer) run(ctx context.Context, run *ImportRun) {
 		}
 		im.update(run, func(r *ImportRun) { r.Receipts = append(r.Receipts, rc) })
 	}
-	im.finish(run, ImportDone, "")
+	return ImportDone, ""
 }
 
 // receive reads one fetched file as an upload of the same name.

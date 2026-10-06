@@ -140,6 +140,29 @@ func TestImportReadsWhatTheCommandFetched(t *testing.T) {
 	}
 }
 
+// TestImportIsFinishedOnlyWithItsFolderGone is 12.6: whoever sees a run
+// finished finds its temporary folder already removed. The watcher never
+// sleeps, so it looks at the folder the moment the run stops running.
+func TestImportIsFinishedOnlyWithItsFolderGone(t *testing.T) {
+	for _, mode := range []string{"copy", "copy", "copy", "fail", "fail"} {
+		tmp := t.TempDir()
+		im := &Importer{Command: helper(t, mode), Timeout: 30 * time.Second, TmpDir: tmp, Receive: (&fakeReceive{}).Receive}
+		from, to := week()
+		if _, err := im.Start("the admin", from, to); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(30 * time.Second)
+		for r := im.Last(); r.Running(); r = im.Last() {
+			if time.Now().After(deadline) {
+				t.Fatal("the import never finished")
+			}
+		}
+		if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
+			t.Fatalf("a %s run finished with %d entries still in its temporary folder", mode, len(entries))
+		}
+	}
+}
+
 func TestImportGivesTheCommandItsVariablesAndNotThePasswords(t *testing.T) {
 	t.Setenv("SIFT_ADMIN_PASSWORD", "admin-secret")
 	t.Setenv("SIFT_VIEWER_PASSWORD", "viewer-secret")

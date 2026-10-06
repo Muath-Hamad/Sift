@@ -654,6 +654,9 @@ The owner's notes (2026-10-07) after the v1.0.0 tag: each filter row can both sh
 ### 12.5 The analysis tiles say what they count and open what is behind them (SIF-143)
 - [ ] An info pill on each tile. Each tile opens the reports behind its number, and from there each event's line.
 
+### 12.6 An import reads as finished before its temporary folder is removed (SIF-144)
+- [x] An import used to remove its temporary folder in a `defer` that ran after `finish` had marked it done. A reader who saw it finished could still find the folder, and `TestImportReadsWhatTheCommandFetched` failed about one run in five. Now the run's body returns its state and sentence, and `run` removes the folder before it finishes the run, on every path. `TestImportIsFinishedOnlyWithItsFolderGone` watches without sleeping and checks the folder the moment a run stops running.
+
 ---
 
 ## Later (not in v1 — do not start)
