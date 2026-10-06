@@ -521,6 +521,11 @@ type Filter struct {
 	// the other filters: a hidden entry shows in no facet count.
 	HideTags map[string]bool
 	Skip     func(i int) bool
+	// HideThreads and HideVersions drop every entry of these threads (as
+	// Thread takes them) and versions, the filters panel's Hide (12.2);
+	// they narrow the stream as HideTags does.
+	HideThreads  map[string]bool
+	HideVersions map[string]bool
 }
 
 // LevelMask builds a Levels bitmask from letters, e.g. "WE".
@@ -554,7 +559,7 @@ func (ix *Index) Matcher(f Filter) func(i int, e EntryRec) bool { return ix.matc
 // the level counts lie. Matched is the entries every filter lets through.
 type Facets struct {
 	Total    int            // entries in the section
-	Hidden   int            // of those, the ones HideTags and Skip drop (11.4)
+	Hidden   int            // of those, the ones the hide filters drop (11.4, 12.2)
 	Matched  int            // entries every filter lets through
 	Levels   [8]int         // by parse.Level
 	Tags     map[uint16]int // by tag id
@@ -598,13 +603,15 @@ func (ix *Index) Facets(f Filter) Facets {
 // filterParts is a Filter resolved against the index's interned names,
 // one test per dimension; matcher and Facets share it.
 type filterParts struct {
-	f          Filter
-	tagIDs     map[uint16]bool
-	hideTagIDs map[uint16]bool
-	versionID  int
-	hasVersion bool
-	threadID   uint32
-	hasThread  bool
+	f              Filter
+	tagIDs         map[uint16]bool
+	hideTagIDs     map[uint16]bool
+	hideThreadIDs  map[uint32]bool
+	hideVersionIDs map[uint16]bool
+	versionID      int
+	hasVersion     bool
+	threadID       uint32
+	hasThread      bool
 }
 
 func (ix *Index) parts(f Filter) filterParts {
@@ -625,6 +632,14 @@ func (ix *Index) parts(f Filter) filterParts {
 			}
 		}
 	}
+	if len(f.HideVersions) > 0 {
+		p.hideVersionIDs = map[uint16]bool{}
+		for id, v := range ix.versions {
+			if f.HideVersions[v] {
+				p.hideVersionIDs[uint16(id)] = true
+			}
+		}
+	}
 	if p.hasVersion {
 		for id, v := range ix.versions {
 			if v == f.Version {
@@ -635,13 +650,21 @@ func (ix *Index) parts(f Filter) filterParts {
 	if p.hasThread {
 		p.threadID = threadID(f.Section, f.Thread)
 	}
+	// a hidden thread resolves as the Thread filter does, so an iOS
+	// process hides by its name and a logcat thread by its tid
+	if len(f.HideThreads) > 0 {
+		p.hideThreadIDs = map[uint32]bool{}
+		for t := range f.HideThreads {
+			p.hideThreadIDs[threadID(f.Section, t)] = true
+		}
+	}
 	return p
 }
 
-// hidden is the viewer's "hide" (11.4): a hidden tag, or an entry Skip
-// names
+// hidden is the viewer's "hide" (11.4, 12.2): a hidden tag, thread or
+// version, or an entry Skip names
 func (p filterParts) hidden(i int, e EntryRec) bool {
-	return p.hideTagIDs[e.TagID] || (p.f.Skip != nil && p.f.Skip(i))
+	return p.hideTagIDs[e.TagID] || p.hideThreadIDs[e.ThreadID] || p.hideVersionIDs[e.VersionID] || (p.f.Skip != nil && p.f.Skip(i))
 }
 
 // markers and continuation-only entries follow the "all levels" rule

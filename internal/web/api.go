@@ -189,8 +189,8 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 		resp.Tags = nonEmpty(ix.Tags())
 		resp.Versions = nonEmpty(ix.Versions())
 	}
-	if (offset == 0 || q.Get("line") != "") && (hide.active() || len(f.HideTags) > 0) {
-		resp.Hidden = hiddenItems(ix, logf, split, si, f.Section, hide, f.HideTags)
+	if (offset == 0 || q.Get("line") != "") && hidesAny(hide, f) {
+		resp.Hidden = hiddenItems(ix, logf, split, si, hide, f, names)
 	}
 	s.nameTags(r, id, resp.Lines)
 	writeJSON(w, resp)

@@ -21,20 +21,24 @@ import (
 // The viewer's "Hide lines like this" (task 11.4). A viewer request may
 // carry, beside its filters:
 //
-//	hide=<key>,<key>   drop every entry of these shapes
-//	only=<key>         keep only the entries of this shape
-//	xtags=<tag>,<tag>  drop every entry under these tags
+//	hide=<key>,<key>      drop every entry of these shapes
+//	only=<key>            keep only the entries of this shape
+//	xtags=<tag>,<tag>     drop every entry under these tags
+//	xthreads=<t>,<t>      drop every entry of these threads (12.2)
+//	xversions=<v>,<v>     drop every entry of these versions (12.2)
 //
 // A shape is the analysis's signature — level, tag and message with ids,
 // numbers and times taken out — and its key the first 16 hex characters
-// of the signature's hash, which sigs.idx holds per entry. The tags are
-// dropped by the index's own filter (files.Filter.HideTags).
+// of the signature's hash, which sigs.idx holds per entry. The tags,
+// threads and versions are dropped by the index's own filter
+// (files.Filter.HideTags, HideThreads, HideVersions); a thread is named
+// as the thread= filter takes it.
 
 // hiddenItem names one of the request's hide filters for the viewer's
 // chips: a sample of what it hides and how many entries of the stream.
 type hiddenItem struct {
-	Kind  string `json:"kind"` // "sig", "tag", or "only"
-	Key   string `json:"key"`  // the shape's key, or the tag
+	Kind  string `json:"kind"` // "sig", "tag", "thread", "version", or "only"
+	Key   string `json:"key"`  // the shape's key, the tag, the thread or the version
 	Label string `json:"label"`
 	N     int    `json:"n"` // entries of the stream it hides (keeps, for only)
 }
@@ -145,9 +149,16 @@ func (s *Server) sigIndex(r *http.Request, sub *store.Submission, dir string, ix
 	return &files.SigIndex{Keys: keys, IDs: ids}, nil
 }
 
+// hidesAny says whether a request hides anything (11.4, 12.2).
+func hidesAny(h hideKeys, f files.Filter) bool {
+	return h.active() || len(f.HideTags) > 0 || len(f.HideThreads) > 0 || len(f.HideVersions) > 0
+}
+
 // hiddenItems names the request's hide filters for the viewer's chips,
-// counting each over the section's entries.
-func hiddenItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, si *files.SigIndex, section parse.Section, h hideKeys, tags map[string]bool) []hiddenItem {
+// counting each over the section's entries; threads names the report's
+// threads, for a hidden thread's label.
+func hiddenItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, si *files.SigIndex, h hideKeys, f files.Filter, threads map[uint32]string) []hiddenItem {
+	section := f.Section
 	var out []hiddenItem
 	shape := func(kind string, key uint64) {
 		it := hiddenItem{Kind: kind, Key: sigKeyText(key)}
@@ -176,12 +187,7 @@ func hiddenItems(ix *files.Index, logf *os.File, split func(parse.Section, strin
 	for _, k := range sortedKeys(h.Hide) {
 		shape("sig", k)
 	}
-	names := make([]string, 0, len(tags))
-	for t := range tags {
-		names = append(names, t)
-	}
-	sort.Strings(names)
-	for _, t := range names {
+	for _, t := range sortedNames(f.HideTags) {
 		it := hiddenItem{Kind: "tag", Key: t, Label: t}
 		for _, e := range ix.Entries() {
 			if parse.Section(e.Section) == section && ix.Tag(e.TagID) == t {
@@ -190,6 +196,38 @@ func hiddenItems(ix *files.Index, logf *os.File, split func(parse.Section, strin
 		}
 		out = append(out, it)
 	}
+	// a thread is labelled as the panel's Thread facet labels it (12.2)
+	for _, t := range sortedNames(f.HideThreads) {
+		tid := parse.ThreadID(section, t)
+		it := hiddenItem{Kind: "thread", Key: t, Label: threadFacet(section, tid, threads).Label}
+		if it.Label == "" {
+			it.Label = t
+		}
+		for _, e := range ix.Entries() {
+			if parse.Section(e.Section) == section && e.ThreadID == tid {
+				it.N++
+			}
+		}
+		out = append(out, it)
+	}
+	for _, v := range sortedNames(f.HideVersions) {
+		it := hiddenItem{Kind: "version", Key: v, Label: v}
+		for _, e := range ix.Entries() {
+			if parse.Section(e.Section) == section && ix.Version(e.VersionID) == v {
+				it.N++
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+func sortedNames(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
 	return out
 }
 

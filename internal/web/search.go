@@ -358,12 +358,23 @@ func filterFromQuery(q map[string][]string, section parse.Section) files.Filter 
 	}
 	f.Thread = get("thread")
 	f.Version = get("version")
-	// the viewer's "Hide this tag" (11.4)
-	if xt := splitList(get("xtags")); len(xt) > 0 {
-		f.HideTags = map[string]bool{}
-		for _, t := range xt {
-			f.HideTags[t] = true
-		}
-	}
+	// the viewer's "Hide this tag" (11.4), and the filters panel's Hide on
+	// a thread or a version (12.2)
+	f.HideTags = listSet(get("xtags"))
+	f.HideThreads = listSet(get("xthreads"))
+	f.HideVersions = listSet(get("xversions"))
 	return f
+}
+
+// listSet is a comma-separated parameter as a set; nil when it names
+// nothing.
+func listSet(s string) map[string]bool {
+	var out map[string]bool
+	for _, v := range splitList(s) {
+		if out == nil {
+			out = map[string]bool{}
+		}
+		out[v] = true
+	}
+	return out
 }

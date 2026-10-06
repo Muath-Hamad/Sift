@@ -19,6 +19,9 @@
 //       &levels=&tags=&thread=&version=   (the viewer's filters, for v)
 //     → { matches: [{n, e, v}], total, visible, truncated }
 //       v  whether the filters would show that line; total/visible count all matches
+//   Lines, search and facets also take the hides (11.4, 12.2): hide=<keys>,
+//   only=<key>, xtags=<tags>, xthreads=<threads>, xversions=<versions>; the
+//   first page of lines names them in `hidden: [{kind, key, label, n}]`.
 //   GET /api/submissions/{id}/related?job=JOB::…  |  ?recipient=42
 //     → { jobs: [{job_id, factory_key, queue_key, run_attempt, max_attempts, lifespan,
 //                 next_run, is_running, memory_only, constraints:[{factory_key, memory_only}]}],
@@ -69,13 +72,17 @@ export class Viewer {
       wrap: false,
       events: true,
       // "Hide lines like this" (11.4): shapes by signature key, the one
-      // shape shown alone, and whole tags
+      // shape shown alone, and whole tags; the filters panel's Hide on a
+      // thread or a version (12.2)
       hide: new Set(),
       only: "",
       xtags: new Set(),
+      xthreads: new Set(),
+      xversions: new Set(),
     };
     // what each hide names and hides, for its chip: "sig:k" | "tag:t" |
-    // "only:k" → {label, n}; filled by the row menu and the lines API
+    // "thread:t" | "version:v" | "only:k" → {label, n}; filled by the row
+    // menu, the filters panel and the lines API
     this.hideInfo = new Map();
     this.readURL();
 
@@ -157,7 +164,8 @@ export class Viewer {
 
   filtersActive() {
     return this.state.levels.size < LEVELS.length || this.state.tags.size > 0 || !!this.state.thread || !!this.state.version ||
-      this.state.hide.size > 0 || !!this.state.only || this.state.xtags.size > 0;
+      this.state.hide.size > 0 || !!this.state.only || this.state.xtags.size > 0 ||
+      this.state.xthreads.size > 0 || this.state.xversions.size > 0;
   }
 
   // syncFilterUI lights the pills a filter is set on and offers the way out
@@ -173,9 +181,13 @@ export class Viewer {
     if (!this.facetsBox || this.facetsBox.hidden) { this.facetsStale = true; return; }
     this.facetsStale = false;
     const gen = (this.facetsGen = (this.facetsGen || 0) + 1);
+    // while new counts are on their way the panel is not drawn from the
+    // old ones (takeHidden), so focus moves once, onto the new rows (12.2)
+    this.facetsLoading = true;
     let data;
-    try { data = await this.fetchJSON("facets", this.params({})); } catch { return; }
+    try { data = await this.fetchJSON("facets", this.params({})); } catch { if (gen === this.facetsGen) this.facetsLoading = false; return; }
     if (gen !== this.facetsGen) return;
+    this.facetsLoading = false;
     this.facetsData = data;
     this.renderFacets();
   }
@@ -184,7 +196,7 @@ export class Viewer {
     const box = this.facetsBox, data = this.facetsData;
     if (!box || !data) return;
     const focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
-    const refocus = focused ? { key: focused.dataset.facetKey, search: focused.classList.contains("facet-search"), caret: focused.selectionStart } : null;
+    const refocus = focused ? { keys: this.facetFocusKeys(focused), search: focused.classList.contains("facet-search"), caret: focused.selectionStart } : null;
     box.textContent = "";
     const fmt = (n) => n.toLocaleString("en-US");
 
@@ -233,6 +245,25 @@ export class Viewer {
       b.appendChild(el("span", "fn", fmt(n)));
       b.title = opts.title || label;
       li.appendChild(b);
+      // Only and Hide (12.2): buttons beside the row's, never inside it
+      if (opts.act) {
+        li.classList.add("has-acts");
+        const acts = el("span", "facet-acts");
+        for (const [act, text, name] of [["only", "Only", "Show only " + opts.act.name], ["hide", "Hide", "Hide " + opts.act.name]]) {
+          const a = el("button", "facet-act", text);
+          a.type = "button";
+          a.dataset.facetAct = act;
+          a.dataset.facetKind = opts.act.kind;
+          a.dataset.facetValue = opts.act.value;
+          a.dataset.facetLabel = label;
+          a.dataset.facetN = String(n);
+          a.dataset.facetKey = act + "-" + key;
+          a.setAttribute("aria-label", name);
+          a.title = name;
+          acts.appendChild(a);
+        }
+        li.appendChild(acts);
+      }
       ul.appendChild(li);
     };
 
@@ -240,10 +271,11 @@ export class Viewer {
     const hidden = this.hiddenList();
     if (hidden.length) {
       const hs = section("Hidden", data.hidden ? " · " + fmt(data.hidden) + " lines" : "");
+      const kinds = { only: "Only: ", tag: "Tag: ", thread: "Thread: ", version: "Version: " };
       for (const h of hidden) {
         const li = el("li", "facet-hidden");
-        const label = h.label || (h.kind === "tag" ? h.key : "lines like one row");
-        const fl = el("span", "fl", (h.kind === "only" ? "Only: " : h.kind === "tag" ? "Tag: " : "") + label);
+        const label = hideLabel(h);
+        const fl = el("span", "fl", (kinds[h.kind] || "") + label);
         fl.title = label;
         li.appendChild(fl);
         if (h.n != null) li.appendChild(el("span", "fn", fmt(h.n)));
@@ -251,7 +283,7 @@ export class Viewer {
         x.type = "button";
         x.dataset.unhide = h.kind + ":" + h.key;
         x.dataset.facetKey = "unhide-" + h.kind + "-" + h.key;
-        x.setAttribute("aria-label", (h.kind === "only" ? "Show everything again, not only " : "Show again: ") + label);
+        x.setAttribute("aria-label", showAgain(h));
         x.appendChild(svgIcon("i-x"));
         li.appendChild(x);
         hs.ul.appendChild(li);
@@ -261,7 +293,7 @@ export class Viewer {
     const names = { V: "Verbose", D: "Debug", I: "Info", W: "Warning", E: "Error" };
     const lv = section("Level");
     const lmax = Math.max(...LEVELS.map((l) => data.levels[l] || 0), 1);
-    for (const l of LEVELS) item(lv.ul, "level-" + l, this.state.levels.has(l), names[l], data.levels[l] || 0, lmax, { swatch: "lvl-" + l, data: { facetLevel: l }, title: names[l] + " — press " + (LEVELS.indexOf(l) + 1) + " to toggle" });
+    for (const l of LEVELS) item(lv.ul, "level-" + l, this.state.levels.has(l), names[l], data.levels[l] || 0, lmax, { swatch: "lvl-" + l, data: { facetLevel: l }, title: names[l] + " — press " + (LEVELS.indexOf(l) + 1) + " to toggle", act: { kind: "level", value: l, name: names[l] } });
 
     const tags = data.tags || [];
     const tg = section("Tags", tags.length ? " · " + fmt(tags.length) : "");
@@ -280,7 +312,7 @@ export class Viewer {
     for (const t of this.state.tags) if (!shown.some((x) => x.tag === t)) shown.unshift({ tag: t, n: tags.find((x) => x.tag === t)?.n || 0 });
     const limit = this.facetAllTags || q ? shown.length : 12;
     const tmax = Math.max(...tags.map((t) => t.n), 1);
-    for (const t of shown.slice(0, limit)) item(tg.ul, "tag-" + t.tag, this.state.tags.has(t.tag), t.tag, t.n, tmax, { small: t.name ? "(" + t.name + ")" : "", data: { facetTag: t.tag }, title: t.name ? t.tag + " — " + t.name + ", as this log's stack frames name it" : t.tag });
+    for (const t of shown.slice(0, limit)) item(tg.ul, "tag-" + t.tag, this.state.tags.has(t.tag), t.tag, t.n, tmax, { small: t.name ? "(" + t.name + ")" : "", data: { facetTag: t.tag }, title: t.name ? t.tag + " — " + t.name + ", as this log's stack frames name it" : t.tag, act: { kind: "tag", value: t.tag, name: "tag " + t.tag } });
     if (!shown.length) tg.sec.appendChild(el("div", "facet-empty", q ? "No tag matches." : "No tags in this stream."));
     if (shown.length > limit || (this.facetAllTags && shown.length > 12 && !q)) {
       const more = el("button", "btn btn-quiet btn-sm facet-more", this.facetAllTags ? "Show fewer" : "Show all " + fmt(shown.length) + " tags");
@@ -290,22 +322,44 @@ export class Viewer {
       tg.sec.appendChild(more);
     }
 
-    const single = (title, list, current, key) => {
-      if (!list.length || (list.length < 2 && !current)) return;
+    // a dimension with something hidden keeps its section, so the last
+    // value left can still be picked or hidden (12.2)
+    const single = (title, list, current, key, hiding) => {
+      if (!list.length || (list.length < 2 && !current && !hiding)) return;
       const sec = section(title);
       const max = Math.max(...list.map((v) => v.n), 1);
-      for (const v of list) item(sec.ul, key + "-" + v.value, current === v.value, v.label, v.n, max, { data: key === "thread" ? { facetThread: v.value } : { facetVersion: v.value } });
+      for (const v of list) item(sec.ul, key + "-" + v.value, current === v.value, v.label, v.n, max, { data: key === "thread" ? { facetThread: v.value } : { facetVersion: v.value }, act: { kind: key, value: v.value, name: key + " " + v.label } });
     };
-    single("Thread", data.threads || [], this.state.thread, "thread");
-    single("Version", data.versions || [], this.state.version, "version");
+    single("Thread", data.threads || [], this.state.thread, "thread", this.state.xthreads.size > 0);
+    single("Version", data.versions || [], this.state.version, "version", this.state.xversions.size > 0);
 
     if (refocus) {
-      const again = refocus.search ? box.querySelector(".facet-search") : box.querySelector(`[data-facet-key="${CSS.escape(refocus.key || "")}"]`);
+      let again = null;
+      if (refocus.search) again = box.querySelector(".facet-search");
+      else for (const k of refocus.keys) if (k && (again = box.querySelector(`[data-facet-key="${CSS.escape(k)}"]`))) break;
       if (again) {
         again.focus({ preventScroll: true });
         if (refocus.search && refocus.caret != null) again.setSelectionRange?.(refocus.caret, refocus.caret);
       }
     }
+  }
+
+  // facetFocusKeys lists where focus goes when the panel is drawn again:
+  // the same control first. An action that takes its row away — Hide on a
+  // tag, thread or version, or × in the Hidden list — then hands it to
+  // where the value went, and after that to the same control on the row
+  // below or above (12.2).
+  facetFocusKeys(focused) {
+    const d = focused.dataset;
+    const keys = [d.facetKey];
+    if (d.facetAct === "hide" && d.facetKind !== "level") keys.push("unhide-" + d.facetKind + "-" + d.facetValue);
+    if (d.unhide) { const at = d.unhide.indexOf(":"); keys.push(d.unhide.slice(0, at) + "-" + d.unhide.slice(at + 1)); }
+    const li = focused.closest("li");
+    for (const sib of [li?.nextElementSibling, li?.previousElementSibling]) {
+      const c = sib && (d.facetAct ? sib.querySelector(`[data-facet-act="${d.facetAct}"]`) : sib.querySelector("button"));
+      if (c?.dataset.facetKey) keys.push(c.dataset.facetKey);
+    }
+    return keys;
   }
 
   bindFacets() {
@@ -315,6 +369,7 @@ export class Viewer {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.unhide !== undefined) { this.unhide(b.dataset.unhide); return; }
+      if (b.dataset.facetAct) { this.facetAction(b.dataset.facetAct, b.dataset.facetKind, b.dataset.facetValue, b.dataset.facetLabel, Number(b.dataset.facetN)); return; }
       if (b.dataset.facetLevel) { this.toggleLevel(b.dataset.facetLevel); return; }
       if (b.dataset.facetTag !== undefined) {
         const tag = b.dataset.facetTag;
@@ -337,8 +392,65 @@ export class Viewer {
     });
   }
 
-  // setSelect changes the thread or version filter as its select would
+  // facetAction is a row's Only or Hide (12.2). Only shows just this value
+  // of its dimension; Hide shows everything but it.
+  facetAction(act, kind, value, label, n) {
+    if (kind === "level") {
+      if (act === "only") this.onlyLevel(value);
+      else if (this.state.levels.has(value)) this.toggleLevel(value);
+      return;
+    }
+    if (kind === "tag") {
+      if (act === "only") this.onlyTag(value); else this.hideTag(value, undefined, n);
+      return;
+    }
+    if (act === "only") { if (this.state[kind] !== value) this.setSelect(kind, value); return; }
+    this.hideValue(kind, value, label, n);
+  }
+
+  // onlyLevel turns every level off but l
+  onlyLevel(l) {
+    if (this.state.levels.size === 1 && this.state.levels.has(l)) return;
+    this.state.levels = new Set([l]);
+    for (const b of this.toolbar.querySelectorAll("[data-level]")) b.setAttribute("aria-pressed", String(b.dataset.level === l));
+    this.reload(true);
+  }
+
+  // onlyTag picks tag alone, in place of every tag picked, and shows it
+  // again if it was hidden
+  onlyTag(tag) {
+    if (this.state.tags.size === 1 && this.state.tags.has(tag) && !this.state.xtags.has(tag)) return;
+    for (const t of [...this.state.tags]) {
+      if (t === tag) continue;
+      this.state.tags.delete(t);
+      for (const c of this.toolbar.querySelectorAll("#tag-chips [data-remove-tag]")) if (c.dataset.removeTag === t) c.closest(".chip")?.remove();
+    }
+    if (this.state.xtags.delete(tag)) this.renderHideChips();
+    if (!this.state.tags.has(tag)) { this.state.tags.add(tag); this.addTagChip(tag, true); }
+    this.reload(true);
+  }
+
+  // hideValue hides one thread or version (12.2), as hideTag hides a tag:
+  // a chip and a Hidden row with the way back, and an Undo. Hiding the
+  // value picked drops the pick, which would otherwise show nothing.
+  hideValue(kind, value, label, n) {
+    (kind === "thread" ? this.state.xthreads : this.state.xversions).add(value);
+    if (this.state[kind] === value) {
+      this.state[kind] = "";
+      const sel = this.toolbar.querySelector(kind === "thread" ? "#thread-select" : "#version-select");
+      if (sel) sel.value = "";
+    }
+    this.hideInfo.set(kind + ":" + value, { label: label || value });
+    this.renderHideChips();
+    this.reload(true);
+    const what = `of ${kind} ${label || value}`;
+    this.flash(n >= 0 ? `Hid ${plural(n, "line", "lines")} ${what}.` : `Hid the lines ${what}.`, { label: "Undo", run: () => this.unhide(kind + ":" + value) });
+  }
+
+  // setSelect changes the thread or version filter as its select would;
+  // picking a hidden value shows it again (12.2)
   setSelect(which, value) {
+    if (value && (which === "thread" ? this.state.xthreads : this.state.xversions).delete(value)) this.renderHideChips();
     this.state[which] = value;
     const sel = this.toolbar.querySelector(which === "thread" ? "#thread-select" : "#version-select");
     if (sel) {
@@ -444,7 +556,10 @@ export class Viewer {
     this.flash(`Hid ${plural(like.n, "line", "lines")} like this one.`, { label: "Undo", run: () => this.unhide("sig:" + like.sig) });
   }
 
-  hideTag(tag, n) {
+  // hideTag hides tag; n is how many lines it covers in the stream, for the
+  // chip, and said how many the notice names — the filters panel (12.2)
+  // knows only the count beside its row, so the chip waits for the server's
+  hideTag(tag, n, said = n) {
     this.state.xtags.add(tag);
     if (this.state.tags.has(tag)) {
       // a tag both picked and hidden would show nothing
@@ -454,7 +569,7 @@ export class Viewer {
     this.hideInfo.set("tag:" + tag, { label: tag, n });
     this.renderHideChips();
     this.reload(true);
-    this.flash(`Hid ${plural(n, "line", "lines")} tagged ${tag}.`, { label: "Undo", run: () => this.unhide("tag:" + tag) });
+    this.flash(said >= 0 ? `Hid ${plural(said, "line", "lines")} tagged ${tag}.` : `Hid the lines tagged ${tag}.`, { label: "Undo", run: () => this.unhide("tag:" + tag) });
   }
 
   showOnly(like) {
@@ -465,12 +580,15 @@ export class Viewer {
     this.reload(true);
   }
 
-  // unhide takes one hide away: "sig:<key>", "tag:<tag>" or "only:<key>"
+  // unhide takes one hide away: "sig:<key>", "tag:<tag>", "thread:<t>",
+  // "version:<v>" or "only:<key>"
   unhide(spec) {
     const at = spec.indexOf(":");
     const kind = spec.slice(0, at), key = spec.slice(at + 1);
     if (kind === "sig") this.state.hide.delete(key);
     else if (kind === "tag") this.state.xtags.delete(key);
+    else if (kind === "thread") this.state.xthreads.delete(key);
+    else if (kind === "version") this.state.xversions.delete(key);
     else if (kind === "only" && this.state.only === key) this.state.only = "";
     this.renderHideChips();
     this.reload(true);
@@ -479,7 +597,7 @@ export class Viewer {
   takeHidden(list) {
     for (const h of list) this.hideInfo.set(h.kind + ":" + h.key, { label: h.label, n: h.n });
     this.renderHideChips();
-    if (this.facetsData) this.renderFacets();
+    if (this.facetsData && !this.facetsLoading) this.renderFacets();
   }
 
   hiddenList() {
@@ -488,18 +606,21 @@ export class Viewer {
     if (this.state.only) add("only", this.state.only);
     for (const k of this.state.hide) add("sig", k);
     for (const t of this.state.xtags) add("tag", t);
+    for (const t of this.state.xthreads) add("thread", t);
+    for (const v of this.state.xversions) add("version", v);
     return out;
   }
 
   // renderHideChips draws what is hidden beside the filters: "Hidden",
-  // "Hidden tag" or "Only", a sample of the lines, how many, and ×.
+  // "Hidden tag", "Hidden thread", "Hidden version" or "Only", a sample of
+  // the lines, how many, and ×.
   renderHideChips() {
     const box = this.toolbar.querySelector("#hide-chips");
     if (!box) return;
     box.textContent = "";
-    const prefix = { sig: "Hidden", tag: "Hidden tag", only: "Only" };
+    const prefix = { sig: "Hidden", tag: "Hidden tag", thread: "Hidden thread", version: "Hidden version", only: "Only" };
     for (const h of this.hiddenList()) {
-      const label = h.label || (h.kind === "tag" ? h.key : "lines like one row");
+      const label = hideLabel(h);
       const chip = el("span", "chip chip-hide chip-" + h.kind);
       chip.appendChild(el("span", "ch-k", prefix[h.kind]));
       const v = el("span", "ch-v", label);
@@ -509,7 +630,7 @@ export class Viewer {
       const x = el("button");
       x.type = "button";
       x.dataset.unhide = h.kind + ":" + h.key;
-      x.setAttribute("aria-label", (h.kind === "only" ? "Show everything again, not only " : "Show again: ") + label);
+      x.setAttribute("aria-label", showAgain(h));
       x.appendChild(svgIcon("i-x"));
       chip.appendChild(x);
       box.appendChild(chip);
@@ -552,6 +673,8 @@ export class Viewer {
     this.state.hide = new Set((p.get("hide") || "").split(",").filter(key));
     this.state.only = key(p.get("only") || "") ? p.get("only") : "";
     this.state.xtags = new Set((p.get("xtags") || "").split(",").filter(Boolean));
+    this.state.xthreads = new Set((p.get("xthreads") || "").split(",").filter(Boolean));
+    this.state.xversions = new Set((p.get("xversions") || "").split(",").filter(Boolean));
     this.state.thread = p.get("thread") || "";
     this.state.version = p.get("version") || "";
     this.state.q = p.get("q") || "";
@@ -574,6 +697,8 @@ export class Viewer {
     set("hide", [...this.state.hide].join(","), "");
     set("only", this.state.only, "");
     set("xtags", [...this.state.xtags].join(","), "");
+    set("xthreads", [...this.state.xthreads].join(","), "");
+    set("xversions", [...this.state.xversions].join(","), "");
     set("thread", this.state.thread, "");
     set("version", this.state.version, "");
     set("q", this.state.q, "");
@@ -622,8 +747,8 @@ export class Viewer {
       if (e.target.closest("[data-match-prev]")) { this.stepMatch(-1, false); return; }
       if (e.target.closest("[data-match-next]")) { this.stepMatch(1, false); return; }
     });
-    t.querySelector("#thread-select")?.addEventListener("change", (e) => { this.state.thread = e.target.value; this.reload(true); });
-    t.querySelector("#version-select")?.addEventListener("change", (e) => { this.state.version = e.target.value; this.reload(true); });
+    t.querySelector("#thread-select")?.addEventListener("change", (e) => this.setSelect("thread", e.target.value));
+    t.querySelector("#version-select")?.addEventListener("change", (e) => this.setSelect("version", e.target.value));
     const q = t.querySelector("#search-input");
     if (q) {
       let timer = 0;
@@ -748,6 +873,8 @@ export class Viewer {
     if (this.state.hide.size) p.set("hide", [...this.state.hide].join(","));
     if (this.state.only) p.set("only", this.state.only);
     if (this.state.xtags.size) p.set("xtags", [...this.state.xtags].join(","));
+    if (this.state.xthreads.size) p.set("xthreads", [...this.state.xthreads].join(","));
+    if (this.state.xversions.size) p.set("xversions", [...this.state.xversions].join(","));
     if (this.state.thread) p.set("thread", this.state.thread);
     if (this.state.version) p.set("version", this.state.version);
     for (const k in extra) p.set(k, extra[k]);
@@ -1455,6 +1582,8 @@ export class Viewer {
     this.state.hide.clear();
     this.state.only = "";
     this.state.xtags.clear();
+    this.state.xthreads.clear();
+    this.state.xversions.clear();
     this.renderHideChips();
     for (const b of this.toolbar.querySelectorAll("[data-level]")) b.setAttribute("aria-pressed", "true");
     for (const c of this.toolbar.querySelectorAll("#tag-chips .chip:not(.chip-add)")) c.remove();
@@ -1687,6 +1816,19 @@ function timeOnly(ts) {
   if (!ts) return "";
   const m = /(\d\d:\d\d:\d\d)[.:](\d{3})/.exec(ts);
   return m ? `${m[1]}.${m[2]}` : ts;
+}
+
+// hideLabel is what a hide's chip and Hidden row name: the server's label,
+// else the tag, thread or version itself (11.4, 12.2)
+function hideLabel(h) {
+  return h.label || (h.kind === "sig" || h.kind === "only" ? "lines like one row" : h.key);
+}
+
+// showAgain names a hide's ×; a thread or a version says which it is, as
+// "main" or a number alone would not
+function showAgain(h) {
+  if (h.kind === "only") return "Show everything again, not only " + hideLabel(h);
+  return "Show again: " + (h.kind === "thread" || h.kind === "version" ? h.kind + " " : "") + hideLabel(h);
 }
 
 // fmt groups a count with English digits whatever the browser's locale
