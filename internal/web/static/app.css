@@ -1271,3 +1271,29 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-2); background: 
 .import-run:empty { display: none; }
 .import-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--fg-0); font: var(--t-sm) var(--font-ui); }
 .import-output pre { max-height: 240px; overflow: auto; padding: var(--s-2); background: var(--bg-2); border-radius: var(--r-1); font: var(--t-xs) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 12.3 every filter control answers anywhere inside its border (SIF-141).
+   A pill's select reaches over the whole pill, under its caption, its
+   padding and its chevron, so a click anywhere on it opens the list: its
+   padding is the room the caption and the chevron take, and an equal
+   negative margin gives that room back, so the pill keeps its width and
+   the value its place. controls.js measures the caption into --pill-lead
+   and marks the pill .fit; without it a pill works as it did before. */
+.select.fit > select {
+  box-sizing: border-box; align-self: stretch; height: 100%;
+  margin: 0 calc(-1 * var(--pill-trail)) 0 calc(-1 * var(--pill-lead));
+  padding: 0 var(--pill-trail) 0 var(--pill-lead);
+  max-width: calc(240px + var(--pill-lead) + var(--pill-trail));
+}
+.rule-editor .select.fit > select { width: calc(100% + var(--pill-lead) + var(--pill-trail)); max-width: none; }
+/* a segmented control's buttons share out its padding and the gaps
+   between them, so a press anywhere in its box presses one of them */
+.seg button, .range button { position: relative; }
+.seg button::after, .range button::after { content: ""; position: absolute; inset: -3px -1px; }
+.seg button:first-child::after, .range button:first-child::after { left: -3px; }
+.seg button:last-child::after, .range button:last-child::after { right: -3px; }
+/* a removable chip's ×, its last button, answers on its whole end of the chip */
+.chip > button:last-child { position: relative; }
+.chip > button:last-child::after { content: ""; position: absolute; inset: -7px -10px -7px -3px; }
+/* a search box is a field from border to border (controls.js) */
+.search { cursor: text; }

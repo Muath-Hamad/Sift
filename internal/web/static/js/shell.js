@@ -11,6 +11,7 @@
 // Everything is built with createElement: no markup is parsed from text.
 
 import { formatLocal } from "./time.js"; // one way to show a moment (8.22)
+import "./controls.js"; // a filter control answers anywhere inside its border (12.3)
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
