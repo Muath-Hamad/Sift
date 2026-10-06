@@ -13,7 +13,6 @@ import (
 
 	"github.com/Muath-Hamad/sift/internal/config"
 
-	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
@@ -198,7 +197,7 @@ func TestGallery(t *testing.T) {
 		// the command palette, where the page has one
 		g.page("/", "#submissions-list")
 		if s.holds(`document.querySelector("[data-palette-open]") !== null`, 0) {
-			s.run(t, "opening the command palette", chromedp.KeyEvent("k", chromedp.KeyModifiers(input.ModifierCtrl)))
+			s.run(t, "opening the command palette", ctrlKey("k"))
 			s.waitFor(t, "the palette", `document.querySelector(".palette") !== null && !document.querySelector(".palette").hidden`)
 			s.run(t, "typing in it", chromedp.SendKeys(".palette input", "sam", chromedp.ByQuery))
 			g.settle()

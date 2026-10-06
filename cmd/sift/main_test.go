@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -306,6 +307,9 @@ func TestReclaimNowShrinksTheDatabase(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(ro, 0o755) })
 	if os.Getuid() == 0 {
 		t.Skip("root writes anywhere")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ignores a directory's read-only bit, so this directory stays writable (12.1)")
 	}
 	if err := reclaimNow(ctx, config.Config{DataDir: ro}); err == nil || strings.Contains(err.Error(), "readonly") {
 		t.Errorf("-reclaim on a read-only data directory = %v, want one sentence naming the fix", err)

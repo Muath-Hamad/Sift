@@ -51,10 +51,12 @@ func TestImportFromMinIO(t *testing.T) {
 		cfg.ViewerAccess, cfg.ViewerPassword = "password", "look-only"
 	})
 	page := readBody(do(t, s, "GET", "/", opts{cookie: c}))
+	// the mock's path ends in its own separator: \ on Windows (12.1)
+	sep := string(filepath.Separator)
 	for _, want := range []string{
 		`data-import-toggle aria-controls="import" aria-pressed="false"`,
 		`<section class="upload import" id="import" aria-labelledby="import-title" hidden>`,
-		`<code>cp &#34;`, `/mock-submission.zip&#34; &#34;$SIFT_IMPORT_DIR/&#34;</code>`,
+		`<code>cp &#34;`, sep + `mock-submission.zip&#34; &#34;$SIFT_IMPORT_DIR/&#34;</code>`,
 		`<button class="btn" type="submit" name="days" value="7">Last 7 days</button>`,
 		`type="date" name="from" value="` + time.Now().UTC().AddDate(0, 0, -6).Format("2006-01-02") + `"`,
 	} {

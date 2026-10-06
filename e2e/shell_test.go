@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -22,6 +23,24 @@ func (s *session) truth(t *testing.T, expr string) bool {
 // the command palette is open while its dialog shows
 const paletteOpen = `(() => { const p = document.querySelector(".palette"); return !!p && !p.hidden; })()`
 
+// ctrlKey presses Ctrl and a letter as a keyboard does: one keyDown that
+// carries the letter, then keyUp. chromedp.KeyEvent also sends a separate
+// char event, which skips the page's preventDefault, so Windows Chrome
+// types the letter into whatever the shortcut focused, and the palette
+// opened by Ctrl+K reads "k" (12.1).
+func ctrlKey(k string) chromedp.Action {
+	up := strings.ToUpper(k)
+	code, vk := "Key"+up, int64(up[0])
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		if err := input.DispatchKeyEvent(input.KeyDown).WithKey(k).WithCode(code).WithText(k).WithUnmodifiedText(k).
+			WithWindowsVirtualKeyCode(vk).WithModifiers(input.ModifierCtrl).Do(ctx); err != nil {
+			return err
+		}
+		return input.DispatchKeyEvent(input.KeyUp).WithKey(k).WithCode(code).
+			WithWindowsVirtualKeyCode(vk).WithModifiers(input.ModifierCtrl).Do(ctx)
+	})
+}
+
 // TestCommandPaletteFindsAndOpens is 11.1's command palette: Ctrl+K from
 // any page opens it with the input focused; typing finds the reports
 // that match; Enter opens the first; a page's name goes to that page;
@@ -32,7 +51,7 @@ func TestCommandPaletteFindsAndOpens(t *testing.T) {
 	s.run(t, "opening the analysis page", chromedp.Navigate(s.URL+"/analysis"))
 	s.waitSelector(t, "the analysis page", "main")
 
-	s.run(t, "pressing Ctrl+K", chromedp.KeyEvent("k", chromedp.KeyModifiers(input.ModifierCtrl)))
+	s.run(t, "pressing Ctrl+K", ctrlKey("k"))
 	s.waitFor(t, "the palette", paletteOpen)
 	if !s.truth(t, `document.activeElement === document.querySelector(".palette-input input")`) {
 		t.Error("the palette opened without focusing its input")
@@ -50,7 +69,7 @@ func TestCommandPaletteFindsAndOpens(t *testing.T) {
 	s.waitSelector(t, "the report header", "#header-panel")
 
 	// a page by its name, and Esc gives focus back to where it was
-	s.run(t, "opening the palette again", chromedp.KeyEvent("k", chromedp.KeyModifiers(input.ModifierCtrl)))
+	s.run(t, "opening the palette again", ctrlKey("k"))
 	s.waitFor(t, "the palette", paletteOpen)
 	s.run(t, "pressing Esc", chromedp.KeyEvent("\x1b"))
 	s.waitFor(t, "the palette closed", `!`+paletteOpen)
