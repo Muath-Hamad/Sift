@@ -27,12 +27,16 @@
 
 {{with .F.Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="/analysis">Clear all</a></div>{{end}}
 
-<section class="stats" aria-label="Summary">
-  <div class="stat stat-subs"><span class="n{{if eq .Summary.Submissions 0}} dim{{end}}">{{n .Summary.Submissions}}</span><span class="l">submissions</span></div>
-  <div class="stat stat-crash"><span class="n{{if eq .Summary.WithCrashes 0}} dim{{end}}">{{n .Summary.WithCrashes}}</span><span class="l">with crashes</span></div>
-  <div class="stat stat-crash"><span class="n{{if eq .Summary.Crashes 0}} dim{{end}}">{{n .Summary.Crashes}}</span><span class="l">crashes</span></div>
-  <div class="stat stat-error"><span class="n{{if eq .Summary.Errors 0}} dim{{end}}">{{n .Summary.Errors}}</span><span class="l">errors</span></div>
-  <div class="stat stat-exception"><span class="n{{if eq .Summary.Exceptions 0}} dim{{end}}">{{n .Summary.Exceptions}}</span><span class="l">exceptions</span></div>
+{{/* 12.5: each tile opens what it counts; its ⓘ sits beside the link,
+     never in it, and says in a sentence what the number is. */}}
+<section class="stats stat-links" aria-label="Summary">
+  {{range .Tiles}}<div class="stat {{.Class}}" data-tile="{{.Key}}">
+    <a class="stat-link" href="{{.Href}}" title="{{.Title}}"><span class="n{{if eq .N 0}} dim{{end}}">{{n .N}}</span><span class="l">{{.Label}}</span></a>
+    <span class="stat-info" data-popover data-popover-blur>
+      <button class="info-pill" type="button" aria-expanded="false" aria-controls="tip-{{.Key}}" aria-describedby="tip-{{.Key}}" aria-label="What “{{.Label}}” counts" data-menu-button><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+      <span class="menu-pop info-pop" id="tip-{{.Key}}" role="note" tabindex="-1" hidden><strong>{{.Name}}</strong> — {{.Info}}</span>
+    </span>
+  </div>{{end}}
 </section>
 
 {{template "signatures-list" .Signatures}}

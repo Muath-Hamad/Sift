@@ -123,14 +123,18 @@ func (f *filterView) link(path string, kv ...string) string {
 
 // Chips lists the filters that narrow the page (task 11.1), each with the
 // link that drops it; the range shows when it is not the default.
-func (f *filterView) Chips() []filterChip {
+func (f *filterView) Chips() []filterChip { return f.chipsAt("/analysis") }
+
+// chipsAt is Chips for a page at path, each link keeping the key/value
+// pairs in keep: the drill-down's chips stay on it, kind and all (12.5).
+func (f *filterView) chipsAt(path string, keep ...string) []filterChip {
 	var out []filterChip
 	add := func(label, value string, keys ...string) {
-		kv := make([]string, 0, 2*len(keys))
+		kv := append(make([]string, 0, len(keep)+2*len(keys)), keep...)
 		for _, k := range keys {
 			kv = append(kv, k, "")
 		}
-		out = append(out, filterChip{Label: label, Value: value, Href: f.link("/analysis", kv...)})
+		out = append(out, filterChip{Label: label, Value: value, Href: f.link(path, kv...)})
 	}
 	if f.From != "" || f.To != "" {
 		v := f.From + " – " + f.To
@@ -425,6 +429,7 @@ type analysisPage struct {
 	pageData
 	F          *filterView
 	Summary    store.AnalysisSummary
+	Tiles      []statTile // the summary as tiles that open their reports (12.5)
 	Signatures sigList
 	Exceptions []sigRow
 	Tags       []store.TagStat
@@ -474,6 +479,10 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request) {
 	}
 	if v.Options, err = db.FilterOptions(ctx); err != nil {
 		s.fail(w, "Could not read the list of versions and devices.", err)
+		return
+	}
+	if p.Tiles, err = s.summaryTiles(ctx, v, f, p.Summary); err != nil {
+		s.fail(w, "Could not link the summary to its reports.", err)
 		return
 	}
 	list, err := s.signatureList(r, f, v)

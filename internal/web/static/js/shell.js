@@ -95,6 +95,20 @@ document.addEventListener("keydown", (e) => {
   const box = e.target.closest?.("[data-popover]");
   if (box && !$(":scope > .menu-pop", box)?.hidden) { e.preventDefault(); closePopover(box, true); }
 });
+// A box marked data-popover-blur — the analysis tiles' info pills (task
+// 12.5) — also closes when focus leaves it, so tabbing on does not leave
+// it open over the next tile. Its .menu-pop takes tabindex="-1", so a
+// click on the text keeps focus inside.
+document.addEventListener("focusout", (e) => {
+  const box = e.target.closest?.("[data-popover-blur]");
+  if (box && !box.contains(e.relatedTarget)) closePopover(box, false);
+});
+// Esc closes one too when a click opened it without focusing its button,
+// as Safari's clicks do.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  for (const box of $$("[data-popover-blur]")) closePopover(box, true);
+});
 
 // the theme menu
 for (const menu of $$("[data-theme-menu]")) {

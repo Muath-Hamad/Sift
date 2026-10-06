@@ -652,7 +652,7 @@ The owner's notes (2026-10-07) after the v1.0.0 tag: each filter row can both sh
 - [ ] Column headers sort every data table, most to least first. Paged lists are sorted on the server, and the address keeps the sort.
 
 ### 12.5 The analysis tiles say what they count and open what is behind them (SIF-143)
-- [ ] An info pill on each tile. Each tile opens the reports behind its number, and from there each event's line.
+- [x] Each of the analysis page's five tiles is one link, with an ⓘ beside its label (outside the link) whose note says in a sentence what the number counts and that the page's filters apply; it is shell.js's popover, opening on a click, a tap, Enter or Space and closing on Esc, a click elsewhere and as focus leaves it. *Submissions* opens the list under the same filter, the OS named with its platform and the device with its maker. *With crashes* and *Crashes* open `GET /analysis/events?kind=crash`, *Errors* and *Exceptions* the same page with `kind=error` and `kind=exception`: the analysis filter bar and chips, the way back keeping them, the three kinds as tabs, and every report with an event of the kind, newest first, twenty a page, each with its device, OS, app version and upload time, its count by kind, and under it its events — severity, kind and rule, the message and *Go to line N*, which opens the report on that line (in Logcat for a logcat event; a whole-section event says it has no line). Its totals are the tiles': both count every event of the kind, dismissed and muted ones too, which the list marks. An unknown kind lists the crashes.
 
 ---
 

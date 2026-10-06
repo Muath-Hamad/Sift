@@ -110,6 +110,7 @@ func New(deps Deps) (*Server, error) {
 	if deps.DB != nil {
 		s.mux.Handle("GET /analysis", deps.Auth(http.HandlerFunc(s.analysis)))
 		s.mux.Handle("GET /analysis/signatures", deps.Auth(http.HandlerFunc(s.analysisSignatures)))
+		s.mux.Handle("GET /analysis/events", deps.Auth(http.HandlerFunc(s.analysisEvents))) // 12.5: the reports behind a summary tile
 		s.mux.Handle("GET /signatures/{id}", deps.Auth(http.HandlerFunc(s.signature)))
 		s.mux.Handle("POST /signatures/{id}/mute", deps.Auth(auth.CSRF(http.HandlerFunc(s.signatureMute))))
 		s.mux.Handle("POST /signatures/{id}/unmute", deps.Auth(auth.CSRF(http.HandlerFunc(s.signatureUnmute))))
@@ -320,6 +321,8 @@ var pageTitles = map[string]string{
 	"submission":  "Submission",
 	"signature":   "Signature",
 	"error":       "Not found", // a whole page carrying one sentence: an unknown address or id (task 8.22)
+
+	"analysis_events": "Crashes and ANRs", // 12.5: the reports behind a summary tile
 }
 
 // parseTemplates builds one template set per page: layout.html, the icon
