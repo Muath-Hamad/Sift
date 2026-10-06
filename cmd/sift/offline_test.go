@@ -25,7 +25,12 @@ func TestOnlyTheImportStartsPrograms(t *testing.T) {
 		rel, _ := filepath.Rel(root, p)
 		if d.IsDir() {
 			switch rel {
-			case ".git", "data", "e2e", "bin":
+			case "data", "e2e", "bin":
+				return filepath.SkipDir
+			}
+			// .git, and the checkouts agents leave under .claude/worktrees,
+			// which hold their own e2e/ (12.1)
+			if rel != "." && strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
 			return nil

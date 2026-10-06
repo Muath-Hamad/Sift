@@ -635,6 +635,27 @@ The owner's request (2026-09-30): redesign the whole UI — new, easy to control
 
 ---
 
+## Phase 12 — the owner's fixes after v1.0.0
+
+The owner's notes (2026-10-07) after the v1.0.0 tag: each filter row can both show only one value and hide just that one value; every filter control opens from anywhere inside its border; a column header sorts its table, and a second click reverses it; the analysis tiles say what they count and lead to the reports and lines behind them. 12.1 comes first: without it the suite is red on the owner's Windows machine, and nothing merges on a red run.
+
+### 12.1 Four tests fail on Windows only (SIF-139)
+- [x] TestImportFromMinIO expects the mock's path with the platform's own separator. TestReclaimNowShrinksTheDatabase skips its read-only branch on Windows, which ignores a directory's read-only bit, and says so. TestOnlyTheImportStartsPrograms skips every dot-directory, including agent worktrees under `.claude/`. The e2e tests press Ctrl+K as a keyboard does (`ctrlKey`): chromedp's `KeyEvent` also sends a char event that slips past the page's `preventDefault`, so Windows typed a "k" into the palette. No product code changed.
+
+### 12.2 Filters panel: Only and Hide on every row (SIF-140)
+- [ ] Each level, tag, thread and version row offers *Only* and *Hide*. Threads and versions can be hidden (`xthreads`, `xversions`).
+
+### 12.3 Every filter control opens from anywhere inside its border (SIF-141)
+- [ ] A click on a pill's label, padding or chevron opens it, not just a click on its value. Every filter and sort control is audited the same way.
+
+### 12.4 Click a column header to sort; click again to reverse (SIF-142)
+- [ ] Column headers sort every data table, most to least first. Paged lists are sorted on the server, and the address keeps the sort.
+
+### 12.5 The analysis tiles say what they count and open what is behind them (SIF-143)
+- [ ] An info pill on each tile. Each tile opens the reports behind its number, and from there each event's line.
+
+---
+
 ## Later (not in v1 — do not start)
 
 - Startup-metrics trend chart from `metrics`.
