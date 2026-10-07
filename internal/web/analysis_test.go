@@ -145,9 +145,11 @@ func TestAnalysisReconciles(t *testing.T) {
 		}
 		rows.Close()
 
-		got, more, err := db.TopSignatures(ctx, f, store.SignatureQuery{
-			Levels: "WE", Section: 0, SortByTotal: byTotal, Limit: sigPageSize,
-		})
+		q := store.SignatureQuery{Levels: "WE", Section: 0, Limit: sigPageSize}
+		if byTotal {
+			q.Sort = store.Sort{Key: "total"} // "by occurrences" (12.4)
+		}
+		got, more, err := db.TopSignatures(ctx, f, q)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -417,7 +419,7 @@ func TestSignaturePage(t *testing.T) {
 		`<span class="badge badge-sev-medium">medium</span>`,
 		"<dt>Sample</dt>", "<dt>Normalized</dt>", "<dt>Kind</dt>",
 		"exception",
-		"<h2>By line version</h2>", "<h2>By device</h2>", "<th>Line version</th>",
+		"<h2>By line version</h2>", "<h2>By device</h2>", `<button class="th-sort" type="button" data-sort="ver">Line version`, // a header that sorts the table (12.4)
 		`<script type="module" src="/static/js/time.js"></script>`, // times in the browser's zone (8.22)
 		"Open at line 924",
 		`placeholder="Note (why muted)"`,
