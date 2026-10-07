@@ -1358,3 +1358,63 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-2); background: 
   .subs thead .th-sort { height: 30px; padding: 0 10px; border: 1px solid var(--line-1); border-radius: var(--r-pill); background: var(--bg-1); font: 500 var(--t-sm) var(--font-ui); letter-spacing: 0; text-transform: none; }
   .subs thead th[aria-sort] .th-sort { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); }
 }
+/* 12.5 the analysis tiles say what they count and open it (SIF-143).
+   A tile is one link (its ::before covers the tile) with the ⓘ beside
+   its label, above the link and outside it. The colour bar is painted in
+   the tile's background (the high-contrast theme has no shadows), so the
+   tile no longer clips and the pill's note can hang below it, the tile's
+   width (two tiles' on a phone). Then the drill-down: the kinds as a
+   segmented row of links, and each report a card of events. */
+.stats.stat-links .stat {
+  flex-direction: row; align-items: flex-end; gap: 6px; overflow: visible;
+  background: linear-gradient(to right, var(--stat-bar, var(--line-1)) 3px, transparent 3px) no-repeat, var(--bg-1);
+}
+.stats.stat-links .stat::after { display: none; }
+.stat-link { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: inherit; text-decoration: none; }
+.stat-link::before { content: ""; position: absolute; inset: -1px; border-radius: var(--r-2); }
+.stat-link:focus-visible { outline: none; }
+.stats.stat-links .stat:has(> .stat-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+:root[data-theme="contrast"] .stats.stat-links .stat:has(> .stat-link:focus-visible) { outline-width: 3px; }
+.stats.stat-links .stat:has(> .stat-link:hover) { border-color: var(--accent); }
+.stats.stat-links .stat:has(> .stat-link:hover) .n { color: var(--accent-fg); }
+.info-pill {
+  position: relative; z-index: 1; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-bottom: -1px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--fg-2);
+}
+.info-pill .icon { width: 15px; height: 15px; }
+.info-pill:hover, .info-pill[aria-expanded="true"] { background: var(--bg-2); color: var(--fg-0); }
+.info-pop { left: -1px; right: -1px; min-width: 0; padding: var(--s-2) var(--s-3); color: var(--fg-1); font: var(--t-sm) var(--font-ui); line-height: 1.45; white-space: normal; }
+.info-pop strong { color: var(--fg-0); font-weight: 600; }
+.info-pop:focus { outline: none; }
+@media (max-width: 768px) {
+  .stats.stat-links .stat:nth-child(odd) .info-pop { right: auto; width: calc(200% + var(--s-3) + 4px); }
+  .stats.stat-links .stat:nth-child(even) .info-pop { left: auto; width: calc(200% + var(--s-3) + 4px); }
+}
+
+.drill-kinds { align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.drill-kinds a {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 6px;
+  color: var(--fg-1); font: 500 var(--t-sm) var(--font-ui); text-decoration: none; white-space: nowrap;
+}
+.drill-kinds a:hover { color: var(--fg-0); }
+.drill-kinds a:focus-visible { outline-offset: -2px; }
+.drill-kinds a[aria-current="page"] { background: var(--bg-1); color: var(--fg-0); box-shadow: var(--shadow-1), 0 0 0 1px var(--line-0); }
+:root[data-theme="contrast"] .drill-kinds a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+.drill { display: flex; flex-direction: column; gap: var(--s-3); }
+.drill-report { background: var(--bg-1); border: 1px solid var(--line-0); border-radius: var(--r-2); box-shadow: var(--shadow-1); min-width: 0; }
+.drill-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); padding: 10px var(--s-4); border-bottom: 1px solid var(--line-0); }
+.drill-device { font: 600 var(--t-md) var(--font-ui); min-width: 0; overflow-wrap: anywhere; }
+.drill-facts { color: var(--fg-2); font: var(--t-sm) var(--font-ui); }
+.drill-n { margin-left: auto; }
+.drill-events { list-style: none; margin: 0; padding: 0; }
+.drill-event { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px var(--s-3); padding: 8px var(--s-4); border-top: 1px solid var(--line-0); }
+.drill-event:first-child { border-top: 0; }
+.drill-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: var(--fg-1); font: 500 var(--t-sm) var(--font-ui); }
+.drill-line { justify-self: end; white-space: nowrap; }
+span.drill-line { font: var(--t-xs) var(--font-ui); }
+.drill-summary {
+  grid-column: 1 / -1; color: var(--fg-0); font: 12.5px/18px var(--font-mono); font-variant-ligatures: none; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.drill-event.dismissed .drill-what, .drill-event.dismissed .drill-summary { color: var(--fg-2); }
+.drill-more { padding: 8px var(--s-4); border-top: 1px solid var(--line-0); font: var(--t-sm) var(--font-ui); }

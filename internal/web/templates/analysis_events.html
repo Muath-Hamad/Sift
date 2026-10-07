@@ -1,0 +1,54 @@
+{{define "head"}}<script type="module" src="/static/js/analysis.js"></script><script type="module" src="/static/js/time.js"></script>{{end}}
+{{define "content"}}
+{{/* The reports behind one of the analysis page's tiles (task 12.5): the
+     page's filter bar and chips, then each report with its events, each
+     event with the link that opens the report on its line. */}}
+{{$f := .F}}
+<div class="title-row">
+  <a class="back" href="{{.F.Analysis}}"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>Analysis</a>
+  <div class="title-text"><h1>{{.Kind.Title}}</h1><p class="subtitle">{{.Kind.Lead}}</p></div>
+</div>
+<nav class="seg drill-kinds" aria-label="What to list">{{range .Kinds}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}</nav>
+
+{{/* The analysis page's bar, the same parameters, on this page. Show muted
+     is not on it: the tiles count muted and dismissed events, so this list
+     shows them all, marked; a show_muted the address carries rides along
+     for the way back. */}}
+<form class="filter-bar" id="analysis-filters" method="get" action="/analysis/events" autocomplete="off">
+  <input type="hidden" name="kind" value="{{.Kind.Key}}" data-default="{{.Kind.Key}}">
+  {{if $f.ShowMuted}}<input type="hidden" name="show_muted" value="1">{{end}}
+  <label class="select{{if $f.Platform}} is-set{{end}}"><span class="label">Platform</span><select name="platform" aria-label="Platform"><option value="">any</option>{{range $f.Options.Platforms}}<option value="{{.}}"{{if eq . $f.Platform}} selected{{end}}>{{if eq . "ios"}}iOS{{else}}Android{{end}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if and $f.Range (ne $f.Range .F.DefaultRange)}} is-set{{end}}"><span class="label">Range</span><select name="range" aria-label="Range" data-default="{{.F.DefaultRange}}">{{range $f.Ranges}}<option value="{{.Key}}"{{if .Current}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if $f.Version}} is-set{{end}}"><span class="label">Version</span><select name="version" aria-label="Version"><option value="">any</option>{{range $f.Options.Versions}}<option value="{{.}}"{{if eq . $f.Version}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if $f.OS}} is-set{{end}}"><span class="label">OS</span><select name="os" aria-label="OS version"><option value="">any</option>{{range $f.Options.OSVersions}}<option value="{{.}}"{{if eq . $f.OS}} selected{{end}}>{{.}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <label class="select{{if $f.Device}} is-set{{end}}"><span class="label">Device</span><select name="device" aria-label="Device"><option value="">any</option>{{range $f.Options.Devices}}<option value="{{.Model}}"{{if eq .Model $f.Device}} selected{{end}}>{{.Label}}</option>{{end}}</select><svg class="icon"><use href="#i-chevron-down"/></svg></label>
+  <button class="btn btn-sm apply" type="submit">Apply</button>
+  <span class="spacer"></span>
+  <span class="count" id="drill-count">{{.Count}}</span>
+</form>
+
+{{with .Chips}}<div class="active-filters" aria-label="Active filters"><span class="af-label">Filtered by</span>{{range .}}<a class="chip chip-filter" href="{{.Href}}" title="Remove this filter">{{.Label}}: <strong>{{.Value}}</strong><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden">, remove</span></a>{{end}}<a class="btn btn-quiet btn-sm" href="{{$.ClearURL}}">Clear all</a></div>{{end}}
+
+{{if .Reports}}
+<section class="drill" aria-label="Reports">
+{{range .Reports}}<article class="drill-report" data-report="{{.ID}}">
+  <header class="drill-head">
+    <h2 class="drill-device"><a href="{{.Href}}">{{with .Device}}{{.}}{{else}}Unknown device{{end}}</a></h2>
+    <span class="drill-facts">{{.OS}}{{with .App}} · <span class="mono">{{.}}</span>{{end}} · uploaded <time datetime="{{.Uploaded}}" data-local>{{utc .Uploaded}}</time></span>
+    <span class="badge badge-count drill-n">{{.Count}}</span>
+  </header>
+  <ul class="drill-events">{{range .Events}}
+    <li class="drill-event{{if .Dismissed}} dismissed{{end}}" data-event="{{.ID}}">
+      <span class="drill-kind"><span class="badge badge-sev-{{.Severity}}">{{.Severity}}</span><span class="drill-what">{{.What}}</span>{{if .Muted}}<span class="badge badge-count">muted signature</span>{{end}}{{if .Dismissed}}<span class="badge badge-count">dismissed</span>{{end}}</span>
+      {{if .Href}}<a class="btn btn-quiet btn-sm drill-line" href="{{.Href}}" title="Open the report's {{if eq .Section 1}}Logcat{{else}}log{{end}} on line {{.LineStart}}">Go to line {{.LineStart}}<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>{{else}}<span class="drill-line dim">Whole section, no line</span>{{end}}
+      <span class="drill-summary" title="{{.Summary}}">{{.Summary}}</span>
+    </li>{{end}}
+  </ul>
+  {{if .More}}<p class="drill-more"><a href="{{.MoreURL}}">{{.More}}: see every one in the report's Events tab</a></p>{{end}}
+</article>
+{{end}}</section>
+{{if .Pager}}<nav class="pager" aria-label="Pages">{{if .PrevURL}}<a class="btn btn-quiet btn-sm" href="{{.PrevURL}}" rel="prev"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>Previous</a>{{end}}<span class="muted">{{.Pager}}</span>{{if .NextURL}}<a class="btn btn-quiet btn-sm" href="{{.NextURL}}" rel="next">Next<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>{{end}}</nav>{{end}}
+{{else}}
+<div class="empty" id="drill-empty">{{.Empty}}<a class="btn" href="{{.Action}}">{{.Label}}</a></div>
+{{end}}
+{{end}}
