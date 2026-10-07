@@ -11,6 +11,7 @@
 // Everything is built with createElement: no markup is parsed from text.
 
 import { formatLocal } from "./time.js"; // one way to show a moment (8.22)
+import "./controls.js"; // a filter control answers anywhere inside its border (12.3)
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -400,3 +401,8 @@ document.addEventListener("keydown", (e) => {
   }
 });
 for (const b of $$("[data-palette-open]")) b.addEventListener("click", () => openPalette());
+
+// the page's shortcuts listen from here on. shell.js is a module, run after
+// the page is drawn and after its imports load, so a key pressed before this
+// is lost; the browser tests wait for this mark before they press one (12.3).
+document.documentElement.dataset.shell = "ready";

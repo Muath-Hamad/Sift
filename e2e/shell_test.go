@@ -4,8 +4,10 @@ package e2e
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
@@ -27,11 +29,27 @@ const paletteOpen = `(() => { const p = document.querySelector(".palette"); retu
 // carries the letter, then keyUp. chromedp.KeyEvent also sends a separate
 // char event, which skips the page's preventDefault, so Windows Chrome
 // types the letter into whatever the shortcut focused, and the palette
-// opened by Ctrl+K reads "k" (12.1).
+// opened by Ctrl+K reads "k" (12.1). It first waits for shell.js to mark
+// the page ready: right after a navigation the page can be drawn before
+// the module that listens for the shortcut has run, and a key pressed then
+// is lost (12.3).
 func ctrlKey(k string) chromedp.Action {
 	up := strings.ToUpper(k)
 	code, vk := "Key"+up, int64(up[0])
 	return chromedp.ActionFunc(func(ctx context.Context) error {
+		for deadline := time.Now().Add(10 * time.Second); ; {
+			var ready bool
+			if err := chromedp.Evaluate(`document.documentElement.dataset.shell === "ready"`, &ready).Do(ctx); err != nil {
+				return err
+			}
+			if ready {
+				break
+			}
+			if time.Now().After(deadline) {
+				return errors.New("shell.js never marked the page ready for its shortcuts")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 		if err := input.DispatchKeyEvent(input.KeyDown).WithKey(k).WithCode(code).WithText(k).WithUnmodifiedText(k).
 			WithWindowsVirtualKeyCode(vk).WithModifiers(input.ModifierCtrl).Do(ctx); err != nil {
 			return err
