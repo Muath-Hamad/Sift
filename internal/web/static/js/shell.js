@@ -401,3 +401,8 @@ document.addEventListener("keydown", (e) => {
   }
 });
 for (const b of $$("[data-palette-open]")) b.addEventListener("click", () => openPalette());
+
+// the page's shortcuts listen from here on. shell.js is a module, run after
+// the page is drawn and after its imports load, so a key pressed before this
+// is lost; the browser tests wait for this mark before they press one (12.3).
+document.documentElement.dataset.shell = "ready";
