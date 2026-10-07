@@ -159,7 +159,9 @@ func TestFacetsPanelFilters(t *testing.T) {
 	s.waitText(t, "the warnings counted", count("level-W"), "24")
 	s.waitText(t, "the busiest tag counted", count("tag-JobRunner"), "57")
 
-	s.click(t, "picking JobRunner", facet("tag-JobRunner"))
+	// a row is clicked by its checkbox: under the pointer, the middle of a
+	// row holds its Only and Hide (12.2)
+	s.click(t, "picking JobRunner", facet("tag-JobRunner")+" .box")
 	s.waitText(t, "the log narrowed to it", entryCount, "57 of 340 entries")
 	s.waitFor(t, "the tag chip in the toolbar", `[...document.querySelectorAll("#tag-chips [data-remove-tag]")].some((c) => c.dataset.removeTag === "JobRunner")`)
 	s.waitFor(t, "the tag shown picked", `document.querySelector('`+facet("tag-JobRunner")+`').getAttribute("aria-pressed") === "true"`)
@@ -175,7 +177,7 @@ func TestFacetsPanelFilters(t *testing.T) {
 		t.Errorf("JobRunner counts %s under its own filter, want 57", got)
 	}
 
-	s.click(t, "hiding warnings", facet("level-W"))
+	s.click(t, "hiding warnings", facet("level-W")+" .box")
 	s.waitFor(t, "W off in the toolbar too", `document.querySelector('#viewer-toolbar [data-level="W"]').getAttribute("aria-pressed") === "false"`)
 	s.waitFor(t, "the Clear button", `!document.querySelector('#viewer-toolbar [data-clear-filters]').hidden`)
 

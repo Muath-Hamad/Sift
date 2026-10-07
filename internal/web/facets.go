@@ -37,7 +37,8 @@ type facetValue struct {
 }
 
 // apiFacets answers GET /api/submissions/{id}/facets with the viewer's
-// filter parameters (section, levels, tags, thread, version).
+// filter parameters (section, levels, tags, thread, version) and its hides
+// (hide, only, xtags, xthreads, xversions), which count in no facet.
 func (s *Server) apiFacets(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	sub, err := s.deps.DB.GetSubmission(r.Context(), id)

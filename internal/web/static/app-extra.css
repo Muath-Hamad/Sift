@@ -422,3 +422,37 @@ label.chip-lvl:not(:has(.chip-check:checked)) { color: var(--fg-2); background: 
 .chip > button:last-child::after { content: ""; position: absolute; inset: -7px -10px -7px -3px; }
 /* a search box is a field from border to border (controls.js) */
 .search { cursor: text; }
+/* 12.2 Filters panel: Only and Hide on every row (SIF-140). Two small
+   buttons beside each level, tag, thread and version row, siblings of the
+   row's own button: over the end of the label, left of the count, on
+   hover and on focus within the row; in the row's flow, and always shown,
+   on touch screens and phones. The count keeps a column of its own, so it
+   lines up whether they show or not. */
+.facet li.has-acts { position: relative; }
+.facet li.has-acts:hover > .facet-item, .facet li.has-acts:focus-within > .facet-item { background: var(--bg-2); color: var(--fg-0); }
+.facet li.has-acts > .facet-item .fn { min-width: 7ch; text-align: right; }
+.facet-acts {
+  /* 7ch is the count's column: this box speaks the count's font */
+  position: absolute; top: 3px; bottom: 3px; right: calc(8px + 7ch + 4px);
+  display: flex; align-items: center; gap: 3px; padding-left: 16px;
+  font: 500 var(--t-xs) var(--font-mono);
+  background: linear-gradient(to right, transparent, var(--bg-2) 14px);
+  opacity: 0; pointer-events: none;
+}
+.facet li.has-acts:hover > .facet-acts, .facet li.has-acts:focus-within > .facet-acts { opacity: 1; }
+.facet-act {
+  pointer-events: auto; height: 22px; padding: 0 7px; border: 1px solid var(--line-1); border-radius: var(--r-pill);
+  background: var(--bg-1); color: var(--fg-1); font: 600 var(--t-xs) var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.facet-act:hover { background: var(--bg-3); border-color: var(--fg-3); color: var(--fg-0); }
+.facet-act:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+@media (hover: none), (max-width: 768px) {
+  .facet li.has-acts { display: flex; align-items: center; gap: 4px; }
+  .facet li.has-acts > .facet-item { flex: 1; min-width: 0; }
+  .facet-acts { position: static; opacity: 1; padding: 0 2px 0 0; background: none; }
+  .facet-act { height: 26px; padding: 0 9px; }
+}
+/* the buttons take room from the labels there, so the panel grows: over
+   the log on a phone, beside it on a wider touch screen */
+@media (max-width: 768px) { .viewer-wrap.show-facets .facets { width: min(340px, 92vw); } }
+@media (hover: none) and (min-width: 769px) { .facets { width: 300px; } }
