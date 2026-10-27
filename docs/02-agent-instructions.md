@@ -48,6 +48,7 @@ Do not add a dependency without adding a one-line justification to `docs/DEPENDE
 │   ├── parse/                  Parser interface, Detect, registry
 │   │   ├── android/            banner splitter, section parsers, LOGGER/LOGCAT grammar
 │   │   └── ios/                iOS block splitter, section parsers, line grammar
+│   ├── retrace/                R8/ProGuard mapping reader, frame and class-name translation (task 13.1)
 │   ├── analyze/                stack folding, signature normalization, rule engine, events
 │   ├── web/                    handlers, templates, htmx fragments, JSON endpoints
 │   └── web/static/             htmx.min.js, app.css, js/{upload,timeline,viewer}.js
@@ -63,7 +64,7 @@ Do not add a dependency without adding a one-line justification to `docs/DEPENDE
 └── CLAUDE.md                   agent entry point: read this file first, then the queue in Linear
 ```
 
-Keep packages small and dependency direction one-way: `web → {ingest, analyze} → parse`. `ingest`, `analyze` and `web` may import `store` and `files`. `parse` imports nothing else under `internal/`. `analyze` must not import `web`. The sidecar writer (`files`) is wired to the parser's entry callback by `ingest`; `parse` never sees it.
+Keep packages small and dependency direction one-way: `web → {ingest, analyze} → parse`. `ingest`, `analyze` and `web` may import `store` and `files`. `parse` imports nothing else under `internal/`, and neither does `retrace`, which only `ingest` imports. `analyze` must not import `web`. The sidecar writer (`files`) is wired to the parser's entry callback by `ingest`; `parse` never sees it.
 
 ## Working rules
 

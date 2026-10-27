@@ -1,0 +1,13 @@
+# compiler: R8
+# compiler_version: 8.3.40
+# min_api: 21
+# Synthetic: written for Sift's tests to match the obfuscated names in
+# debuglog-mock-5.24.7.40.txt's 5.24.7.40 lines and its LOGCAT. Not a real
+# build's mapping.
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+org.thoughtcrime.securesms.push.OAuthRefreshingTokensInterceptor -> b5.t:
+    1:20:okhttp3.Response intercept(okhttp3.Interceptor$Chain):18:37 -> intercept
+org.thoughtcrime.securesms.notifications.NotificationChannels -> x9.b0:
+    void ensureCustomChannelConsistency() -> a
+org.thoughtcrime.securesms.util.DynamicTheme -> x9.u1:
+    void follow() -> a

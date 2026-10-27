@@ -543,3 +543,37 @@ span.drill-line { font: var(--t-xs) var(--font-ui); }
 }
 .drill-event.dismissed .drill-what, .drill-event.dismissed .drill-summary { color: var(--fg-2); }
 .drill-more { padding: 8px var(--s-4); border-top: 1px solid var(--line-0); font: var(--t-sm) var(--font-ui); }
+
+/* ---- Mappings (task 13.1) ---- */
+.mapping-upload { padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); max-width: 760px; }
+.mapping-upload h2 { font: 600 var(--t-lg) var(--font-ui); }
+.mapping-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3) var(--s-4); align-items: start; }
+.mapping-form .mapping-actions { grid-column: 1 / -1; display: flex; gap: var(--s-2); }
+.mapping-form input[type="file"] { padding-top: 5px; }
+.mapping-unmapped { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mapping-unmapped .chip { cursor: pointer; font-family: var(--font-mono); }
+.mapping-unmapped .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-fg); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.mapping-unmapped .chip .count { font-family: var(--font-ui); color: var(--fg-2); }
+.mappings-table { min-width: 0; max-width: 100%; }
+.mappings-table .table-wrap { position: relative; } /* the hidden Actions label stays inside the scroll box */
+.mappings-table .table td { vertical-align: middle; }
+.mappings-table .table td:nth-child(3) { white-space: normal; max-width: 520px; }
+.mapping-done { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); }
+.mapping-done .icon { width: 14px; height: 14px; }
+.mapping-pending { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-1); }
+.mapping-failed, .mapping-error { color: var(--danger); }
+.mapping-error { white-space: normal; max-width: 360px; }
+.mapping-delete { display: inline-block; }
+.mapping-delete > summary { list-style: none; cursor: pointer; }
+.mapping-delete > summary::-webkit-details-marker { display: none; }
+.mapping-delete[open] form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: 6px; white-space: normal; max-width: 320px; }
+.mappings-table .row-actions { white-space: nowrap; }
+.mappings-table .row-actions .btn { visibility: visible; opacity: 1; } /* few rows, and the actions are the point: shown, as on Rules */
+.names-fact .v a { color: var(--fg-0); }
+.names-fact .names-failed { color: var(--danger); }
+/* a tag the mapping names reads as the class, the letters on hover */
+.viewer .tag.tag-mapped { font-style: normal; }
+@media (max-width: 720px) {
+  .mapping-form { grid-template-columns: minmax(0, 1fr); }
+  .mappings-table .table td:nth-child(3) { max-width: none; }
+}

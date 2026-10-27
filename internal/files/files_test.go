@@ -90,7 +90,7 @@ func TestLayoutAndSubmissionDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{root, d.FilesDir(), d.TmpDir()} {
+	for _, p := range []string{root, d.FilesDir(), d.TmpDir(), d.MappingsDir()} {
 		if st, err := os.Stat(p); err != nil || !st.IsDir() {
 			t.Errorf("%s not a directory: %v", p, err)
 		}
@@ -193,7 +193,7 @@ func TestCheckWritable(t *testing.T) {
 	if err := d.CheckWritable(); err != nil {
 		t.Fatalf("a fresh data directory: %v", err)
 	}
-	if entries, _ := os.ReadDir(d.Root); len(entries) != 2 {
+	if entries, _ := os.ReadDir(d.Root); len(entries) != 3 { // files, mappings, tmp
 		t.Errorf("the probe left files behind: %v", names(entries))
 	}
 
@@ -231,7 +231,7 @@ func TestCheckWritable(t *testing.T) {
 	// a read-only directory: Windows ignores the mode bits on directories
 	// and root ignores them everywhere, so this case skips where the OS
 	// cannot express it
-	for _, dir := range []string{d.Root, d.FilesDir(), d.TmpDir()} {
+	for _, dir := range []string{d.Root, d.FilesDir(), d.TmpDir(), d.MappingsDir()} {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			if err := os.Chmod(dir, 0o555); err != nil {
 				t.Fatal(err)

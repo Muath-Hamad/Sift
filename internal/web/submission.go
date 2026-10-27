@@ -34,6 +34,14 @@ type submissionPage struct {
 	Device    *deviceView
 	// ReviewBox is who has seen and reviewed the report (task 11.5)
 	ReviewBox reviewBox
+	// Retrace is how the build's mappings translated the report (task
+	// 13.1), nil when none applies; Mapped says the sidecar is there for
+	// the viewer, which then offers the Names toggle; Retracing that the
+	// report waits for, or is in, its retrace.
+	Retrace        *store.Retrace
+	MappedVersions []string
+	Mapped         bool
+	Retracing      bool
 
 	Sections []sectionView
 	Jobs     []store.Job
@@ -197,7 +205,49 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 			p.JobDeps = append(p.JobDeps, j.JobID+" → "+dep)
 		}
 	}
+	if err := s.loadRetrace(ctx, p, secs); err != nil {
+		return err
+	}
 	p.Sections = buildSections(secs, kv, len(p.Jobs), len(threads))
+	return nil
+}
+
+// loadRetrace reads the report's retrace state (task 13.1) and, when its
+// sidecar is there, puts the mapped text of the prefix sections in place
+// of what the log wrote.
+func (s *Server) loadRetrace(ctx context.Context, p *submissionPage, secs []store.Section) error {
+	id := p.S.ID
+	if s.deps.Pipeline != nil {
+		p.Retracing = s.deps.Pipeline.Retracing(id)
+	}
+	r, err := s.deps.DB.RetraceFor(ctx, id)
+	if err != nil || r == nil {
+		return err
+	}
+	p.Retrace = r
+	for _, part := range strings.Split(r.Key, ",") {
+		if v, _, ok := strings.Cut(part, "@"); ok {
+			p.MappedVersions = append(p.MappedVersions, v)
+		}
+	}
+	if r.State != store.RetraceDone || s.deps.Files == nil {
+		return nil
+	}
+	dir, err := s.deps.Files.SubmissionDir(id)
+	if err != nil {
+		return nil
+	}
+	rt := s.openRetrace(id, dir, "")
+	if rt == nil {
+		return nil
+	}
+	defer rt.Close()
+	p.Mapped = true
+	for i := range secs {
+		if body, ok, err := rt.Section(secs[i].Ordinal); err == nil && ok {
+			secs[i].Body = body
+		}
+	}
 	return nil
 }
 

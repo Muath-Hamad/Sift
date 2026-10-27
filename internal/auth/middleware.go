@@ -134,6 +134,8 @@ func pageOf(p string) string {
 		return "/rules"
 	case p == "/rebuild-indexes" || p == "/rescan":
 		return "/settings"
+	case parts[0] == "mappings":
+		return "/mappings"
 	case (parts[0] == "submissions" || parts[0] == "signatures") && len(parts) >= 2:
 		return "/" + parts[0] + "/" + parts[1]
 	}
@@ -145,11 +147,12 @@ func readMethod(method string) bool {
 }
 
 // adminOnlyPath names the pages a viewer never sees even though they are
-// read with GET: the Rules and Settings pages, the index rebuild, a
-// delete confirmation, which only precedes a delete, and the MinIO
-// import's progress (11.14).
+// read with GET: the Rules, Settings and Mappings pages, the index
+// rebuild, a delete confirmation, which only precedes a delete, and the
+// MinIO import's progress (11.14).
 func adminOnlyPath(p string) bool {
-	return p == "/settings" || p == "/rules" || strings.HasPrefix(p, "/rules/") || p == "/rebuild-indexes" || strings.HasSuffix(p, "/delete-confirm") || p == "/imports" || strings.HasPrefix(p, "/imports/")
+	return p == "/settings" || p == "/rules" || strings.HasPrefix(p, "/rules/") || p == "/rebuild-indexes" || strings.HasSuffix(p, "/delete-confirm") || p == "/imports" || strings.HasPrefix(p, "/imports/") ||
+		p == "/mappings" || strings.HasPrefix(p, "/mappings/")
 }
 
 // TokenFromContext returns the session token Require stored, or "".

@@ -46,6 +46,10 @@ type lineItem struct {
 	// TagName is what the log's stack frames name an obfuscated tag (task
 	// 10.3); Tag stays as the line wrote it, for the filter and a copy.
 	TagName string `json:"tagName,omitempty"`
+	// TagMapped says TagName is the class the build's mapping names, not
+	// a guess from the frames (task 13.1); the viewer shows it in place of
+	// the letters.
+	TagMapped bool `json:"tagMapped,omitempty"`
 }
 
 // eventDot is what the viewer's gutter draws for a line: the first event
@@ -65,6 +69,9 @@ type linesResponse struct {
 	Versions []string   `json:"versions,omitempty"`
 	// Hidden names the request's hide filters (11.4) on the first page
 	Hidden []hiddenItem `json:"hidden,omitempty"`
+	// Mapped says the lines read with the names in the build's mapping
+	// (task 13.1); names=raw asks for them as the log wrote them.
+	Mapped bool `json:"mapped,omitempty"`
 }
 
 const (
@@ -124,6 +131,10 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer logf.Close()
+	rt := s.openRetrace(id, dir, q.Get("names"))
+	if rt != nil {
+		defer rt.Close()
+	}
 
 	split := s.deps.Pipeline.Registry.Split(parse.Platform(sub.Platform))
 	names := s.threadNames(r, id)
@@ -134,7 +145,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := linesResponse{Lines: []lineItem{}}
+	resp := linesResponse{Lines: []lineItem{}, Mapped: rt != nil}
 	_, resp.Total = ix.Window(files.Filter{Section: f.Section}, 0, 0)
 
 	// one entry, unfolded
@@ -146,13 +157,13 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		events := s.gutterFor(r, id, int(f.Section), []lineSpan{entrySpan(rec, false)})
-		items, err := s.entryItems(ix, logf, split, events, names, ei, rec, false)
+		items, err := s.entryItems(ix, logf, rt, split, events, names, ei, rec, false)
 		if err != nil {
 			s.apiFail(w, "Could not read the log.", err)
 			return
 		}
 		resp.Matched, resp.Offset, resp.Lines = 1, 0, items
-		s.nameTags(r, id, resp.Lines)
+		s.nameTags(r, id, ix, resp.Lines, rt, sub.AppVersion)
 		writeJSON(w, resp)
 		return
 	}
@@ -178,7 +189,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	events := s.gutterFor(r, id, int(f.Section), spans)
 	for _, i := range indices {
 		rec, _ := ix.Entry(i)
-		items, err := s.entryItems(ix, logf, split, events, names, i, rec, fold)
+		items, err := s.entryItems(ix, logf, rt, split, events, names, i, rec, fold)
 		if err != nil {
 			s.apiFail(w, "Could not read the log.", err)
 			return
@@ -192,21 +203,74 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	if (offset == 0 || q.Get("line") != "") && hidesAny(hide, f) {
 		resp.Hidden = hiddenItems(ix, logf, split, si, hide, f, names)
 	}
-	s.nameTags(r, id, resp.Lines)
+	s.nameTags(r, id, ix, resp.Lines, rt, sub.AppVersion)
 	writeJSON(w, resp)
 }
 
-// nameTags gives each item the name the submission's stack frames give
-// its tag (task 10.3), a reading aid: when the names cannot be read the
-// lines go out without them.
-func (s *Server) nameTags(r *http.Request, id string, items []lineItem) {
+// nameTags gives each item the name its tag stands for: the class the
+// build's mapping names for the item's entry or its line's version (task
+// 13.1), else the one the submission's stack frames give it (task 10.3) —
+// a reading aid, so when the names cannot be read the lines go out without
+// them. A LOGCAT line carries no version and runs the header's, app.
+func (s *Server) nameTags(r *http.Request, id string, ix *files.Index, items []lineItem, rt *files.Retrace, app string) {
 	names, err := s.deps.DB.TagNamesFor(r.Context(), id)
-	if err != nil || len(names) == 0 {
-		return
+	if err != nil {
+		names = nil
 	}
 	for i := range items {
+		if rt != nil {
+			if rec, ok := ix.Entry(items[i].E); ok {
+				if n, ok := rt.EntryTag(int(rec.LineStart)); ok {
+					items[i].TagName, items[i].TagMapped = n, true
+					continue
+				}
+			}
+			v := items[i].Ver
+			if v == "" {
+				v = app
+			}
+			if n, ok := rt.Tag(v, items[i].Tag); ok {
+				items[i].TagName, items[i].TagMapped = n, true
+				continue
+			}
+		}
 		items[i].TagName = names[items[i].Tag]
 	}
+}
+
+// openRetrace opens a report's retrace sidecar (task 13.1) unless the
+// reader asked for the names as the log wrote them (names=raw). A report
+// without one, or with one that cannot be read, reads as written.
+func (s *Server) openRetrace(id, dir, names string) *files.Retrace {
+	if names == "raw" {
+		return nil
+	}
+	rt, err := files.OpenRetrace(filepath.Join(dir, files.RetraceFile))
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("retrace sidecar unreadable; the log reads as written", "id", id, "err", err)
+		}
+		return nil
+	}
+	return rt
+}
+
+// retraced puts the mapped text of each line the sidecar changed in place
+// of the raw one; first is the file line of raws[0].
+func retraced(rt *files.Retrace, first int, raws []string) error {
+	if rt == nil {
+		return nil
+	}
+	for k := range raws {
+		t, ok, err := rt.Line(first + k)
+		if err != nil {
+			return err
+		}
+		if ok {
+			raws[k] = t
+		}
+	}
+	return nil
 }
 
 // threadNames is the submission's thread table keyed the way the sidecar
@@ -239,13 +303,16 @@ func threadText(id uint32, names map[uint32]string) string {
 }
 
 // entryItems renders one entry: its first line only (fold) or every line.
-func (s *Server) entryItems(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events lineEvents, names map[uint32]string, i int, rec files.EntryRec, fold bool) ([]lineItem, error) {
+func (s *Server) entryItems(ix *files.Index, logf *os.File, rt *files.Retrace, split func(parse.Section, string) parse.LineParts, events lineEvents, names map[uint32]string, i int, rec files.EntryRec, fold bool) ([]lineItem, error) {
 	recs := ix.EntryLines(i)
 	if fold && len(recs) > 1 {
 		recs = recs[:1]
 	}
 	raws, err := files.ReadLines(logf, recs)
 	if err != nil {
+		return nil, err
+	}
+	if err := retraced(rt, int(rec.LineStart), raws); err != nil {
 		return nil, err
 	}
 	section := parse.Section(rec.Section)

@@ -51,8 +51,9 @@ func TestLogin(t *testing.T) {
 	}
 	s.mustContain(t, "the submissions page", "Submissions")
 	s.mustContain(t, "the submissions page", "No reports yet. Drop a zip to get started.")
-	if n := s.num(t, `document.querySelectorAll(".nav .nav-item").length`); n != 4 {
-		t.Errorf("nav has %d items, want 4", n)
+	// Submissions, Analysis, Rules, Settings and Mappings (task 13.1)
+	if n := s.num(t, `document.querySelectorAll(".nav .nav-item").length`); n != 5 {
+		t.Errorf("nav has %d items, want 5", n)
 	}
 	stage(t, s.tab, "submissions")
 

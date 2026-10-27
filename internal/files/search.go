@@ -19,6 +19,12 @@ type Match struct {
 // section in file order — never a ReadAt per line. It stops after limit
 // matches and reports that as truncated. log must be positioned at 0.
 func (ix *Index) Scan(log io.ReadSeeker, section parse.Section, limit int, match func(line []byte) bool) (matches []Match, truncated bool, err error) {
+	return ix.ScanLines(log, section, limit, func(_ int, line []byte) bool { return match(line) })
+}
+
+// ScanLines is Scan with each line's 1-based file number, for a caller
+// that reads some lines from elsewhere: the retrace sidecar (task 13.1).
+func (ix *Index) ScanLines(log io.ReadSeeker, section parse.Section, limit int, match func(n int, line []byte) bool) (matches []Match, truncated bool, err error) {
 	br := bufio.NewReaderSize(log, 256<<10)
 	var cur int64
 	buf := make([]byte, 0, 4096)
@@ -56,7 +62,7 @@ func (ix *Index) Scan(log io.ReadSeeker, section parse.Section, limit int, match
 				return nil, false, fmt.Errorf("scan: read line at %d: %w", off, err)
 			}
 			cur += int64(rec.Length)
-			if match(bytes.TrimSuffix(buf, []byte("\r"))) {
+			if match(int(e.LineStart)+k, bytes.TrimSuffix(buf, []byte("\r"))) {
 				matches = append(matches, Match{N: int(e.LineStart) + k, E: i})
 				if len(matches) >= limit {
 					return matches, true, nil

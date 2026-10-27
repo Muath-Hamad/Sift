@@ -2,7 +2,7 @@
 
 {{define "job-status"}}<div class="notice notice-info" id="job-status" data-fragment="job-status" hx-get="/submissions/{{.ID}}/status" hx-trigger="every 2s" hx-swap="outerHTML">{{if eq .Status "queued"}}Queued for parsing…{{else if eq .Status "rescanning"}}Rescanning with the current rules…{{else}}Parsing…{{end}} <span class="badge badge-status-{{if eq .Status "rescanning"}}parsing{{else}}{{.Status}}{{end}}"><i class="spinner"></i>{{.Status}}</span></div>{{end}}
 
-{{define "jobs"}}<div class="notice notice-info" id="jobs" data-fragment="jobs"{{if .Busy}} hx-get="/jobs" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>{{if .Busy}}<i class="spinner"></i> {{if .Rescanning}}Rescanning {{.Rescanning}} {{if eq .Rescanning 1}}submission{{else}}submissions{{end}}.{{end}}{{if .Queued}} {{.Queued}} queued for parsing.{{end}}{{if .Parsing}} {{.Parsing}} parsing.{{end}}{{else}}All jobs finished.{{end}}</div>{{end}}
+{{define "jobs"}}<div class="notice notice-info" id="jobs" data-fragment="jobs"{{if .Busy}} hx-get="/jobs" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>{{if .Busy}}<i class="spinner"></i> {{if .Rescanning}}Rescanning {{.Rescanning}} {{if eq .Rescanning 1}}submission{{else}}submissions{{end}}.{{end}}{{if .Queued}} {{.Queued}} queued for parsing.{{end}}{{if .Parsing}} {{.Parsing}} parsing.{{end}}{{if .Retracing}} Translating {{.Retracing}} {{if eq .Retracing 1}}report{{else}}reports{{end}} with their mappings.{{end}}{{else}}All jobs finished.{{end}}</div>{{end}}
 
 {{define "upload-results"}}<div class="upload-rows" data-fragment="upload-results">
 {{range .}}<div class="upload-row">
@@ -307,4 +307,23 @@
     </div>
   </div>
   {{with .Error}}<p class="notice notice-error" role="alert">{{.}}</p>{{end}}
+</div>{{end}}
+{{/* 13.1: every version the reports carry, with its mapping and how far it
+     has reached them; it polls while a retrace runs. */}}
+{{define "mappings-table"}}<div class="mappings-table" id="mappings-table" data-fragment="mappings-table"{{if .Busy}} hx-get="/mappings/table" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
+{{if .Rows}}<div class="table-wrap"><table class="table">
+  <thead><tr><th scope="col">Version</th><th scope="col">Reports</th><th scope="col">Mapping</th><th scope="col">Translated</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <tbody>
+  {{range .Rows}}<tr data-version="{{.Version}}">
+    <td class="mono">{{.Version}}</td>
+    <td>{{if .Reports}}{{.Reports}}{{else}}<span class="dim">none yet</span>{{end}}</td>
+    <td>{{with .Mapping}}<span class="mono" title="SHA-256 {{.SHA256}}">{{.FileName}}</span> <span class="dim">· {{n .Classes}} classes · {{bytes .Size}}{{if .Compiler}} · {{.Compiler}}{{end}} · <time datetime="{{.UploadedAt}}" data-local>{{utc .UploadedAt}}</time>{{if .UploadedBy}} by {{.UploadedBy}}{{end}}</span>{{else}}<span class="badge badge-count">no mapping</span>{{end}}</td>
+    <td>{{if .Mapping}}{{if .Pending}}<span class="mapping-pending"><i class="spinner"></i> {{.Done}} of {{.Reports}}</span>{{else if .Failed}}<span class="mapping-failed" title="{{.Error}}">{{.Done}} of {{.Reports}} · {{.Failed}} failed</span>{{else if .Reports}}<span class="mapping-done"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{.Done}} of {{.Reports}}</span>{{else}}<span class="dim">waiting for reports</span>{{end}}{{else}}<span class="dim">—</span>{{end}}{{if .Error}}<div class="small mapping-error">{{.Error}}</div>{{end}}</td>
+    <td class="row-actions">{{if .Mapping}}<details class="mapping-delete"><summary class="btn btn-quiet btn-sm">Delete</summary>
+      <form method="post" action="/mappings/delete"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="version" value="{{.Version}}"><span class="small">Its reports go back to the log's own names.</span> <button class="btn btn-danger btn-sm" type="submit">Delete the {{.Version}} mapping</button></form>
+    </details>{{else}}<button class="btn btn-quiet btn-sm" type="button" data-pick-version="{{.Version}}">Upload for {{.Version}}</button>{{end}}</td>
+  </tr>{{end}}
+  </tbody>
+</table></div>
+{{else}}<div class="empty pad">No Android reports yet. Upload a mapping ahead of them, or upload reports first and Sift lists their versions here.</div>{{end}}
 </div>{{end}}

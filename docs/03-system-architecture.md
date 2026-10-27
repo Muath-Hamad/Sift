@@ -36,6 +36,7 @@ This document is the source of truth for how Sift is built. `04-tasks.md` sequen
 │  web/        router · auth middleware · templates · fragment + JSON hdlrs │
 │  ingest/     upload receiver · container sniffing · extraction · queue    │
 │  parse/      banner splitter · section parsers · line grammars · folding  │
+│  retrace/    R8/ProGuard mapping reader · frame and name translation      │
 │  analyze/    normalizer · rule engine · event writer · rescan             │
 │  files/      DATA_DIR layout · atomic writes · sidecar index r/w          │
 │  store/      sqlite open · migrations · queries                           │
@@ -50,7 +51,7 @@ This document is the source of truth for how Sift is built. `04-tasks.md` sequen
         └────────────────┘                  └────────────────┘
 ```
 
-Dependency direction: `web → {ingest, analyze} → parse`. `ingest`, `analyze` and `web` may import `store` and `files`; `parse` imports nothing else under `internal/` — it is pure: text in, structs out, no I/O of its own beyond an `io.Reader`. The sidecar writer lives in `files` and is wired to the parser's entry callback by `ingest`, so `parse` never knows the index exists.
+Dependency direction: `web → {ingest, analyze} → parse`. `ingest`, `analyze` and `web` may import `store` and `files`; `parse` imports nothing else under `internal/` — it is pure: text in, structs out, no I/O of its own beyond an `io.Reader`. `retrace` (task 13.1, §8.7) is pure in the same way and `ingest` alone imports it: `ingest → retrace`. The sidecar writer lives in `files` and is wired to the parser's entry callback by `ingest`, so `parse` never knows the index exists.
 
 ---
 
@@ -82,7 +83,10 @@ $DATA_DIR/
         ├── original.zip         byte-for-byte upload (or original.gz / original.txt if not zipped)
         ├── log.txt              decompressed log, byte-for-byte
         ├── message.txt          user message, if present in zip
-        └── log.idx              sidecar index (see §7)
+        ├── log.idx              sidecar index (see §7)
+        └── retrace.idx          what the log reads with its build's mapping (§8.7); only while one applies
+└── mappings/
+    └── <sha256>.txt             an Android build's mapping.txt, named by its hash (§8.7)
 ```
 
 All writes: temp file in same directory → `fsync` → `rename`. Deleting a submission removes the DB rows (cascade) then the directory.
@@ -369,7 +373,17 @@ An obfuscated Android build gives its classes names of a letter or two, and a cl
 - only a source file that reads as a class name, never `SourceFile`;
 - a name whose frames give two files or two packages is left out.
 
-The name is shown beside the tag, never instead of it: the viewer's tag cell reads `g7 (UpdateApkJob)` (the lines API's `tagName`), and the analysis page's rows, tags panel and signature page carry it when **every** submission under the filter that holds the row learned the same name — the letters change with every build. It is not part of a signature: whether a log happens to hold the revealing frame must not split one problem into two. Deobfuscating exactly would need the build's `mapping.txt`.
+The name is shown beside the tag, never instead of it: the viewer's tag cell reads `g7 (UpdateApkJob)` (the lines API's `tagName`), and the analysis page's rows, tags panel and signature page carry it when **every** submission under the filter that holds the row learned the same name — the letters change with every build. It is not part of a signature: whether a log happens to hold the revealing frame must not split one problem into two. Deobfuscating exactly needs the build's `mapping.txt`, which §8.7 adds: a name a mapping gives a tag wins over a learned one wherever names are read (the view `tag_names_all`), and a rescan, which relearns `tag_names`, leaves it alone.
+
+### 8.7 Mappings and the retrace
+
+An Android release build renames classes and methods (`x3.g7.u`), and its R8 or ProGuard `mapping.txt` says what each was called in the source. The admin uploads one per app version on the **Mappings** page (task 13.1; §10); the version is the one LOGGER lines start with. The file is stored as `mappings/<sha256>.txt` (a hash, never the typed version, names it) and a `mappings` row says which version it is for; a new upload for a version replaces it, and a file no version names any more is removed. A mapping may arrive plain, gzipped or zipped, up to 1 GB unpacked (`ingest.MaxMappingBytes`, not `SIFT_MAX_UPLOAD_MB`: a large app's mapping outgrows a log's cap).
+
+Reports are read with it through a sidecar, `retrace.idx` beside `log.idx` — the raw log is never touched (constraint 7). The sidecar holds only what changed: the text of each body line whose frames or class names the mapping translates; for each version, the tags whose letters the mapping gives one name; per entry, the tag of an entry whose letters several classes share, settled by the classes that entry's own lines mention (the oracle's `p` is BaseJob on the entry whose frames run through `x3.p`, and another class where it logs `onOpen()`, where it stays `p`); and the prefix sections whose bodies changed. A frame becomes the source's (`at org…UpdateApkJob.onRun(UpdateApkJob.java:113)`), an inlined call keeps the line's place and names the frames it was folded into (`… ← inlined into org….BaseJob.run(BaseJob.java:61)`), and a method two overloads share with no line to choose reads `stop|halt`. Each line is read with its own version's mapping; a LOGCAT line and the prefix, which carry none, with the header's.
+
+**Reactive, and durable without a queue table.** A report's key is each version it carries (`submissions.versions`, else the header's) that has a mapping, with that mapping's hash; `retraces.mapping_key` is the key its sidecar was written under. A reconcile compares the two and queues every report whose key moved on the worker pool (`SIFT_PARSE_WORKERS` bounds it with parses and rescans), and drops the sidecar of a report no mapping applies to. It runs when a mapping arrives or goes, when a report finishes parsing, when a retrace finishes (a mapping may have moved under it), and at start. A job streams `log.txt` twice and each mapping once, keeping only the classes the log names. A failed retrace records its sentence, removes the sidecar, and is shown on the Mappings page and the report's header.
+
+The viewer reads the sidecar's text in place of the raw line and shows a mapped tag by its class's name; filters, chips and hides stay on the letters the log wrote. **Names** in the viewer toolbar (`n`; `names=raw` on the lines, search and related APIs) shows the log as written. Search matches a line by either text. Events and signatures keep the names the log wrote: the analysis groups on them, and turning them over would need a rescan, which clears dismissals (§8.4).
 
 ---
 
@@ -556,6 +570,16 @@ CREATE TABLE report_views (submission_id TEXT REFERENCES submissions(id) ON DELE
 CREATE TABLE reviews (submission_id TEXT PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
   state TEXT NOT NULL CHECK (state IN ('reviewing','reviewed')), name TEXT NOT NULL, note TEXT, at INTEGER NOT NULL);
 
+-- mapping files and what they reached (0013, task 13.1; §8.7)
+CREATE TABLE mappings (version TEXT PRIMARY KEY, sha256 TEXT NOT NULL, size INTEGER NOT NULL, classes INTEGER NOT NULL,
+  compiler TEXT, file_name TEXT NOT NULL, uploaded_at INTEGER NOT NULL, uploaded_by TEXT);
+CREATE TABLE retraces (submission_id TEXT PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
+  mapping_key TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('done','failed')), lines INTEGER NOT NULL DEFAULT 0,
+  tags INTEGER NOT NULL DEFAULT 0, error TEXT, at INTEGER NOT NULL);
+CREATE TABLE mapped_tags (submission_id TEXT REFERENCES submissions(id) ON DELETE CASCADE,
+  tag TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (submission_id, tag));
+-- tag_names_all: mapped_tags, then tag_names for the tags no mapping named (§8.6)
+
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
 ```
@@ -566,7 +590,7 @@ Not stored in SQLite: log lines, entries. They live in `log.txt` + `log.idx`.
 
 ## 10. HTTP surface
 
-Every route except `GET /login`, `POST /login`, `GET /static/*` and `GET /healthz` needs a session, and which session depends on the route (§11, task 1.2): a read — the pages, fragments and `/api/` reads a viewer is shown — passes with the admin's or a viewer's session, or with none at all when `SIFT_VIEWER_ACCESS=open`; every state-changing request, the Rules and Settings pages, the index rebuild and a delete confirmation need the admin's session. With the default `SIFT_VIEWER_ACCESS=admin` every route needs the admin's. htmx requests are detected by `HX-Request: true` and receive fragments; the same URL without the header returns the full page. JSON endpoints live under `/api/`.
+Every route except `GET /login`, `POST /login`, `GET /static/*` and `GET /healthz` needs a session, and which session depends on the route (§11, task 1.2): a read — the pages, fragments and `/api/` reads a viewer is shown — passes with the admin's or a viewer's session, or with none at all when `SIFT_VIEWER_ACCESS=open`; every state-changing request, the Rules, Settings and Mappings pages, the index rebuild and a delete confirmation need the admin's session. With the default `SIFT_VIEWER_ACCESS=admin` every route needs the admin's. htmx requests are detected by `HX-Request: true` and receive fragments; the same URL without the header returns the full page. JSON endpoints live under `/api/`.
 
 ### Pages and fragments
 
@@ -588,6 +612,9 @@ Every route except `GET /login`, `POST /login`, `GET /static/*` and `GET /health
 | `GET /rules` · `POST /rules` · `PUT /rules/{id}` · `POST /rules/{id}/toggle` · `DELETE /rules/{id}` · `POST /rules/{id}/clone` | rules CRUD; built-ins reject PUT/DELETE |
 | `POST /rescan` | queue rescan of all ready submissions |
 | `GET /settings` | show config (read-only), storage usage, version |
+| `GET /mappings` · `GET /mappings/table` | Mappings page (§8.7): every version the Android reports carry, its mapping and how many reports it reached; the table polls while a retrace runs |
+| `POST /mappings` | multipart `_csrf`, `version`, `mapping` (the file); a missing version is taken from the file's name; 303 to `/mappings?uploaded=` |
+| `POST /mappings/delete` | `version`; its reports read as written again |
 
 ### JSON API (consumed by the JS modules)
 
@@ -602,7 +629,7 @@ In `content` mode a submission contributes to every bucket its `[content_start, 
 {"total":149213,"matched":812,"offset":0,
  "lines":[{"n":4021,"e":3310,"lvl":"W","tag":"AttachmentDownloadJob","thr":"25","ver":"5.24.7","ts":"2021-10-05 13:12:44.517 EDT","ts_ms":1633453964517,"msg":"Experienced exception…","stack":3,"ev":[17]}]}
 ```
-`offset` is in **matched entries** when filters are present. `fold=1` returns one item per entry with `stack` = folded line count; `fold=0` returns raw lines. `ev` lists event ids on that entry.
+`offset` is in **matched entries** when filters are present. `fold=1` returns one item per entry with `stack` = folded line count; `fold=0` returns raw lines. `ev` lists event ids on that entry. With a mapping (§8.7) the response carries `"mapped":true`, each line's text reads with the source's names, and a tag the mapping names has `tagName` with `tagMapped:true`; `names=raw` (also on search and related) returns the lines as written.
 
 `GET /api/submissions/{id}/search?section&q&regex=0|1&case=0|1&limit=500` → `{"matches":[{"n":4021,"e":3310}], "truncated":false}` — streaming scan of `log.txt`; `q` ≥ 2 chars.
 

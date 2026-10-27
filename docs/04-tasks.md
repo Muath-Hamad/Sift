@@ -659,6 +659,19 @@ The owner's notes (2026-10-07) after the v1.0.0 tag: each filter row can both sh
 
 ---
 
+## Phase 13 — mappings
+
+The owner's request (2026-10-27): "build a new feature that enables uploading mapping files for a given version to de-obfuscate logs for android logs. Make it a new tab next to settings. When uploading a new mapping auto detect version that already exist that have no mapping for it if any. Then translate every log back to its original namings. Make it reactive where if new mapping is uploaded immediately fire up translation for available files and logs." No Linear issue yet: Linear was not reachable from the session that built it — create one with this as its Source and put its id here.
+
+### 13.1 Upload a build's mapping and read its logs with the source's names (SIF id pending)
+- [x] A **Mappings** tab after Settings, the admin's alone. It lists every version the Android reports carry, with its mapping (file, classes, size, compiler, when and by whom) and how many of its reports the mapping has reached; the form starts on the newest version with no mapping, a chip picks another, and a file whose name carries a version picks that one (in the browser, and on the server when the field is left empty). A mapping is R8 or ProGuard `mapping.txt`, plain, gzipped or zipped, up to 1 GB unpacked; anything else is refused in a sentence. A new upload for a version replaces its mapping; *Delete* puts its reports back as written.
+- [x] `internal/retrace` reads a mapping in one stream, keeping only the classes a log names, and translates stack frames (line ranges, inlined calls, overloads, R8's source-file comments, ProGuard's ranges), class names in messages and tags. The retrace writes `retrace.idx` beside `log.idx` (§8.7): the log is never changed. Each version's lines read with that version's mapping, LOGCAT and the prefix sections with the header's. Letters several classes share are named only where the entry's own lines settle which.
+- [x] Reactive: a reconcile compares each ready Android report's mapping key with the one its sidecar was written under and queues what moved on the worker pool — when a mapping arrives or goes, when a report is parsed, when a retrace ends, and at start. The table polls while a retrace runs; the report's header says *Names from the mapping for …*, or why it could not be applied.
+- [x] The viewer reads the mapped text and shows a mapped tag by its class's name; filters stay on the letters. **Names** (`n`, `names=raw`) shows the log as written. Search finds a line by either text; the related drawer and the Sections tab read mapped too. Events and signatures keep the log's names (DECISIONS, 2026-10-27).
+- [x] Tests: the engine on R8 and ProGuard shapes; the sidecar round trip and damage; the store's mappings, retrace state and the mapping's tag names over the learned ones through a rescan; the oracle end to end with synthetic mappings for 5.24.7.37 and 5.24.7.40 (`testdata/android/synthetic/mapping-*.txt`): upload before and after the report, replace, delete, restart, a missing file; the page, its refusals and its admin-only access; the lines, search, related and sections reads; `e2e/mappings_test.go` in the browser; the gallery's 28–30.
+
+---
+
 ## Later (not in v1 — do not start)
 
 - Startup-metrics trend chart from `metrics`.
