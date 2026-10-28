@@ -169,7 +169,10 @@ document.body.addEventListener("submission-updated", (e) => {
   const d = e.detail || {};
   if (d.event === undefined) return;
   viewer?.setEventShown(String(d.event), !!d.shown);
-  updateEventsPanel(String(d.event), !!d.shown, d);
+  // a panel listing one log of several counts that log alone (13.2), so
+  // the server draws it again rather than it taking the report's numbers
+  if (viewer?.state.file) viewer.loadEventsPanel();
+  else updateEventsPanel(String(d.event), !!d.shown, d);
 });
 
 // updateEventsPanel re-states the docked list beside the viewer: the row

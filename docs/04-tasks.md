@@ -659,6 +659,18 @@ The owner's notes (2026-10-07) after the v1.0.0 tag: each filter row can both sh
 
 ---
 
+## Phase 13 — after Phase 12
+
+### 13.2 iOS: one tab per log file when a report holds several (SIF-145)
+
+The owner's request (2026-10-28): "in iOS … there is multiple files in the zip directory. So when I open the logs for iOS, it shows all the files in one place, which is very confusing. Can we like work something like making it as a tabs, and each tab is a separate file? … if there is only one file, do not show tabs." The screenshots went to the owner before the merge.
+
+- [x] A report whose upload joined two or more logs has a tab per log above the viewer's toolbar. Each is named for the process that wrote it, read from the log's FILE section: `SIFT_APP_NAME`, "… NSE", "… Share", numbered when a process wrote several ("Signal 1", "Signal 2"). It shows its line count and has the file's name as its tooltip, and **All files** comes last. A log skipped as a copy has no tab, and a report of one log, or any Android report, has none at all. The page opens on `?file=N` (Log N, as the header numbers them), on every log for `?file=all`, on the log holding `?line=`, or else on the first. A jump to a line in another log (an event, a search hit, a link) opens that log's tab first. The address carries the tab, so Copy link keeps it, and the tabs are a tablist: the arrows, Home and End move along them.
+- [x] Each tab is a log of its own. `file=N` on `/lines`, `/search`, `/facets`, `/like` and `/events/next` reads the entries that start on that log's lines alone (`files.Filter.FromLine`/`ToLine`, `Index.ScanLines`; the store's `EventFilter` line range, `EventTallyLines`). So the count, the search and its hits, the Filters panel, the row menu's counts, the docked Events panel and `]`/`[` are that log's (`]` and `[` wrap round within it), and the logs add up to All files. `/submissions/{id}/events/panel?file=N` without a cursor answers the whole panel, which the viewer draws again when a tab opens; the Events tab keeps the whole report's. Hides and filters carry across the tabs, and an N the report lacks reads every line.
+- [x] Tests: the line scope in `files` (the window, the facets, `Locate`, the scan); the store's range in the tally, the pages and `NextEventLine`; the web over a joined three-log report (`TestOneTabPerLog`, `TestEventsPanelFollowsTheFileTab`, `TestFileTabLabels`); `e2e/filetabs_test.go` with four logs in the browser; the gallery's 16e and 16f.
+
+---
+
 ## Later (not in v1 — do not start)
 
 - Startup-metrics trend chart from `metrics`.

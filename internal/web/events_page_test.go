@@ -177,8 +177,14 @@ func TestEventListsArePaged(t *testing.T) {
 		t.Errorf("restoring answers with rows %v, want only %s", ids, third)
 	}
 
+	// Without a cursor the panel answers whole, with its first page: what
+	// the viewer draws again when a file tab opens (13.2).
+	if b := readBody(do(t, s, "GET", "/submissions/"+subID+"/events/panel", opts{cookie: c, htmx: true})); !strings.Contains(b, `<span class="mono">5000</span>`) || len(panelIDs.FindAllString(b, -1)) != eventsPageSize {
+		t.Errorf("the panel without a cursor = %.300s", b)
+	}
+
 	// A cursor the list did not give out is refused in a sentence.
-	for _, u := range []string{"/submissions/" + subID + "/events?after=nope", "/submissions/" + subID + "/events/panel", "/submissions/" + subID + "/events/panel?after=-1:2"} {
+	for _, u := range []string{"/submissions/" + subID + "/events?after=nope", "/submissions/" + subID + "/events/panel?after=", "/submissions/" + subID + "/events/panel?after=-1:2"} {
 		res := do(t, s, "GET", u, opts{cookie: c, htmx: true})
 		if b := readBody(res); res.StatusCode != http.StatusBadRequest || !strings.Contains(b, "not one this list gave out") {
 			t.Errorf("GET %s = %d %s", u, res.StatusCode, b)

@@ -543,3 +543,14 @@ span.drill-line { font: var(--t-xs) var(--font-ui); }
 }
 .drill-event.dismissed .drill-what, .drill-event.dismissed .drill-summary { color: var(--fg-2); }
 .drill-more { padding: 8px var(--s-4); border-top: 1px solid var(--line-0); font: var(--t-sm) var(--font-ui); }
+
+/* one tab per log of a report that joined several (task 13.2): folder
+   tabs on the toolbar's top edge, the open one joined to it; All files
+   apart at the end; the strip scrolls sideways on a phone */
+.file-tabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 var(--s-2); margin-bottom: -1px; position: relative; z-index: 1; overflow-x: auto; scrollbar-width: none; flex: none; }
+.file-tab { display: inline-flex; align-items: baseline; gap: 8px; flex: none; padding: 7px 12px 8px; border: 1px solid var(--line-0); border-bottom: 0; border-radius: var(--r-2) var(--r-2) 0 0; background: var(--bg-2); color: var(--fg-1); font: 500 var(--t-sm) var(--font-ui); white-space: nowrap; cursor: pointer; }
+.file-tab:hover { color: var(--fg-0); }
+.file-tab[aria-selected="true"] { background: var(--bg-1); color: var(--fg-0); font-weight: 600; box-shadow: inset 0 2px 0 var(--accent); }
+.file-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.file-tab .ft-n { color: var(--fg-2); font: var(--t-xs) var(--font-mono); }
+.file-tab-all { margin-left: auto; }

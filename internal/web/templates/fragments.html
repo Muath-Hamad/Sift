@@ -79,7 +79,7 @@
 {{define "delete-confirm-row"}}<tr class="sub wide" data-confirm><td colspan="12"><div class="notice notice-error" role="alertdialog">Delete this submission and its files?<span class="actions"><button class="btn btn-sm btn-danger" type="button" hx-delete="/submissions/{{.ID}}?from=list" hx-swap="none">Delete</button><button class="btn btn-sm" type="button" data-row-dismiss>Keep</button></span></div></td></tr>{{end}}
 {{/* events tab, dismiss (5.6) — the full-width Events tab list, with the
      dismiss and restore actions. The compact list docked beside the
-     viewer is "events-panel" in submission.html. */}}
+     viewer is "events-panel" below. */}}
 {{define "events-list"}}{{if .OOB}}<span hx-swap-oob="innerHTML:#events-tab-button .count">{{.DefaultCount}}</span>{{end}}<div class="events events-tab" id="events-tab" data-fragment="events-list" data-submission="{{.ID}}">
   <div class="events-head">
     <span>Events <span class="mono{{if not .Total}} dim{{end}}" id="events-tab-total">{{.Total}}</span></span>
@@ -141,6 +141,30 @@
       <span class="summary" title="{{.Summary}}">{{.Summary}}</span>
     </button>
 {{end}}{{if .Next}}<div class="events-more"><button class="btn btn-quiet btn-sm" type="button" hx-get="{{.PanelMoreURL}}" hx-target="closest .events-more" hx-swap="outerHTML">Show more events</button></div>{{end}}{{end}}
+{{/* The compact list docked beside the viewer. It shows exactly what the
+     gutter shows — never a dismissed event, never one on a muted
+     signature — and sends the admin to the Events tab to change that. In
+     a report of several logs it lists the open log's (13.2), and the
+     viewer fetches it again from /events/panel?file=N when a tab opens. */}}
+{{define "events-panel"}}
+<aside class="events" data-fragment="events-panel" aria-label="Events">
+  <div class="events-head">
+    <span>Events <span class="mono{{if not .Total}} dim{{end}}">{{.Total}}</span></span>
+  </div>
+  {{if .Events}}
+  <div class="events-list">
+    {{template "events-panel-rows" .}}
+  </div>
+  {{else}}
+  <div class="empty pad">No problems detected.</div>
+  {{end}}
+  {{if or .Counts.HiddenDismissed .Counts.HiddenMuted}}<div class="foot">
+    {{if .Counts.HiddenDismissed}}<span>{{.Counts.HiddenDismissed}} dismissed {{plural .Counts.HiddenDismissed "event" "events"}} hidden</span>{{end}}
+    {{if .Counts.HiddenMuted}}<span>{{.Counts.HiddenMuted}} {{plural .Counts.HiddenMuted "event" "events"}} on muted signatures hidden</span>{{end}}
+    <button class="btn btn-quiet btn-sm" type="button" data-goto-tab="events">Show</button>
+  </div>{{end}}
+</aside>
+{{end}}
 {{/* ---- rules page (5.5) ---- */}}
 
 {{/* The whole pane is one swap target, so the notice, the row highlight

@@ -234,12 +234,73 @@ func TestNextEventLine(t *testing.T) {
 		{0, 1, 10}, {10, 1, 60}, {59, 1, 60}, {60, 1, 10}, // wraps to the first
 		{60, -1, 10}, {11, -1, 10}, {10, -1, 60}, {5, -1, 60}, // wraps to the last
 	} {
-		got, ok, err := db.NextEventLine(ctx, "01SUB", 0, c.line, c.dir)
+		got, ok, err := db.NextEventLine(ctx, "01SUB", 0, c.line, c.dir, 0, 0)
 		if err != nil || !ok || got != c.want {
 			t.Errorf("from %d dir %d = %d %v %v, want %d", c.line, c.dir, got, ok, err, c.want)
 		}
 	}
-	if _, ok, err := db.NextEventLine(ctx, "01SUB", 2, 0, 1); ok || err != nil {
+	if _, ok, err := db.NextEventLine(ctx, "01SUB", 2, 0, 1, 0, 0); ok || err != nil {
 		t.Errorf("a stream with no events = %v %v", ok, err)
+	}
+	// one log of several (13.2): lines 40 to 70 show 45 and 60, and ] and
+	// [ wrap round within them, never out to line 10
+	if _, err := db.Writer().ExecContext(ctx, `INSERT INTO events (id, submission_id, kind, severity, section, line_start, line_end, summary) VALUES
+		(9, '01SUB', 'error', 'low', 0, 45, 45, 'nine')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		line int64
+		dir  int
+		want int64
+	}{
+		{0, 1, 45}, {45, 1, 60}, {60, 1, 45}, {45, -1, 60}, {50, -1, 45}, {90, -1, 60},
+	} {
+		got, ok, err := db.NextEventLine(ctx, "01SUB", 0, c.line, c.dir, 40, 70)
+		if err != nil || !ok || got != c.want {
+			t.Errorf("lines 40-70, from %d dir %d = %d %v %v, want %d", c.line, c.dir, got, ok, err, c.want)
+		}
+	}
+	// lines 11 to 44 hold only events the default view hides
+	if _, ok, err := db.NextEventLine(ctx, "01SUB", 0, 0, 1, 11, 44); ok || err != nil {
+		t.Errorf("a range with no shown event = %v %v", ok, err)
+	}
+}
+
+// TestEventsInALineRange: a line range narrows the tally and the pages
+// alike, so the docked panel beside one log of several counts and lists
+// that log's events (13.2), and a whole-section event, which names no
+// log, stays out of every range.
+func TestEventsInALineRange(t *testing.T) {
+	ctx := context.Background()
+	db := openTemp(t)
+	seedEventClasses(t, db)
+	for _, c := range []struct {
+		from, to int64
+		want     EventTally
+	}{
+		{15, 45, EventTally{Dismissed: 1, Muted: 1, Both: 1}},
+		{10, 50, EventTally{Plain: 2, Dismissed: 1, Muted: 1, Both: 1}},
+		{0, 0, EventTally{Plain: 3, Dismissed: 1, Muted: 1, Both: 1}},
+		{61, 90, EventTally{}},
+	} {
+		tally, err := db.EventTallyLines(ctx, "01SUB", c.from, c.to)
+		if err != nil || tally != c.want {
+			t.Errorf("lines %d-%d: tally = %+v %v, want %+v", c.from, c.to, tally, err, c.want)
+		}
+		for _, f := range []EventFilter{{}, {ShowDismissed: true}, {ShowMuted: true}, AllEvents} {
+			f.FromLine, f.ToLine = c.from, c.to
+			page, err := db.EventsPage(ctx, "01SUB", f, EventCursor{}, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page) != tally.Listed(f) {
+				t.Errorf("lines %d-%d %+v: page holds %d, the tally lists %d", c.from, c.to, f, len(page), tally.Listed(f))
+			}
+			for _, e := range page {
+				if c.to > 0 && (e.LineStart < c.from || e.LineStart > c.to) {
+					t.Errorf("lines %d-%d: event %d starts on line %d", c.from, c.to, e.ID, e.LineStart)
+				}
+			}
+		}
 	}
 }
