@@ -18,7 +18,8 @@ import (
 // iosFilesZip writes an iOS report of four logs, as the app zips them —
 // two rolled main-app files, the notification extension, the share
 // extension — cut from the iOS mock at entry starts (13.2), and returns
-// its path and where each log starts in the joined log.txt.
+// its path and where each log starts in the joined log.txt. The first
+// main-app file is the day before's, as a rolled log is.
 func iosFilesZip(t *testing.T) (string, []int) {
 	t.Helper()
 	raw, err := os.ReadFile("../testdata/ios/debuglog-mock-5.21.27.txt")
@@ -52,7 +53,11 @@ func iosFilesZip(t *testing.T) (string, []int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.Write(bytes.Join(lines[cuts[i]:cuts[i+1]], nil))
+		body := bytes.Join(lines[cuts[i]:cuts[i+1]], nil)
+		if i == 0 {
+			body = bytes.ReplaceAll(body, []byte("2026/09/05 "), []byte("2026/09/04 "))
+		}
+		w.Write(body)
 		starts = append(starts, line+1) // after the file's banner
 		line += 1 + cuts[i+1] - cuts[i]
 	}
@@ -67,9 +72,10 @@ func iosFilesZip(t *testing.T) (string, []int) {
 }
 
 // TestOneTabPerLog is 13.2 in the browser: a report of four logs opens on
-// the first of four tabs named for the process that wrote each, plus All
-// files; a tab shows that log alone and the address keeps it; the arrow
-// keys move along the tabs; a link to a line opens the log holding it.
+// the first of four tabs, each named for the process that wrote it and
+// when its first line was written, plus All files; a tab shows that log
+// alone and the address keeps it; the arrow keys move along the tabs; a
+// link to a line opens the log holding it.
 func TestOneTabPerLog(t *testing.T) {
 	s := newSession(t)
 	s.login(t)
@@ -80,9 +86,9 @@ func TestOneTabPerLog(t *testing.T) {
 	s.run(t, "opening the report", chromedp.Navigate(s.URL+"/submissions/"+id))
 	s.waitSelector(t, "the file tabs", "[data-file-tabs] .file-tab")
 	var labels []string
-	s.jsonEval(t, `[...document.querySelectorAll("[data-file-tabs] .ft-label")].map((e) => e.textContent)`, &labels)
-	if strings.Join(labels, "|") != "Signal 1|Signal 2|Signal NSE|Signal Share|All files" {
-		t.Errorf("the tabs read %v", labels)
+	s.jsonEval(t, `[...document.querySelectorAll("[data-file-tabs] .file-tab")].map((e) => e.textContent.replace(/\s+/g, " ").trim())`, &labels)
+	if strings.Join(labels, "|") != "Main app · Sep 4 13:26|Main app · Sep 5 13:26|Notifications · Sep 5 13:26|Share extension · Sep 5 13:46|All files" {
+		t.Errorf("the tabs read %q", labels)
 	}
 	firstThread := `document.querySelector("#viewer .rows .row[data-e] .thr")?.textContent ?? ""`
 	s.waitText(t, "the first log's lines", firstThread, "[main]")
@@ -115,6 +121,10 @@ func TestOneTabPerLog(t *testing.T) {
 	}
 	if n := s.num(t, `Number(document.querySelector("#viewer .rows .row[data-e]").dataset.n)`); n < starts[2] || n >= starts[3] {
 		t.Errorf("the NSE tab's first line is %d, want one in %d–%d", n, starts[2], starts[3]-1)
+	}
+	// the tab's time is its log's first line's
+	if ts := s.str(t, `document.querySelector("#viewer .rows .row[data-e] .ts").textContent`); !strings.HasPrefix(ts, "13:26:") {
+		t.Errorf("the NSE log starts at %q; its tab says 13:26", ts)
 	}
 	stage(t, s.tab, "nse-tab")
 

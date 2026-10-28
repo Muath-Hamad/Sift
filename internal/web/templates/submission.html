@@ -76,8 +76,8 @@
 {{/* Log and Logcat share one viewer; viewer.js switches the stream. */}}
 <div class="tabpanel" role="tabpanel" id="panel-log" aria-labelledby="tab-log" data-panel="log" data-panel-alt="logcat"{{if and (ne .Tab "log") (ne .Tab "logcat")}} hidden{{end}}>
   {{if .FileTabs}}<div class="file-tabs" role="tablist" aria-label="The report's log files" data-file-tabs>
-    {{range .FileTabs}}<button class="file-tab" type="button" role="tab" id="file-tab-{{.N}}" aria-selected="{{if eq .N $.File}}true{{else}}false{{end}}" aria-controls="viewer" tabindex="{{if eq .N $.File}}0{{else}}-1{{end}}" data-file="{{.N}}" data-from="{{.From}}" data-to="{{.To}}" title="{{.Name}}"><span class="ft-label">{{.Label}}</span><span class="ft-n">{{n .Lines}} lines</span></button>{{end}}
-    <button class="file-tab file-tab-all" type="button" role="tab" id="file-tab-all" aria-selected="{{if eq $.File 0}}true{{else}}false{{end}}" aria-controls="viewer" tabindex="{{if eq $.File 0}}0{{else}}-1{{end}}" data-file="all" title="Every log, one after another, as the zip held them"><span class="ft-label">All files</span><span class="ft-n">{{n .S.LineCount}} lines</span></button>
+    {{range .FileTabs}}<button class="file-tab" type="button" role="tab" id="file-tab-{{.N}}" aria-selected="{{if eq .N $.File}}true{{else}}false{{end}}" aria-controls="viewer" tabindex="{{if eq .N $.File}}0{{else}}-1{{end}}" data-file="{{.N}}" data-from="{{.From}}" data-to="{{.To}}" title="{{.Name}}&#10;{{n .Lines}} lines"><span class="ft-label">{{.Role}}</span>{{with .When}} <span class="ft-when">· {{.}}</span>{{end}}</button>{{end}}
+    <button class="file-tab file-tab-all" type="button" role="tab" id="file-tab-all" aria-selected="{{if eq $.File 0}}true{{else}}false{{end}}" aria-controls="viewer" tabindex="{{if eq $.File 0}}0{{else}}-1{{end}}" data-file="all" title="Every log, one after another, as the zip held them&#10;{{n .S.LineCount}} lines"><span class="ft-label">All files</span></button>
   </div>{{end}}
   <div class="viewer-toolbar" id="viewer-toolbar">
     <div class="bar bar-search">

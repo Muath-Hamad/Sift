@@ -9,8 +9,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Muath-Hamad/sift/internal/analyze"
+	"github.com/Muath-Hamad/sift/internal/files"
 	"github.com/Muath-Hamad/sift/internal/store"
 )
 
@@ -32,10 +34,11 @@ func uploadJoinedIOS(t *testing.T, s *Server, c *http.Cookie) string {
 }
 
 // TestOneTabPerLog is 13.2 in the web: a report whose upload joined three
-// logs opens on the first of three tabs, labelled by the process that
-// wrote each, with All files last; ?line= opens the log holding the line;
-// and with ?file=N the lines, the search, the facets and the row menu's
-// counts are that log's alone, the three adding up to All files.
+// logs opens on the first of three tabs, each named for the process that
+// wrote it and the time of its first line, with All files last; ?line=
+// opens the log holding the line; and with ?file=N the lines, the search,
+// the facets and the row menu's counts are that log's alone, the three
+// adding up to All files.
 func TestOneTabPerLog(t *testing.T) {
 	s, c := newPipelineServer(t)
 	id := uploadJoinedIOS(t, s, c)
@@ -43,10 +46,10 @@ func TestOneTabPerLog(t *testing.T) {
 	page := readBody(do(t, s, "GET", "/submissions/"+id, opts{cookie: c}))
 	for _, want := range []string{
 		`<div class="file-tabs" role="tablist" aria-label="The report's log files" data-file-tabs>`,
-		`id="file-tab-1" aria-selected="true" aria-controls="viewer" tabindex="0" data-file="1" data-from="2" data-to="301" title="com.example.app 2026-09-05--13-26-53-658.log"><span class="ft-label">Signal</span><span class="ft-n">300 lines</span>`,
-		`id="file-tab-2" aria-selected="false" aria-controls="viewer" tabindex="-1" data-file="2" data-from="303" data-to="452" title="com.example.app.shareextension 2026-09-07--10-36-07-198.log"><span class="ft-label">Signal Share</span>`,
-		`id="file-tab-3" aria-selected="false" aria-controls="viewer" tabindex="-1" data-file="3" data-from="454" data-to="603" title="com.example.app.SignalNSE 2026-09-05--13-26-48-346.log"><span class="ft-label">Signal NSE</span>`,
-		`id="file-tab-all" aria-selected="false"`, `<span class="ft-label">All files</span><span class="ft-n">603 lines</span>`,
+		`id="file-tab-1" aria-selected="true" aria-controls="viewer" tabindex="0" data-file="1" data-from="2" data-to="301" title="com.example.app 2026-09-05--13-26-53-658.log&#10;300 lines"><span class="ft-label">Main app</span> <span class="ft-when">· Sep 5 13:26</span>`,
+		`id="file-tab-2" aria-selected="false" aria-controls="viewer" tabindex="-1" data-file="2" data-from="303" data-to="452" title="com.example.app.shareextension 2026-09-07--10-36-07-198.log&#10;150 lines"><span class="ft-label">Share extension</span> <span class="ft-when">· Sep 5 13:26</span>`,
+		`id="file-tab-3" aria-selected="false" aria-controls="viewer" tabindex="-1" data-file="3" data-from="454" data-to="603" title="com.example.app.SignalNSE 2026-09-05--13-26-48-346.log&#10;150 lines"><span class="ft-label">Notifications</span> <span class="ft-when">· Sep 5 13:27</span>`,
+		`id="file-tab-all" aria-selected="false"`, `title="Every log, one after another, as the zip held them&#10;603 lines"><span class="ft-label">All files</span></button>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s", want)
@@ -72,9 +75,11 @@ func TestOneTabPerLog(t *testing.T) {
 		N   int    `json:"n"`
 		E   int    `json:"e"`
 		Thr string `json:"thr"`
+		TS  string `json:"ts"`
 	}
 	ranges := map[string][2]int{"1": {2, 301}, "2": {303, 452}, "3": {454, 603}}
 	threads := map[string]string{"1": "main", "2": "SAE", "3": "NSE"}
+	minutes := map[string]string{"1": "13:26", "2": "13:26", "3": "13:27"} // on the tabs above
 	var linesSum, searchSum, facetsSum int
 	var nseEntry int
 	for _, file := range []string{"1", "2", "3"} {
@@ -93,6 +98,10 @@ func TestOneTabPerLog(t *testing.T) {
 		}
 		if file == "3" {
 			nseEntry = lr.Lines[0].E
+		}
+		// the tab's time is its log's first line's
+		if !strings.Contains(lr.Lines[0].TS, minutes[file]+":") {
+			t.Errorf("file %s starts at %q; its tab says %s", file, lr.Lines[0].TS, minutes[file])
 		}
 		linesSum += lr.Total
 
@@ -144,38 +153,80 @@ func TestOneTabPerLog(t *testing.T) {
 	}
 }
 
-// TestFileTabLabels: the tabs number a process's logs when it wrote more
-// than one, skip a log kept as a copy elsewhere, and are none for one log.
-func TestFileTabLabels(t *testing.T) {
+// TestFileTabNames: a tab is named for what wrote its log and when the
+// log's first line was written, in the log's own zone — the owner's pick
+// (2026-10-28). Two tabs that would read alike show their seconds, then a
+// number; a log kept as a copy elsewhere has no tab, and one log none.
+func TestFileTabNames(t *testing.T) {
 	logs := []store.SubmissionLog{
 		{Ordinal: 0, Name: "a.log", LineStart: 2, LineCount: 10},
 		{Ordinal: 1, Name: "nse.log", LineStart: 13, LineCount: 5},
 		{Ordinal: 2, Name: "b.log", LineStart: 19, LineCount: 7},
 		{Ordinal: 3, Name: "copy.log", DuplicateOf: "01OTHER"},
-		{Ordinal: 4, Name: "odd.log", LineStart: 27, LineCount: 3},
+		{Ordinal: 4, Name: "share.log", LineStart: 27, LineCount: 3},
+		{Ordinal: 5, Name: "odd.log", LineStart: 31, LineCount: 3},
 	}
 	kv := []store.KV{
 		{Section: "FILE a.log", Key: "Process", Value: "main"},
 		{Section: "FILE nse.log", Key: "Process", Value: "NSE"},
 		{Section: "FILE b.log", Key: "Process", Value: "main"},
+		{Section: "FILE share.log", Key: "Process", Value: "SAE"},
 		{Section: "FILE odd.log", Key: "Process", Value: "XPC"},
 		{Section: "FILE a.log", Key: "File", Value: "a.log"},
 	}
-	var got []string
-	for _, tab := range fileTabs(logs, kv, "App Chats") {
-		got = append(got, strconv.Itoa(tab.N)+":"+tab.Label)
+	at := func(s string) int64 {
+		ts, err := time.Parse("2006-01-02 15:04:05 -0700", s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ts.UnixMilli()
 	}
-	if strings.Join(got, ", ") != "1:App Chats 1, 2:App Chats NSE, 3:App Chats 2, 5:App Chats XPC" {
-		t.Errorf("tabs = %v", got)
+	names := func(starts []int64, zone *time.Location) string {
+		tabs := fileTabs(logs, kv)
+		nameTabs(tabs, starts, zone)
+		var got []string
+		for _, tab := range tabs {
+			got = append(got, strconv.Itoa(tab.N)+":"+tab.Role+"|"+tab.When)
+		}
+		return strings.Join(got, ", ")
 	}
-	if tabs := fileTabs(logs[:1], kv, "Signal"); tabs != nil {
+	utc := time.UTC
+	for _, c := range []struct {
+		what   string
+		starts []int64
+		zone   *time.Location
+		want   string
+	}{
+		{"a time each", []int64{at("2026-09-04 09:12:30 +0000"), at("2026-09-05 13:26:48 +0000"), at("2026-09-05 13:26:53 +0000"), at("2026-09-07 10:36:07 +0000"), 0}, utc,
+			"1:Main app|Sep 4 09:12, 2:Notifications|Sep 5 13:26, 3:Main app|Sep 5 13:26, 5:Share extension|Sep 7 10:36, 6:XPC|"},
+		{"in the log's zone", []int64{at("2026-09-04 23:30:00 +0000"), 0, 0, 0, 0}, time.FixedZone("", 3*60*60),
+			"1:Main app|Sep 5 02:30, 2:Notifications|, 3:Main app|, 5:Share extension|, 6:XPC|"},
+		{"two in one minute", []int64{at("2026-09-05 13:26:03 +0000"), 0, at("2026-09-05 13:26:41 +0000"), 0, 0}, utc,
+			"1:Main app|Sep 5 13:26:03, 2:Notifications|, 3:Main app|Sep 5 13:26:41, 5:Share extension|, 6:XPC|"},
+		{"two in one second", []int64{at("2026-09-05 13:26:03 +0000"), 0, at("2026-09-05 13:26:03 +0000"), 0, 0}, utc,
+			"1:Main app 1|Sep 5 13:26:03, 2:Notifications|, 3:Main app 2|Sep 5 13:26:03, 5:Share extension|, 6:XPC|"},
+		{"no times", make([]int64, 5), utc,
+			"1:Main app 1|, 2:Notifications|, 3:Main app 2|, 5:Share extension|, 6:XPC|"},
+	} {
+		if got := names(c.starts, c.zone); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.what, got, c.want)
+		}
+	}
+	if tabs := fileTabs(logs[:1], kv); tabs != nil {
 		t.Errorf("one log has tabs: %+v", tabs)
 	}
-	if tabs := fileTabs(append(logs[:1:1], logs[3]), kv, "Signal"); tabs != nil {
+	if tabs := fileTabs(append(logs[:1:1], logs[3]), kv); tabs != nil {
 		t.Errorf("one log and a skipped copy have tabs: %+v", tabs)
 	}
 	if openFile(nil, url.Values{"file": {"2"}}) != 0 {
 		t.Error("a report without tabs opens on a file")
+	}
+	// a log's time is its first line's that has one
+	entries := []files.EntryRec{{LineStart: 2, TSMs: 0}, {LineStart: 3, TSMs: 30}, {LineStart: 9, TSMs: 90}, {LineStart: 13, TSMs: 0}}
+	for _, c := range []struct{ from, to, want int64 }{{1, 12, 30}, {4, 12, 90}, {10, 12, 0}, {13, 20, 0}, {30, 40, 0}} {
+		if got := firstTime(entries, c.from, c.to); got != c.want {
+			t.Errorf("firstTime(%d, %d) = %d, want %d", c.from, c.to, got, c.want)
+		}
 	}
 }
 

@@ -127,6 +127,9 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, "Could not load the submission's details.", err)
 			return
 		}
+		if p.FileTabs != nil {
+			s.timeFileTabs(r, sub, p.FileTabs)
+		}
 		p.File = openFile(p.FileTabs, r.URL.Query())
 		// the docked panel lists the open log's events (13.2); the Events
 		// tab keeps the whole report's
@@ -204,7 +207,7 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 			p.Logs = append(p.Logs, logRow{N: l.Ordinal + 1, Name: l.Name, LineStart: l.LineStart, LineEnd: l.LineStart + l.LineCount - 1, DuplicateOf: l.DuplicateOf})
 		}
 	}
-	p.FileTabs = fileTabs(logs, kv, s.deps.Config.AppName)
+	p.FileTabs = fileTabs(logs, kv)
 	for _, m := range p.Metrics {
 		if m.Split == "" {
 			p.MetricEvents++
