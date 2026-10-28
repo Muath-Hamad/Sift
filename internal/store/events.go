@@ -34,6 +34,12 @@ type Event struct {
 type EventFilter struct {
 	ShowDismissed bool
 	ShowMuted     bool
+
+	// FromLine and ToLine keep the events that start on these file lines,
+	// both included: one log of a report that joined several, its tab in
+	// the viewer (13.2). A ToLine of 0 keeps every event, a whole-section
+	// one too; a range leaves those out, as they name no log.
+	FromLine, ToLine int64
 }
 
 // AllEvents hides nothing — for rescans, tests and anything that has to

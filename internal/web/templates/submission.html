@@ -75,6 +75,10 @@
 
 {{/* Log and Logcat share one viewer; viewer.js switches the stream. */}}
 <div class="tabpanel" role="tabpanel" id="panel-log" aria-labelledby="tab-log" data-panel="log" data-panel-alt="logcat"{{if and (ne .Tab "log") (ne .Tab "logcat")}} hidden{{end}}>
+  {{if .FileTabs}}<div class="file-tabs" role="tablist" aria-label="The report's log files" data-file-tabs>
+    {{range .FileTabs}}<button class="file-tab" type="button" role="tab" id="file-tab-{{.N}}" aria-selected="{{if eq .N $.File}}true{{else}}false{{end}}" aria-controls="viewer" tabindex="{{if eq .N $.File}}0{{else}}-1{{end}}" data-file="{{.N}}" data-from="{{.From}}" data-to="{{.To}}" title="{{.Name}}&#10;{{n .Lines}} lines"><span class="ft-label">{{.Role}}</span>{{with .When}} <span class="ft-when">· {{.}}</span>{{end}}</button>{{end}}
+    <button class="file-tab file-tab-all" type="button" role="tab" id="file-tab-all" aria-selected="{{if eq $.File 0}}true{{else}}false{{end}}" aria-controls="viewer" tabindex="{{if eq $.File 0}}0{{else}}-1{{end}}" data-file="all" title="Every log, one after another, as the zip held them&#10;{{n .S.LineCount}} lines"><span class="ft-label">All files</span></button>
+  </div>{{end}}
   <div class="viewer-toolbar" id="viewer-toolbar">
     <div class="bar bar-search">
       <button class="btn btn-sm" type="button" aria-pressed="true" aria-controls="facets" title="Filters and their counts" data-facets-toggle><svg class="icon" aria-hidden="true"><use href="#i-panel-left"/></svg>Filters</button>
@@ -192,27 +196,4 @@
 
 <script type="application/json" id="viewer-data">{{json (dict "threads" .Threads "platform" $s.Platform "hasLogcat" .HasLogcat "appVersion" $s.AppVersion)}}</script>
 {{end}}
-{{end}}
-
-{{/* The compact list docked beside the viewer. It shows exactly what the
-     gutter shows — never a dismissed event, never one on a muted
-     signature — and sends the admin to the Events tab to change that. */}}
-{{define "events-panel"}}
-<aside class="events" data-fragment="events-panel" aria-label="Events">
-  <div class="events-head">
-    <span>Events <span class="mono{{if not .Total}} dim{{end}}">{{.Total}}</span></span>
-  </div>
-  {{if .Events}}
-  <div class="events-list">
-    {{template "events-panel-rows" .}}
-  </div>
-  {{else}}
-  <div class="empty pad">No problems detected.</div>
-  {{end}}
-  {{if or .Counts.HiddenDismissed .Counts.HiddenMuted}}<div class="foot">
-    {{if .Counts.HiddenDismissed}}<span>{{.Counts.HiddenDismissed}} dismissed {{plural .Counts.HiddenDismissed "event" "events"}} hidden</span>{{end}}
-    {{if .Counts.HiddenMuted}}<span>{{.Counts.HiddenMuted}} {{plural .Counts.HiddenMuted "event" "events"}} on muted signatures hidden</span>{{end}}
-    <button class="btn btn-quiet btn-sm" type="button" data-goto-tab="events">Show</button>
-  </div>{{end}}
-</aside>
 {{end}}

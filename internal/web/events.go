@@ -59,6 +59,10 @@ type eventsView struct {
 	// OOB asks the fragment to refresh the tab strip's count as well.
 	// Only responses to htmx set it; the first page render does not.
 	OOB bool
+
+	// File is the log of several the docked panel lists, Log N as the
+	// viewer's tabs number them (13.2); 0 lists every log's events.
+	File int
 }
 
 // MoreURL fetches the Events tab's next page under the same toggles.
@@ -73,9 +77,13 @@ func (v eventsView) MoreURL() string {
 	return "/submissions/" + v.ID + "/events?" + q.Encode()
 }
 
-// PanelMoreURL fetches the docked panel's next page.
+// PanelMoreURL fetches the docked panel's next page, of the same log.
 func (v eventsView) PanelMoreURL() string {
-	return "/submissions/" + v.ID + "/events/panel?" + url.Values{"after": {v.Next}}.Encode()
+	q := url.Values{"after": {v.Next}}
+	if v.File > 0 {
+		q.Set("file", strconv.Itoa(v.File))
+	}
+	return "/submissions/" + v.ID + "/events/panel?" + q.Encode()
 }
 
 // formatCursor and parseCursor carry a store.EventCursor in a query
@@ -126,7 +134,7 @@ func eventFilter(q url.Values) store.EventFilter {
 // eventsCounts fills everything a list says about itself, without its
 // rows: one aggregate read, however many events there are.
 func (s *Server) eventsCounts(ctx context.Context, id string, f store.EventFilter) (eventsView, error) {
-	tally, err := s.deps.DB.EventTallyFor(ctx, id)
+	tally, err := s.deps.DB.EventTallyLines(ctx, id, f.FromLine, f.ToLine)
 	if err != nil {
 		return eventsView{}, err
 	}
@@ -184,7 +192,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	f := eventFilter(r.URL.Query())
 	if a := r.URL.Query().Get("after"); a != "" {
-		s.renderMore(w, r, id, f, a, "event-rows")
+		s.renderMore(w, r, id, f, 0, a, "event-rows")
 		return
 	}
 	v, err := s.eventsView(r.Context(), id, f)
@@ -196,18 +204,41 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	s.renderFragment(w, "events-list", v)
 }
 
-// eventsPanel renders GET /submissions/{id}/events/panel?after=line:id,
-// the docked panel's next page (default view only).
+// eventsPanel renders GET /submissions/{id}/events/panel?file=N, the
+// docked panel (default view only) listing Log N's events, or every log's
+// without one: the viewer asks for it when a file tab opens (13.2). With
+// after=line:id it answers only the next page of rows.
 func (s *Server) eventsPanel(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !s.submissionExists(w, r, id) {
 		return
 	}
-	s.renderMore(w, r, id, store.EventFilter{}, r.URL.Query().Get("after"), "events-panel-rows")
+	q := r.URL.Query()
+	from, to, err := s.fileLines(r, id, q)
+	if err != nil {
+		s.fail(w, "Could not load the report's logs.", err)
+		return
+	}
+	f := store.EventFilter{FromLine: int64(from), ToLine: int64(to)}
+	file := 0
+	if to > 0 {
+		file = intParam(q.Get("file"), 0)
+	}
+	if q.Has("after") {
+		s.renderMore(w, r, id, f, file, q.Get("after"), "events-panel-rows")
+		return
+	}
+	v, err := s.eventsView(r.Context(), id, f)
+	if err != nil {
+		s.fail(w, "Could not load this submission's events.", err)
+		return
+	}
+	v.File = file
+	s.renderFragment(w, "events-panel", v)
 }
 
 // renderMore answers a "Show more": the page of rows after the cursor.
-func (s *Server) renderMore(w http.ResponseWriter, r *http.Request, id string, f store.EventFilter, after, fragment string) {
+func (s *Server) renderMore(w http.ResponseWriter, r *http.Request, id string, f store.EventFilter, file int, after, fragment string) {
 	cur, ok := parseCursor(after)
 	if !ok {
 		s.badRequest(w, "The page to show next is not one this list gave out.")
@@ -217,6 +248,7 @@ func (s *Server) renderMore(w http.ResponseWriter, r *http.Request, id string, f
 		Admin: auth.IsAdmin(r.Context()), ID: id,
 		ShowDismissed: f.ShowDismissed, ShowMuted: f.ShowMuted,
 		Query: eventsQuery(f.ShowDismissed, f.ShowMuted),
+		File:  file,
 	}
 	if err := s.eventsPage(r.Context(), &v, f, cur); err != nil {
 		s.fail(w, "Could not load this submission's events.", err)
@@ -357,7 +389,8 @@ func clipNote(s string) string {
 // logger|logcat&line=N&dir=1|-1 with {"line": L}: the first line of the
 // nearest event the default view shows after (or before) line N, wrapping
 // round, or 0 when the stream has none. It is what ] and [ ask, so the
-// viewer never needs every event of the log in hand (task 8.19).
+// viewer never needs every event of the log in hand (task 8.19). With
+// file=N it steps through Log N's events alone (13.2).
 func (s *Server) apiNextEvent(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, err := s.deps.DB.GetSubmission(r.Context(), id); errors.Is(err, store.ErrNotFound) {
@@ -377,7 +410,12 @@ func (s *Server) apiNextEvent(w http.ResponseWriter, r *http.Request) {
 	if q.Get("dir") == "-1" {
 		dir = -1
 	}
-	line, _, err := s.deps.DB.NextEventLine(r.Context(), id, int(section), int64(intParam(q.Get("line"), 0)), dir)
+	from, to, err := s.fileLines(r, id, q)
+	if err != nil {
+		s.apiFail(w, "Could not load the report's logs.", err)
+		return
+	}
+	line, _, err := s.deps.DB.NextEventLine(r.Context(), id, int(section), int64(intParam(q.Get("line"), 0)), dir, int64(from), int64(to))
 	if err != nil {
 		s.apiFail(w, "Could not look up the next event.", err)
 		return

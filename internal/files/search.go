@@ -19,11 +19,19 @@ type Match struct {
 // section in file order — never a ReadAt per line. It stops after limit
 // matches and reports that as truncated. log must be positioned at 0.
 func (ix *Index) Scan(log io.ReadSeeker, section parse.Section, limit int, match func(line []byte) bool) (matches []Match, truncated bool, err error) {
+	return ix.ScanLines(log, section, 0, 0, limit, match)
+}
+
+// ScanLines is Scan over the entries that start on file lines from to to,
+// both included: one log of a report that joined several (13.2). A to of
+// 0 scans every line, as Scan does.
+func (ix *Index) ScanLines(log io.ReadSeeker, section parse.Section, from, to, limit int, match func(line []byte) bool) (matches []Match, truncated bool, err error) {
+	scope := Filter{FromLine: from, ToLine: to}
 	br := bufio.NewReaderSize(log, 256<<10)
 	var cur int64
 	buf := make([]byte, 0, 4096)
 	for i, e := range ix.entries {
-		if parse.Section(e.Section) != section {
+		if parse.Section(e.Section) != section || !scope.InScope(e) {
 			continue
 		}
 		for k := 0; k < int(e.LineCount); k++ {
