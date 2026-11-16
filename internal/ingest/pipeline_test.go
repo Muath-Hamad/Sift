@@ -43,6 +43,12 @@ func newHarness(t *testing.T, workers int) *harness {
 	h := &harness{db: db, dir: dir, done: map[string]string{}}
 	h.p = New(db, dir, bothPlatforms(t), workers, 64<<20, DefaultLimits)
 	h.p.onDone = func(id, status string) {
+		// waitDone waits for a parse; a retrace that ends right after it
+		// (task 13.1) must not replace "ready" before the test reads it.
+		// waitRetraced reads the retrace's own state from the database.
+		if status == "retraced" {
+			return
+		}
 		h.mu.Lock()
 		h.done[id] = status
 		h.mu.Unlock()

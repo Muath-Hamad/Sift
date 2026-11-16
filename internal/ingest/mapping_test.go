@@ -171,6 +171,9 @@ func TestRetraceFollowsTheMappings(t *testing.T) {
 	if _, ok := names["b0"]; ok {
 		t.Error("b0 has a report-wide name though its 5.24.7.40 lines have no mapping")
 	}
+	// close the sidecar before the next retrace replaces it: Windows will
+	// not rename over, or remove, a file someone holds open
+	rt.Close()
 
 	// the newer version's mapping: both versions now, and the LOGCAT line
 	m40 := uploadMapping(t, h, "5.24.7.40", mapping40)
@@ -190,6 +193,7 @@ func TestRetraceFollowsTheMappings(t *testing.T) {
 	if _, ok := names["u1"]; ok {
 		t.Error("u1 has a report-wide name though only one version's mapping names it")
 	}
+	rt.Close()
 
 	// a report that arrives after its mappings is retraced as it parses
 	raw, _ := os.ReadFile(mockTxt)
@@ -231,6 +235,7 @@ func TestRetraceFollowsTheMappings(t *testing.T) {
 	if got, _ := rt.Tag("5.24.7.37", "g7"); got != "UpdateApkJobV2" {
 		t.Errorf("after the replace g7 = %q", got)
 	}
+	rt.Close()
 
 	// deleting both puts the logs back as written
 	for _, v := range []string{"5.24.7.37", "5.24.7.40"} {
