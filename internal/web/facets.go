@@ -66,6 +66,11 @@ func (s *Server) apiFacets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := filterFromQuery(q, section)
+	// one log of several counts that log alone (13.2)
+	if f.FromLine, f.ToLine, err = s.fileLines(r, id, q); err != nil {
+		s.apiFail(w, "Could not load the report's logs.", err)
+		return
+	}
 	if _, err := s.applyHide(r, sub, dir, ix, readHideKeys(q), &f); err != nil {
 		s.apiFail(w, "Could not read the shapes of the log's lines.", err)
 		return

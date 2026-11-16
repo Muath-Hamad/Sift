@@ -526,6 +526,17 @@ type Filter struct {
 	// they narrow the stream as HideTags does.
 	HideThreads  map[string]bool
 	HideVersions map[string]bool
+
+	// FromLine and ToLine keep the entries that start on these file lines,
+	// both included: one log of a report that joined several, its tab in
+	// the viewer (13.2). A ToLine of 0 keeps every line. An entry out of
+	// the range is out of the stream: no window, facet or total counts it.
+	FromLine, ToLine int
+}
+
+// InScope is whether entry e starts within f's lines (13.2).
+func (f Filter) InScope(e EntryRec) bool {
+	return f.ToLine == 0 || (int(e.LineStart) >= f.FromLine && int(e.LineStart) <= f.ToLine)
 }
 
 // LevelMask builds a Levels bitmask from letters, e.g. "WE".
@@ -572,7 +583,7 @@ func (ix *Index) Facets(f Filter) Facets {
 	out := Facets{Tags: map[uint16]int{}, Threads: map[uint32]int{}, Versions: map[uint16]int{}}
 	p := ix.parts(f)
 	for i, e := range ix.entries {
-		if !f.AllSects && parse.Section(e.Section) != f.Section {
+		if (!f.AllSects && parse.Section(e.Section) != f.Section) || !f.InScope(e) {
 			continue
 		}
 		out.Total++
@@ -682,7 +693,7 @@ func (p filterParts) thread(e EntryRec) bool { return !p.hasThread || e.ThreadID
 func (ix *Index) matcher(f Filter) func(i int, e EntryRec) bool {
 	p := ix.parts(f)
 	return func(i int, e EntryRec) bool {
-		if !f.AllSects && parse.Section(e.Section) != f.Section {
+		if (!f.AllSects && parse.Section(e.Section) != f.Section) || !f.InScope(e) {
 			return false
 		}
 		return !p.hidden(i, e) && p.level(e) && p.tag(e) && p.version(e) && p.thread(e)

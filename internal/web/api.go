@@ -102,6 +102,11 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := filterFromQuery(q, section)
+	// one log of several, its tab (13.2): the stream is that log's lines
+	if f.FromLine, f.ToLine, err = s.fileLines(r, id, q); err != nil {
+		s.apiFail(w, "Could not load the report's logs.", err)
+		return
+	}
 	limit := intParam(q.Get("limit"), defaultLimit)
 	if limit < 1 {
 		limit = 1
@@ -146,7 +151,7 @@ func (s *Server) apiLines(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := linesResponse{Lines: []lineItem{}, Mapped: rt != nil}
-	_, resp.Total = ix.Window(files.Filter{Section: f.Section}, 0, 0)
+	_, resp.Total = ix.Window(files.Filter{Section: f.Section, FromLine: f.FromLine, ToLine: f.ToLine}, 0, 0)
 
 	// one entry, unfolded
 	if e := q.Get("entry"); e != "" {

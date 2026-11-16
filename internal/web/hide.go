@@ -327,8 +327,14 @@ func (s *Server) apiLike(w http.ResponseWriter, r *http.Request) {
 	defer logf.Close()
 	key, _ := si.Key(ei)
 	resp := likeResponse{Sig: sigKeyText(key), Tag: ix.Tag(rec.TagID)}
+	// in one log of several, the counts are that log's (13.2)
+	var scope files.Filter
+	if scope.FromLine, scope.ToLine, err = s.fileLines(r, id, r.URL.Query()); err != nil {
+		s.apiFail(w, "Could not load the report's logs.", err)
+		return
+	}
 	for i, e := range ix.Entries() {
-		if e.Section != rec.Section {
+		if e.Section != rec.Section || !scope.InScope(e) {
 			continue
 		}
 		if k, _ := si.Key(i); k == key {

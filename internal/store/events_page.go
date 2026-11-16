@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -63,12 +64,19 @@ func (t EventTally) Listed(f EventFilter) int {
 // EventTallyFor counts a submission's events by visibility class in one
 // aggregate read.
 func (d *DB) EventTallyFor(ctx context.Context, id string) (EventTally, error) {
+	return d.EventTallyLines(ctx, id, 0, 0)
+}
+
+// EventTallyLines is EventTallyFor over the events that start on lines
+// from to to, both included: one log of a report that joined several
+// (13.2). A to of 0 counts every event.
+func (d *DB) EventTallyLines(ctx context.Context, id string, from, to int64) (EventTally, error) {
 	var t EventTally
 	rows, err := d.r.QueryContext(ctx, `
 		SELECT e.dismissed <> 0, COALESCE(g.muted,0) <> 0, COUNT(*)
 		FROM events e
 		LEFT JOIN signatures g ON g.id = e.signature_id
-		WHERE e.submission_id = ?
+		WHERE e.submission_id = ?`+linesSQL(from, to)+`
 		GROUP BY 1, 2`, id)
 	if err != nil {
 		return t, err
@@ -139,7 +147,18 @@ func filterSQL(f EventFilter) string {
 	if !f.ShowMuted {
 		b.WriteString(" AND COALESCE(g.muted,0) = 0")
 	}
+	b.WriteString(linesSQL(f.FromLine, f.ToLine))
 	return b.String()
+}
+
+// linesSQL is the WHERE fragment for the events that start on lines from
+// to to, empty for a to of 0. The bounds are numbers, so they are written
+// into the statement.
+func linesSQL(from, to int64) string {
+	if to <= 0 {
+		return ""
+	}
+	return fmt.Sprintf(" AND e.line_start BETWEEN %d AND %d", from, to)
 }
 
 // EventsPage returns up to limit of a submission's events under f, in line
@@ -209,13 +228,15 @@ func (d *DB) EventsInLines(ctx context.Context, id string, section int, from, to
 // shows in one log stream, after line (dir > 0) or before it (dir < 0),
 // wrapping round at either end. ok is false when the stream has no event
 // on a line at all (whole-section events have no line and are skipped).
-func (d *DB) NextEventLine(ctx context.Context, id string, section int, line int64, dir int) (next int64, ok bool, err error) {
+// from and to bound the stream's lines, both included, and a to of 0
+// takes all of them: one log of several wraps round within itself (13.2).
+func (d *DB) NextEventLine(ctx context.Context, id string, section int, line int64, dir int, from, to int64) (next int64, ok bool, err error) {
 	q := func(cond, order string, arg int64) (int64, bool, error) {
 		var n int64
 		err := d.r.QueryRowContext(ctx, `SELECT e.line_start FROM events e
 			LEFT JOIN signatures g ON g.id = e.signature_id
 			WHERE e.submission_id = ? AND e.section = ? AND e.dismissed = 0
-			  AND e.line_start > 0 AND `+cond+` AND COALESCE(g.muted,0) = 0
+			  AND e.line_start > 0 AND `+cond+` AND COALESCE(g.muted,0) = 0`+linesSQL(from, to)+`
 			ORDER BY e.line_start `+order+` LIMIT 1`, id, section, arg).Scan(&n)
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, false, nil

@@ -63,6 +63,10 @@ type submissionPage struct {
 	ThreadOptions []threadOption // the Thread filter's choices; none hides the filter (task 4.5)
 	Logs          []logRow       // only when the upload held several logs
 	MetricEvents  int
+	// FileTabs are the viewer's tabs, one per log, when the upload joined
+	// several (13.2); File is the one it opens on, 0 for every file.
+	FileTabs []fileTab
+	File     int
 }
 
 type sectionView struct {
@@ -131,6 +135,22 @@ func (s *Server) submission(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, "Could not load the submission's details.", err)
 			return
 		}
+		if p.FileTabs != nil {
+			s.timeFileTabs(r, sub, p.FileTabs)
+		}
+		p.File = openFile(p.FileTabs, r.URL.Query())
+		// the docked panel lists the open log's events (13.2); the Events
+		// tab keeps the whole report's
+		for _, t := range p.FileTabs {
+			if t.N != p.File {
+				continue
+			}
+			if p.Panel, err = s.eventsView(ctx, sub.ID, store.EventFilter{FromLine: t.From, ToLine: t.To}); err != nil {
+				s.fail(w, "Could not load this submission's events.", err)
+				return
+			}
+			p.Panel.File = t.N
+		}
 		// ?show_dismissed=1 / ?show_muted=1 open the Events tab with what
 		// it normally hides; the viewer's gutter and docked panel keep the
 		// default view either way.
@@ -195,6 +215,7 @@ func (s *Server) loadChildren(ctx context.Context, p *submissionPage) error {
 			p.Logs = append(p.Logs, logRow{N: l.Ordinal + 1, Name: l.Name, LineStart: l.LineStart, LineEnd: l.LineStart + l.LineCount - 1, DuplicateOf: l.DuplicateOf})
 		}
 	}
+	p.FileTabs = fileTabs(logs, kv)
 	for _, m := range p.Metrics {
 		if m.Split == "" {
 			p.MetricEvents++

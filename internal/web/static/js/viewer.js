@@ -84,6 +84,10 @@ export class Viewer {
     // "thread:t" | "version:v" | "only:k" → {label, n}; filled by the row
     // menu, the filters panel and the lines API
     this.hideInfo = new Map();
+    // one tab per log of a report that joined several (13.2); none for one
+    this.fileTabs = [...document.querySelectorAll("[data-file-tabs] [data-file]")].map((el) => ({
+      el, n: el.dataset.file === "all" ? 0 : Number(el.dataset.file), from: Number(el.dataset.from) || 0, to: Number(el.dataset.to) || 0,
+    }));
     this.readURL();
 
     // data
@@ -108,6 +112,8 @@ export class Viewer {
     this.bindFacets();
     this.bindToolbar();
     this.bindKeys();
+    this.bindFileTabs();
+    this.revealFileTab();
     document.addEventListener("sift:help", () => this.toggleHelp());
     this.root.addEventListener("scroll", () => { this.schedule(); this.closeHideMenu(); });
     this.root.addEventListener("copy", (e) => this.onNativeCopy(e));
@@ -483,7 +489,9 @@ export class Viewer {
     this.hideMenu.outside = outside;
     let like;
     try {
-      like = await this.fetchJSON("like", new URLSearchParams({ e: String(it.e) }));
+      const lp = new URLSearchParams({ e: String(it.e) });
+      if (this.state.file) lp.set("file", String(this.state.file)); // that log's counts (13.2)
+      like = await this.fetchJSON("like", lp);
     } catch (err) {
       status.textContent = err.message || "Could not count the lines.";
       return;
@@ -677,6 +685,8 @@ export class Viewer {
     this.state.xversions = new Set((p.get("xversions") || "").split(",").filter(Boolean));
     this.state.thread = p.get("thread") || "";
     this.state.version = p.get("version") || "";
+    // the log the page opened on: the server read ?file= and ?line= (13.2)
+    this.state.file = this.fileTabs.find((t) => t.el.getAttribute("aria-selected") === "true")?.n || 0;
     this.state.q = p.get("q") || "";
     this.state.regex = p.get("regex") === "1";
     this.state.caseSensitive = p.get("case") === "1";
@@ -704,6 +714,7 @@ export class Viewer {
     set("xversions", [...this.state.xversions].join(","), "");
     set("thread", this.state.thread, "");
     set("version", this.state.version, "");
+    if (this.fileTabs.length) p.set("file", this.state.file ? String(this.state.file) : "all");
     set("q", this.state.q, "");
     set("regex", this.state.regex ? "1" : "0", "0");
     set("case", this.state.caseSensitive ? "1" : "0", "0");
@@ -872,6 +883,80 @@ export class Viewer {
     this.schedule();
   }
 
+  // setFile shows one log of a report that joined several, or 0 for all
+  // of them (13.2): a new stream, as switching to Logcat is.
+  setFile(n) {
+    if (n === this.state.file) return;
+    this.state.file = n;
+    for (const t of this.fileTabs) {
+      const on = t.n === n;
+      t.el.setAttribute("aria-selected", String(on));
+      t.el.tabIndex = on ? 0 : -1;
+    }
+    this.revealFileTab();
+    this.reload();
+    if (this.state.q) this.runSearch();
+    this.loadEventsPanel();
+  }
+
+  // loadEventsPanel draws the docked list again for the open log, as the
+  // server drew it with the page (13.2). A tab opened while an older
+  // answer is on its way wins.
+  async loadEventsPanel() {
+    if (!this.eventsPanel) return;
+    const gen = (this.panelGen = (this.panelGen || 0) + 1);
+    const p = new URLSearchParams();
+    if (this.state.file) p.set("file", String(this.state.file));
+    try {
+      const res = await fetch(`/submissions/${encodeURIComponent(this.id)}/events/panel?${p}`, { headers: { Accept: "text/html" } });
+      if (res.status === 401) { location.href = "/login"; return; }
+      if (!res.ok) throw new Error();
+      const t = document.createElement("template");
+      t.innerHTML = await res.text();
+      const next = t.content.querySelector(".events");
+      if (!next || gen !== this.panelGen) return;
+      next.hidden = this.eventsPanel.hidden;
+      this.eventsPanel.replaceWith(next);
+      this.eventsPanel = next;
+      window.htmx?.process(next);
+    } catch {
+      if (gen === this.panelGen) this.notice("Could not load this log's events.");
+    }
+  }
+
+  // revealFileTab scrolls the row of tabs, never the page, to centre the
+  // open one: on a phone the row is wider than the screen.
+  revealFileTab() {
+    const t = this.fileTabs.find((x) => x.n === this.state.file);
+    const row = t?.el.parentElement;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = t.el.offsetLeft - (row.clientWidth - t.el.offsetWidth) / 2;
+  }
+
+  // fileOf is the tab holding file line n; undefined without tabs.
+  fileOf(n) {
+    return this.fileTabs.find((t) => t.n && n >= t.from && n <= t.to);
+  }
+
+  bindFileTabs() {
+    const list = document.querySelector("[data-file-tabs]");
+    if (!list) return;
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-file]");
+      if (b) this.setFile(b.dataset.file === "all" ? 0 : Number(b.dataset.file));
+    });
+    // a tablist's keys: the arrows, Home and End move along the tabs
+    list.addEventListener("keydown", (e) => {
+      const i = this.fileTabs.findIndex((t) => t.el === document.activeElement);
+      const last = this.fileTabs.length - 1;
+      const j = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
+      if (i < 0 || j === undefined) return;
+      e.preventDefault();
+      this.fileTabs[j].el.focus();
+      this.setFile(this.fileTabs[j].n);
+    });
+  }
+
   setSection(section) {
     if (section === this.state.section) return;
     this.state.section = section;
@@ -895,6 +980,7 @@ export class Viewer {
     if (this.state.thread) p.set("thread", this.state.thread);
     if (this.state.version) p.set("version", this.state.version);
     if (this.state.raw) p.set("names", "raw");
+    if (this.state.file) p.set("file", String(this.state.file));
     for (const k in extra) p.set(k, extra[k]);
     return p;
   }
@@ -1453,6 +1539,7 @@ export class Viewer {
     try {
       const from = dir > 0 ? curEnd : curLine;
       const p = new URLSearchParams({ section, line: String(from), dir: dir > 0 ? "1" : "-1" });
+      if (this.state.file) p.set("file", String(this.state.file)); // within the open log (13.2)
       const data = await this.fetchJSON("events/next", p);
       if (data.line > 0 && section === this.state.section) this.jumpToLine(data.line, section);
     } catch (err) { this.showError(err); }
@@ -1462,6 +1549,14 @@ export class Viewer {
   // then scrolls and puts the cursor there.
   async jumpToLine(n, section, focus = true) {
     if (section && section !== this.state.section) this.setSection(section);
+    // a line in another log of several opens that log's tab first (13.2);
+    // with a search on, the search places the cursor on the line, as it
+    // does for ?line= on a fresh page
+    const t = this.fileOf(n);
+    if (t && this.state.file && t.n !== this.state.file) {
+      if (this.state.q) { this.startLine = n; this.setFile(t.n); return; }
+      this.setFile(t.n);
+    }
     try {
       const data = await this.fetchJSON("lines", this.params({ line: n, limit: PAGE, fold: 1 }));
       const off = data.offset ?? 0;

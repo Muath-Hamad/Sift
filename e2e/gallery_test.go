@@ -360,6 +360,31 @@ func TestGalleryAcrossAndNew(t *testing.T) {
 	g.snapAll("29-new-to-you", false, themes)
 }
 
+// TestGalleryFileTabs photographs an iOS report of four logs (13.2): the
+// first log's tab, and the notification extension's at desktop and phone
+// width, on a server of its own so the main gallery's lists keep seven
+// reports.
+func TestGalleryFileTabs(t *testing.T) {
+	dir, themes := galleryDir(t)
+	s := newSession(t)
+	g := &gallery{t: t, s: s, dir: dir}
+	g.viewport(1440, 900)
+	s.login(t)
+	zipPath, _ := iosFilesZip(t)
+	id := s.uploadZip(t, zipPath)
+	s.waitReady(t, id)
+	g.page("/submissions/"+id, "#viewer .rows .row[data-e]")
+	g.snapAll("16e-report-ios-files", false, themes)
+	g.page("/submissions/"+id+"?file=3", "#viewer .rows .row[data-e]")
+	g.snapAll("16f-report-ios-files-nse", false, themes)
+	// on a phone the row of tabs scrolls sideways above the log
+	g.viewport(390, 844)
+	g.page("/submissions/"+id+"?file=3", "#viewer .rows .row[data-e]")
+	s.run(t, "scrolling to the log", chromedp.Evaluate(`document.querySelector("#tabs").scrollIntoView({ block: "start" })`, nil))
+	g.settle()
+	g.snapAll("16g-phone-report-ios-files", false, themes)
+}
+
 // galleryDir is where make gallery wants the pictures and in which themes;
 // a run without SIFT_E2E_GALLERY skips the photographing.
 func galleryDir(t *testing.T) (dir string, themes []string) {

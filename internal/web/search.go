@@ -186,7 +186,13 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	found, truncated, err := ix.ScanLines(logf, section, limit, scan)
+	// one log of several searches that log alone (13.2)
+	from, to, err := s.fileLines(r, sub.ID, q)
+	if err != nil {
+		s.apiFail(w, "Could not load the report's logs.", err)
+		return
+	}
+	found, truncated, err := ix.ScanLines(logf, section, from, to, limit, scan)
 	if err != nil {
 		s.apiFail(w, "Could not scan the log.", err)
 		return
@@ -195,6 +201,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 	// which matches the viewer's current filters would show; a hidden
 	// shape counts among them (11.4)
 	f := filterFromQuery(q, section)
+	f.FromLine, f.ToLine = from, to
 	if _, err := s.applyHide(r, sub, filepath.Dir(logf.Name()), ix, readHideKeys(q), &f); err != nil {
 		s.apiFail(w, "Could not read the shapes of the log's lines.", err)
 		return
