@@ -1,0 +1,43 @@
+{{define "head"}}<script type="module" src="/static/js/mappings.js"></script>{{end}}
+{{define "content"}}
+<div class="title-row">
+  <div class="title-text"><h1>Mappings</h1><p class="subtitle">Read obfuscated Android logs with the names in the source: upload the mapping.txt each release build wrote.</p></div>
+</div>
+<details class="intro" data-intro="mappings"><summary><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How mappings work</summary>
+  <ul class="intro-list">
+    <li>A release build renames its classes and methods to a letter or two, so its log reads <code>g7: …</code> and <code>at x3.g7.u(SourceFile:3)</code>. The build's <strong>mapping.txt</strong> (R8 or ProGuard, under <code>app/build/outputs/mapping/</code>) says what each was called in the source.</li>
+    <li>Upload it for the <strong>app version</strong> its logs carry, the version every LOGGER line starts with. Sift lists the versions your reports carry and picks one with no mapping yet; a version in the file's name is picked for you.</li>
+    <li>Every report with lines of that version is translated at once, and every report uploaded later as it arrives: stack frames, class names in messages, tags and the prefix sections. A log that spans an update reads each version's lines with that version's mapping.</li>
+    <li>The log itself is never changed. In a report, <strong>Names</strong> switches between the source's names and the letters the log wrote; filters keep working on the letters. A new mapping for a version replaces the old one, and deleting it puts the logs back as written.</li>
+  </ul>
+</details>
+
+{{with .Notice}}<div class="notice notice-{{.Kind}}" role="{{if eq .Kind "error"}}alert{{else}}status{{end}}">{{.Text}}</div>{{end}}
+
+{{if .CanUpload}}
+<section class="panel mapping-upload" aria-labelledby="mapping-upload-title">
+  <h2 id="mapping-upload-title">Upload a mapping</h2>
+  <form class="mapping-form" method="post" action="/mappings" enctype="multipart/form-data" data-mapping-form data-versions="{{range $i, $v := .Unmapped}}{{if $i}},{{end}}{{$v.Version}}{{end}}">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="field">
+      <label for="mapping-version">App version</label>
+      <input class="input mono" id="mapping-version" name="version" value="{{.Suggest}}" list="mapping-versions" maxlength="64" autocomplete="off" spellcheck="false" placeholder="5.24.7.40" required>
+      <datalist id="mapping-versions">{{range .Table.Rows}}<option value="{{.Version}}">{{if .Mapping}}has a mapping{{else}}{{.Reports}} {{if eq .Reports 1}}report{{else}}reports{{end}}, no mapping{{end}}</option>{{end}}</datalist>
+      {{if .Unmapped}}<div class="mapping-unmapped" role="group" aria-label="Versions with no mapping">
+        <span class="hint">No mapping yet:</span>
+        {{range .Unmapped}}<button class="chip" type="button" data-pick-version="{{.Version}}" aria-pressed="{{if eq .Version $.Suggest}}true{{else}}false{{end}}" title="{{.Reports}} {{if eq .Reports 1}}report carries{{else}}reports carry{{end}} {{.Version}}">{{.Version}} <span class="count">{{.Reports}}</span></button>{{end}}
+      </div>{{else}}<span class="hint">Every version your reports carry has a mapping. Type a version to upload one ahead of its reports.</span>{{end}}
+    </div>
+    <div class="field">
+      <label for="mapping-file">Mapping file</label>
+      <input class="input" id="mapping-file" type="file" name="mapping" accept=".txt,.gz,.zip,text/plain,application/gzip,application/zip" required>
+      <span class="hint">mapping.txt as the build wrote it, gzipped, or zipped · up to 1 GB</span>
+    </div>
+    <div class="mapping-actions"><button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg>Upload mapping</button></div>
+  </form>
+</section>
+{{end}}
+
+<h2 class="spaced">Versions</h2>
+{{template "mappings-table" .Table}}
+{{end}}

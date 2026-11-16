@@ -1,0 +1,26 @@
+# compiler: R8
+# compiler_version: 8.3.37
+# min_api: 21
+# pg_map_id: 0000000
+# Synthetic: written for Sift's tests to match the obfuscated names in
+# debuglog-mock-5.24.7.40.txt's 5.24.7.37 lines. Not a real build's mapping.
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+org.thoughtcrime.securesms.jobs.UpdateApkJob -> x3.g7:
+# {"id":"sourceFile","fileName":"UpdateApkJob.java"}
+    1:1:void <init>():40:40 -> <init>
+    2:5:void onRun():112:115 -> u
+org.thoughtcrime.securesms.jobs.BaseJob -> x3.p:
+# {"id":"sourceFile","fileName":"BaseJob.java"}
+    1:2:void <init>():30:31 -> <init>
+    3:3:void logFailure():95:95 -> m
+    3:3:void run():61 -> m
+org.thoughtcrime.securesms.jobs.RetrieveProfileAvatarJob -> x3.o5:
+    10:14:void onRun():88:92 -> u
+org.signal.core.util.SqlUtil -> y.p:
+    1:1:void query():5:5 -> a
+org.thoughtcrime.securesms.jobmanager.JobController -> x3.h0:
+    void submit() -> a
+org.thoughtcrime.securesms.jobs.MultiDeviceProfileContentUpdateJob -> x3.c5:
+    void onRun() -> a
+org.thoughtcrime.securesms.notifications.NotificationChannels -> x3.b0:
+    void ensureCustomChannelConsistency() -> a

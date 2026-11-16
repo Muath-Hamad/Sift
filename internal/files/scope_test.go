@@ -61,7 +61,7 @@ func TestALineScopeIsItsOwnStream(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer f.Close()
-		m, truncated, err := ix.ScanLines(f, parse.SectionLogger, from, to, 100000, func([]byte) bool { return true })
+		m, truncated, err := ix.ScanLines(f, parse.SectionLogger, from, to, 100000, func(int, []byte) bool { return true })
 		if err != nil || truncated {
 			t.Fatalf("scan %d–%d: %v, truncated %v", from, to, err, truncated)
 		}

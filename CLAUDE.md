@@ -16,7 +16,7 @@ The board's **Human Needed** column is where an issue goes the moment it needs a
 - Do not start an issue whose blocker is not Done, and do not start one nobody assigned to you.
 - The Android oracle is `testdata/android/debuglog-mock-5.24.7.40.txt`. If parser output for it changes, a test changes deliberately with it.
 - Never infer the iOS grammar from the Android one. There is no iOS parser until `docs/reference/ios-debuglog-anatomy.md` and real sample logs exist.
-- Dependency direction: `web → {ingest, analyze} → parse`. `parse` imports nothing else in `internal/`. `ingest`, `analyze`, `web` may import `store` and `files`.
+- Dependency direction: `web → {ingest, analyze} → parse`. `parse` imports nothing else in `internal/`; nor does `retrace`, which only `ingest` imports. `ingest`, `analyze`, `web` may import `store` and `files`.
 - Stop and ask on: a new dependency, diverging from a settled §, scope the docs do not name, anything about the zip layout or the iOS format.
 - Every write under `DATA_DIR` is atomic. Migrations are append-only. Raw logs are never mutated. Errors reach the admin as sentences.
 

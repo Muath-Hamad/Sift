@@ -7,13 +7,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Dir is the DATA_DIR layout from docs/03-system-architecture.md §4:
 //
 //	$DATA_DIR/app.db
 //	$DATA_DIR/tmp/               upload staging, cleared at startup
-//	$DATA_DIR/files/<ulid>/      original.*, log.txt, message.txt, log.idx
+//	$DATA_DIR/files/<ulid>/      original.*, log.txt, message.txt, log.idx, retrace.idx
+//	$DATA_DIR/mappings/<sha256>.txt  an Android build's mapping.txt (task 13.1)
 type Dir struct {
 	Root string
 }
@@ -21,7 +23,7 @@ type Dir struct {
 // New ensures the layout exists under root.
 func New(root string) (*Dir, error) {
 	d := &Dir{Root: root}
-	for _, p := range []string{root, d.FilesDir(), d.TmpDir()} {
+	for _, p := range []string{root, d.FilesDir(), d.TmpDir(), d.MappingsDir()} {
 		if err := os.MkdirAll(p, 0o750); err != nil {
 			return nil, fmt.Errorf("SIFT_DATA_DIR %s cannot be created: %v", p, err)
 		}
@@ -38,7 +40,7 @@ func New(root string) (*Dir, error) {
 // compose restarts the container forever. The error is one sentence that
 // names the path and the fix.
 func (d *Dir) CheckWritable() error {
-	for _, dir := range []string{d.Root, d.FilesDir(), d.TmpDir()} {
+	for _, dir := range []string{d.Root, d.FilesDir(), d.TmpDir(), d.MappingsDir()} {
 		f, err := os.CreateTemp(dir, ".write-check-*")
 		if err != nil {
 			return notWritable(dir, "directory")
@@ -77,6 +79,19 @@ func (d *Dir) FilesDir() string { return filepath.Join(d.Root, "files") }
 
 // TmpDir is upload staging.
 func (d *Dir) TmpDir() string { return filepath.Join(d.Root, "tmp") }
+
+// MappingsDir holds the uploaded mapping files (task 13.1).
+func (d *Dir) MappingsDir() string { return filepath.Join(d.Root, "mappings") }
+
+// MappingPath is where the mapping with this content hash is stored. The
+// name is the hash, never the version the admin typed, so no input
+// reaches a path.
+func (d *Dir) MappingPath(sha string) (string, error) {
+	if len(sha) != 64 || strings.Trim(sha, "0123456789abcdef") != "" {
+		return "", fmt.Errorf("mapping hash %q is not a lower-case SHA-256", sha)
+	}
+	return filepath.Join(d.MappingsDir(), sha+".txt"), nil
+}
 
 // SubmissionDir is the directory for one submission. The id must be a
 // ULID so a caller can never escape files/.

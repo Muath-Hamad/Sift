@@ -42,6 +42,9 @@ type Pipeline struct {
 	rescanQ    chan string
 	rescanMu   sync.Mutex
 	rescanning map[string]bool // queued or running a rescan
+	retraceQ   chan string
+	retraceMu  sync.Mutex
+	retracing  map[string]bool // queued or running a retrace (task 13.1)
 	wg         sync.WaitGroup
 	stop       context.CancelFunc
 	// Hooks for tests: called after a job finishes, with its id and status.
@@ -53,7 +56,8 @@ func New(db *store.DB, dir *files.Dir, reg *parse.Registry, workers int, maxUplo
 	if workers < 1 {
 		workers = 1
 	}
-	return &Pipeline{DB: db, Files: dir, Registry: reg, Limits: lim, MaxUpload: maxUpload, Workers: workers, wake: make(chan string, 1024), rescanQ: make(chan string, 4096), rescanning: map[string]bool{}}
+	return &Pipeline{DB: db, Files: dir, Registry: reg, Limits: lim, MaxUpload: maxUpload, Workers: workers, wake: make(chan string, 1024), rescanQ: make(chan string, 4096), rescanning: map[string]bool{},
+		retraceQ: make(chan string, 4096), retracing: map[string]bool{}}
 }
 
 // Start requeues anything left mid-parse by a previous process, then runs
@@ -104,6 +108,11 @@ func (p *Pipeline) Start(ctx context.Context) error {
 	}()
 
 	p.Wake()
+	// a report parsed, or a mapping changed, while the process was down
+	// or before a retrace finished: the reconcile finds and queues it
+	if n := p.ReconcileRetraces(ctx); n > 0 {
+		slog.Info("queued reports to retrace with their mappings", "count", n)
+	}
 	return nil
 }
 
@@ -455,6 +464,8 @@ func (p *Pipeline) worker(ctx context.Context, n int) {
 			return
 		case id := <-p.rescanQ:
 			p.doRescan(ctx, id)
+		case id := <-p.retraceQ:
+			p.doRetrace(ctx, id)
 		case id := <-p.wake:
 			if id != "" {
 				p.tryProcess(ctx, id)
@@ -509,6 +520,10 @@ func (p *Pipeline) tryProcess(ctx context.Context, id string) bool {
 		if serr := p.DB.SetParseStatus(context.WithoutCancel(ctx), id, "failed", err.Error()); serr != nil {
 			slog.Error("record failure", "id", id, "err", serr)
 		}
+	}
+	if status == "ready" {
+		// a version of its lines may have a mapping (task 13.1)
+		p.reconcileOne(ctx, id)
 	}
 	if p.onDone != nil {
 		p.onDone(id, status)
@@ -730,11 +745,11 @@ func (p *Pipeline) doRescan(ctx context.Context, id string) {
 
 // Status is the queue snapshot behind the /jobs fragment.
 type Status struct {
-	Queued, Parsing, Rescanning int
+	Queued, Parsing, Rescanning, Retracing int
 }
 
 // Busy is whether anything is still waiting or running.
-func (s Status) Busy() bool { return s.Queued+s.Parsing+s.Rescanning > 0 }
+func (s Status) Busy() bool { return s.Queued+s.Parsing+s.Rescanning+s.Retracing > 0 }
 
 // Status counts queued and parsing submissions from the database and
 // rescans from memory.
@@ -746,7 +761,10 @@ func (p *Pipeline) Status(ctx context.Context) (Status, error) {
 	p.rescanMu.Lock()
 	n := len(p.rescanning)
 	p.rescanMu.Unlock()
-	return Status{Queued: q, Parsing: parsing, Rescanning: n}, nil
+	p.retraceMu.Lock()
+	rt := len(p.retracing)
+	p.retraceMu.Unlock()
+	return Status{Queued: q, Parsing: parsing, Rescanning: n, Retracing: rt}, nil
 }
 
 // hashMember reads one member to the end for its content hash and size.

@@ -40,6 +40,8 @@
       {{/* 10.5: a log whose lines carry more than one version spans an update;
            each later version links to the first line it wrote */}}
       {{if gt (len $s.Versions) 1}}<div class="spans-update"><span class="k">Spans an update</span><span class="v mono">{{range $i, $v := $s.Versions}}{{if $i}} → <a href="/submissions/{{$s.ID}}?line={{$v.Line}}" title="Line {{n $v.Line}} is the first {{$v.Version}} wrote">{{$v.Version}}</a>{{else}}{{$v.Version}}{{end}}{{end}}</span></div>{{end}}
+      {{/* 13.1: the names the build's mapping gives the log's classes */}}
+      {{if .Retrace}}<div class="names-fact"><span class="k">Names</span><span class="v">{{if eq .Retrace.State "done"}}<a href="/mappings" title="Lines, tags and sections read with the source's names; {{n .Retrace.Lines}} {{if eq .Retrace.Lines 1}}line{{else}}lines{{end}} changed">from the mapping for {{range $i, $v := .MappedVersions}}{{if $i}}, {{end}}{{$v}}{{end}}</a>{{else}}<a class="names-failed" href="/mappings" title="{{.Retrace.Error}}">mapping could not be applied</a>{{end}}</span></div>{{else if .Retracing}}<div class="names-fact"><span class="k">Names</span><span class="v"><i class="spinner"></i> translating with the mapping…</span></div>{{end}}
       {{range $s.Flags}}<div><span class="badge badge-count" title="{{.}}">{{flag .}}</span></div>{{end}}
       {{end}}
     </div>
@@ -92,6 +94,7 @@
       <span class="matches" id="search-matches" hidden></span>
       <span class="grow"></span>
       <span class="count" id="entry-count"></span>
+      {{if .Mapped}}<button class="btn btn-sm" type="button" aria-pressed="true" title="Show the names in the build's mapping, or as the log wrote them (n)" data-names-toggle><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Names</button>{{end}}
       <button class="btn btn-sm" type="button" aria-pressed="false" title="Wrap long lines (w)" data-wrap><svg class="icon" aria-hidden="true"><use href="#i-wrap"/></svg>Wrap</button>
       <button class="btn btn-sm" type="button" aria-pressed="true" data-events-toggle><svg class="icon"><use href="#i-panel"/></svg>Events</button>
     </div>

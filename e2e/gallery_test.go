@@ -275,6 +275,35 @@ func TestGalleryDeviceWarnings(t *testing.T) {
 	g.snapAll("16d-report-android-device-warnings", false, themes)
 }
 
+// TestGalleryMappings photographs the Mappings tab (13.1) before and after
+// a mapping, and a report read with it, on a server of its own so the main
+// gallery's lists keep their seven reports.
+func TestGalleryMappings(t *testing.T) {
+	dir, themes := galleryDir(t)
+	s := newSession(t)
+	g := &gallery{t: t, s: s, dir: dir}
+	g.viewport(1440, 900)
+	id := s.readyMock(t)
+	g.page("/mappings", "[data-mapping-form]")
+	g.snapAll("28-mappings-offered", true, themes)
+
+	file, err := filepath.Abs("../testdata/android/synthetic/mapping-5.24.7.37.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.run(t, "choosing the mapping", chromedp.SetUploadFiles("#mapping-file", []string{file}, chromedp.ByQuery))
+	s.waitText(t, "the version from the name", `document.querySelector("#mapping-version").value`, "5.24.7.37")
+	s.run(t, "uploading", chromedp.Evaluate(`document.querySelector("[data-mapping-form]").requestSubmit()`, nil))
+	s.waitFor(t, "the stored notice", `document.body.innerText.includes("The mapping for 5.24.7.37 is stored.")`)
+	for !s.truth(t, `!!document.querySelector('tr[data-version="5.24.7.37"] .mapping-done')`) {
+		g.page("/mappings?uploaded=5.24.7.37", "#mappings-table")
+	}
+	g.snapAll("29-mappings-stored", true, themes)
+
+	g.page("/submissions/"+id+"?line=842", `#viewer .rows .row[data-n="842"]`)
+	g.snapAll("30-report-read-with-the-mapping", false, themes)
+}
+
 // TestGalleryImport photographs the admin's import from MinIO (11.14): a
 // run that fetched the mock, and the README's mc command on a machine
 // without mc, which is the sentence an owner without mc meets first.

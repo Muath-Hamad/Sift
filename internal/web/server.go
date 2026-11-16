@@ -127,6 +127,17 @@ func New(deps Deps) (*Server, error) {
 		s.mux.Handle("POST /rebuild-indexes", deps.Auth(auth.CSRF(http.HandlerFunc(s.rebuildIndexes))))
 	}
 
+	// mapping files (13.1): the admin's alone, as Settings is
+	if deps.DB != nil {
+		s.mux.Handle("GET /mappings", deps.Auth(http.HandlerFunc(s.mappings)))
+		s.mux.Handle("GET /mappings/table", deps.Auth(http.HandlerFunc(s.mappingsTable)))
+		if deps.Pipeline != nil {
+			// the upload checks its token itself: it is a multipart part
+			s.mux.Handle("POST /mappings", deps.Auth(http.HandlerFunc(s.mappingUpload)))
+			s.mux.Handle("POST /mappings/delete", deps.Auth(auth.CSRF(http.HandlerFunc(s.mappingDelete))))
+		}
+	}
+
 	// rules page (5.5). §10's CRUD; built-ins refuse PUT and DELETE.
 	s.mux.Handle("GET /rules", deps.Auth(http.HandlerFunc(s.rulesPage)))
 	if deps.DB != nil {
@@ -318,6 +329,7 @@ var pageTitles = map[string]string{
 	"analysis":    "Analysis",
 	"rules":       "Rules",
 	"settings":    "Settings",
+	"mappings":    "Mappings",
 	"submission":  "Submission",
 	"signature":   "Signature",
 	"error":       "Not found", // a whole page carrying one sentence: an unknown address or id (task 8.22)

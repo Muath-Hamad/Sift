@@ -173,6 +173,18 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer logf.Close()
+	// with a mapping, a line matches on the names it reads with or on the
+	// ones it was written with (task 13.1)
+	scan := func(_ int, line []byte) bool { return match(line) }
+	if rt := s.openRetrace(sub.ID, filepath.Dir(logf.Name()), q.Get("names")); rt != nil {
+		defer rt.Close()
+		scan = func(n int, line []byte) bool {
+			if t, ok, _ := rt.Line(n); ok && match([]byte(t)) {
+				return true
+			}
+			return match(line)
+		}
+	}
 
 	// one log of several searches that log alone (13.2)
 	from, to, err := s.fileLines(r, sub.ID, q)
@@ -180,7 +192,7 @@ func (s *Server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		s.apiFail(w, "Could not load the report's logs.", err)
 		return
 	}
-	found, truncated, err := ix.ScanLines(logf, section, from, to, limit, match)
+	found, truncated, err := ix.ScanLines(logf, section, from, to, limit, scan)
 	if err != nil {
 		s.apiFail(w, "Could not scan the log.", err)
 		return
@@ -250,6 +262,10 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 		s.apiFail(w, "Could not scan the log.", err)
 		return
 	}
+	rt := s.openRetrace(sub.ID, filepath.Dir(logf.Name()), q.Get("names"))
+	if rt != nil {
+		defer rt.Close()
+	}
 	split := s.deps.Pipeline.Registry.Split(parse.Platform(sub.Platform))
 	spans := make([]lineSpan, 0, len(found))
 	for _, m := range found {
@@ -258,14 +274,14 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 	events := s.gutterFor(r, sub.ID, int(section), spans)
 	lines := make([]lineItem, 0, len(found))
 	for _, m := range found {
-		it, err := s.lineItemAt(ix, logf, split, events, m.N)
+		it, err := s.lineItemAt(ix, logf, rt, split, events, m.N)
 		if err != nil {
 			s.apiFail(w, "Could not read the log.", err)
 			return
 		}
 		lines = append(lines, it)
 	}
-	s.nameTags(r, sub.ID, lines)
+	s.nameTags(r, sub.ID, ix, lines, rt, sub.AppVersion)
 
 	type jobJSON struct {
 		JobID       string `json:"job_id"`
@@ -313,7 +329,7 @@ func (s *Server) apiRelated(w http.ResponseWriter, r *http.Request) {
 }
 
 // lineItemAt renders one physical line as an item.
-func (s *Server) lineItemAt(ix *files.Index, logf *os.File, split func(parse.Section, string) parse.LineParts, events lineEvents, n int) (lineItem, error) {
+func (s *Server) lineItemAt(ix *files.Index, logf *os.File, rt *files.Retrace, split func(parse.Section, string) parse.LineParts, events lineEvents, n int) (lineItem, error) {
 	i, ok := ix.EntryAt(n)
 	if !ok {
 		return lineItem{}, errors.New("line is not in the index")
@@ -325,6 +341,9 @@ func (s *Server) lineItemAt(ix *files.Index, logf *os.File, split func(parse.Sec
 	}
 	raws, err := files.ReadLines(logf, []files.LineRec{lr})
 	if err != nil {
+		return lineItem{}, err
+	}
+	if err := retraced(rt, n, raws); err != nil {
 		return lineItem{}, err
 	}
 	parts := split(parse.Section(rec.Section), raws[0])

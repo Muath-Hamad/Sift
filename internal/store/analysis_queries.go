@@ -301,12 +301,13 @@ func (d *DB) SignatureStatFor(ctx context.Context, id int64, f AnalysisFilter) (
 	return &one[0], nil
 }
 
-// hasTagNames reports whether any report has learned a tag name, so the
-// lookups below cost nothing on a database without them (every iOS one,
-// and every Android one from a build that keeps its class names).
+// hasTagNames reports whether any report has a tag name, learned or from
+// a mapping (tag_names_all, task 13.1), so the lookups below cost nothing
+// on a database without them (every iOS one, and every Android one from a
+// build that keeps its class names).
 func (d *DB) hasTagNames(ctx context.Context) (bool, error) {
 	var n int
-	err := d.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tag_names)`).Scan(&n)
+	err := d.r.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tag_names_all)`).Scan(&n)
 	return n == 1, err
 }
 
@@ -335,7 +336,7 @@ func (d *DB) fillTagNames(ctx context.Context, stats []SignatureStat, f Analysis
 		FROM signature_occurrences o
 		JOIN signatures g ON g.id = o.signature_id
 		JOIN submissions s ON s.id = o.submission_id
-		LEFT JOIN tag_names tn ON tn.submission_id = o.submission_id AND tn.tag = g.tag
+		LEFT JOIN tag_names_all tn ON tn.submission_id = o.submission_id AND tn.tag = g.tag
 		WHERE o.signature_id IN (`+placeholders(len(ids))+`)`+subPred+`
 		GROUP BY o.signature_id
 		HAVING COUNT(tn.name) = COUNT(*) AND COUNT(DISTINCT tn.name) = 1`, append(ids, subArgs...)...)
@@ -372,7 +373,7 @@ func (d *DB) fillTagStatNames(ctx context.Context, tags []TagStat, f AnalysisFil
 	}
 	// what the reports under the filter learned, per tag, when they agree
 	rows, err := d.r.QueryContext(ctx, `SELECT tn.tag, COUNT(*), MIN(tn.name)
-		FROM tag_names tn JOIN submissions s ON s.id = tn.submission_id
+		FROM tag_names_all tn JOIN submissions s ON s.id = tn.submission_id
 		WHERE tn.tag IN (`+placeholders(len(args))+`)`+subPred+`
 		GROUP BY tn.tag HAVING COUNT(DISTINCT tn.name) = 1`, append(args, subArgs...)...)
 	if err != nil {

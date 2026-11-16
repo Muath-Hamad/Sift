@@ -29,6 +29,7 @@ var funcs = template.FuncMap{
 	"spanshort": fmtSpanShort,
 	"skips":     splitSkips,
 	"flag":      flagText,
+	"bytes":     fmtBytes, // a mapping's size (13.1)
 }
 
 // flagText words a report flag for the header badge (task 9.10, N20):

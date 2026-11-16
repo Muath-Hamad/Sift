@@ -24,6 +24,7 @@ internal/ingest 81
 internal/parse 90
 internal/parse/android 89
 internal/parse/ios 92
+internal/retrace 97
 internal/store 82
 internal/web 83
 total 84

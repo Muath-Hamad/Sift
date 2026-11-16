@@ -452,10 +452,11 @@ func clearAnalysis(ctx context.Context, tx *sql.Tx, id string) error {
 	return nil
 }
 
-// TagNamesFor is what a submission's stack frames name its short tags
-// (task 10.3), tag → name; nil when they name none.
+// TagNamesFor is what a submission's short tags stand for, tag → name:
+// the name a mapping gives it (task 13.1), else the one its stack frames
+// taught the analysis (task 10.3); nil when nothing names any.
 func (d *DB) TagNamesFor(ctx context.Context, id string) (map[string]string, error) {
-	rows, err := d.r.QueryContext(ctx, `SELECT tag, name FROM tag_names WHERE submission_id = ?`, id)
+	rows, err := d.r.QueryContext(ctx, `SELECT tag, name FROM tag_names_all WHERE submission_id = ?`, id)
 	if err != nil {
 		return nil, err
 	}

@@ -692,6 +692,9 @@ export class Viewer {
     this.state.caseSensitive = p.get("case") === "1";
     this.state.wrap = p.get("wrap") === "1";
     this.state.events = p.get("events") !== "0";
+    // with a mapping (13.1) the lines read with the source's names unless
+    // the address asks for them as the log wrote them
+    this.state.raw = p.get("names") === "raw";
     // ?line=N opens the viewer on one line — "Open at line N" from the
     // signature page (6.2). It is consumed once, not filter state, so it
     // stays off this.state and out of writeURL.
@@ -716,6 +719,7 @@ export class Viewer {
     set("regex", this.state.regex ? "1" : "0", "0");
     set("case", this.state.caseSensitive ? "1" : "0", "0");
     set("wrap", this.state.wrap ? "1" : "0", "0");
+    set("names", this.state.raw ? "raw" : "", "");
     // a phone closes the panel for room, not as a choice to share
     if (!this.narrow) set("events", this.state.events ? "1" : "0", "1");
     history.replaceState(null, "", url);
@@ -732,6 +736,7 @@ export class Viewer {
     t.querySelector("[data-search-regex]")?.setAttribute("aria-pressed", String(this.state.regex));
     t.querySelector("[data-search-case]")?.setAttribute("aria-pressed", String(this.state.caseSensitive));
     t.querySelector("[data-wrap]")?.setAttribute("aria-pressed", String(this.state.wrap));
+    t.querySelector("[data-names-toggle]")?.setAttribute("aria-pressed", String(!this.state.raw));
     t.querySelector("[data-events-toggle]")?.setAttribute("aria-pressed", String(this.state.events));
     const clear = t.querySelector("[data-search-clear]"); if (clear) clear.hidden = !this.state.q;
     if (this.state.q) this.runSearch();
@@ -749,6 +754,7 @@ export class Viewer {
       const uh = e.target.closest("[data-unhide]");
       if (uh) { this.unhide(uh.dataset.unhide); return; }
       if (e.target.closest("[data-wrap]")) { this.setWrap(!this.state.wrap); return; }
+      if (e.target.closest("[data-names-toggle]")) { this.setNames(this.state.raw); return; }
       if (e.target.closest("[data-events-toggle]")) { this.setEvents(!this.state.events); return; }
       if (e.target.closest("[data-facets-toggle]")) { this.setFacets(!this.facetsOn, true); return; }
       if (e.target.closest("[data-clear-filters]")) { this.clearFilters(); return; }
@@ -857,6 +863,17 @@ export class Viewer {
     this.writeURL();
   }
 
+  // setNames shows the lines with the names in the build's mapping, or as
+  // the log wrote them (13.1), keeping the reader's place.
+  setNames(mapped) {
+    if (!this.toolbar.querySelector("[data-names-toggle]")) return;
+    this.state.raw = !mapped;
+    this.toolbar.querySelector("[data-names-toggle]")?.setAttribute("aria-pressed", String(mapped));
+    this.writeURL();
+    this.reload(true);
+    if (this.state.q) this.runSearch();
+  }
+
   setEvents(on) {
     this.state.events = on;
     if (this.eventsPanel) this.eventsPanel.hidden = !on;
@@ -962,6 +979,7 @@ export class Viewer {
     if (this.state.xversions.size) p.set("xversions", [...this.state.xversions].join(","));
     if (this.state.thread) p.set("thread", this.state.thread);
     if (this.state.version) p.set("version", this.state.version);
+    if (this.state.raw) p.set("names", "raw");
     if (this.state.file) p.set("file", String(this.state.file));
     for (const k in extra) p.set(k, extra[k]);
     return p;
@@ -1235,10 +1253,18 @@ export class Viewer {
     const lc = "lvl-" + it.lvl;
     cell(el("span", "lvl " + lc, it.lvl));
     const tag = el("span", "tag " + lc);
-    this.highlightInto(tag, it.tag);
-    tag.title = "Filter by tag " + it.tag;
     tag.dataset.tag = it.tag;
-    if (it.tagName) {
+    if (it.tagMapped) {
+      // the class the build's mapping names (13.1) in place of the
+      // letters; the filter and a copy still go by the letters
+      tag.classList.add("tag-mapped");
+      this.highlightInto(tag, it.tagName);
+      tag.title = `${it.tagName}, the class tag ${it.tag} stands for in this build's mapping · Filter by tag ${it.tag}`;
+    } else {
+      this.highlightInto(tag, it.tag);
+      tag.title = "Filter by tag " + it.tag;
+    }
+    if (it.tagName && !it.tagMapped) {
       // the name this log's stack frames give an obfuscated tag (10.3):
       // beside it, never instead of it — the filter and a copy keep the tag
       tag.appendChild(el("span", "tag-name", ` (${it.tagName})`));
@@ -1386,6 +1412,7 @@ export class Viewer {
       else if (k === "/") { e.preventDefault(); this.toolbar.querySelector("#search-input")?.focus(); }
       else if (k === "Escape") { this.closeRelated(); this.selected.clear(); this.render(); }
       else if (k === "w") { this.setWrap(!this.state.wrap); }
+      else if (k === "n") { this.setNames(this.state.raw); }
       else if (k === "h" && this.cursor >= 0) {
         e.preventDefault();
         const row = this.body.querySelector(".row.cursor");
@@ -1755,6 +1782,7 @@ export class Viewer {
     });
 
     const params = new URLSearchParams(token.startsWith("JOB::") ? { job: token } : { recipient: token.replace("RecipientId::", "") });
+    if (this.state.raw) params.set("names", "raw");
     try {
       const data = await this.fetchJSON("related", params);
       body.textContent = "";
@@ -1863,7 +1891,7 @@ export class Viewer {
     title.id = "kbd-overlay-title";
     panel.appendChild(title);
     const list = el("div", "kbd-list");
-    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["← / →", "Move between ids on the cursor row; Enter opens one"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ["h", "Hide lines like the cursor row, or its tag"], ["Ctrl+C", "Copy selected raw lines, or the selected text"], [/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K", "Search or jump to a report, a signature or a page"], ["?", "This overlay"]];
+    const rows = [["j / k", "Move the cursor row"], ["] / [", "Next / previous event"], ["Enter", "Expand or fold a stack"], ["← / →", "Move between ids on the cursor row; Enter opens one"], ["/", "Search in log"], ["Enter / Shift+Enter", "Next / previous match"], ["Esc", "Clear selection, close drawer"], ["1 – 5", "Toggle V D I W E"], ["w", "Wrap long lines"], ...(this.toolbar.querySelector("[data-names-toggle]") ? [["n", "Names from the build's mapping, or as the log wrote them"]] : []), ["h", "Hide lines like the cursor row, or its tag"], ["Ctrl+C", "Copy selected raw lines, or the selected text"], [/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K", "Search or jump to a report, a signature or a page"], ["?", "This overlay"]];
     for (const [k, d] of rows) { list.appendChild(el("kbd", "kbd", k)); list.appendChild(el("span", "", d)); }
     panel.appendChild(list);
     const close = el("button", "btn btn-sm", "Close"); close.type = "button";

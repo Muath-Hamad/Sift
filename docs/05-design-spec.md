@@ -182,7 +182,7 @@ Weights: 400 and 600 only. Headings are 600 at `--t-lg`/`--t-xl`; never larger.
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
-│ Sift   Submissions   Analysis   Rules   Settings          Log out  │ ← nav, 44px, --bg-1, hairline bottom
+│ Sift   Submissions   Analysis   Rules   Settings   Mappings    Log out  │ ← nav, 44px, --bg-1, hairline bottom
 ├────────────────────────────────────────────────────────────────────┤
 │                                                                    │
 │  page content, full width, padding --s-4                           │
@@ -391,6 +391,12 @@ Rule editor is an inline form row (not a modal) under the table: name, kind, sco
 ### 7.7 Settings (`settings.html`)
 
 Two-column key/value table of effective configuration (password shown as `••••`), storage usage (database, files, submissions, signatures, events), version and build. Buttons: "Rescan all", "Rebuild missing indexes". No forms — config is environment-only and the page says so in one sentence.
+
+### 7.8 Mappings (`mappings.html`, task 13.1)
+
+The admin's tab after Settings, icon `i-map`. A `.panel` "Upload a mapping" (max 760px) holds a two-column form: *App version* (a mono `.input` with a datalist of every version, prefilled with the newest that has no mapping, and a row of mono `.chip` buttons, one per version without a mapping with its report count; the chosen one is `aria-pressed`) and *Mapping file* (a file input, hint "mapping.txt as the build wrote it, gzipped, or zipped · up to 1 GB"), then *Upload mapping* (`.btn-primary`). Below, *Versions*: a `.table` in a `.table-wrap` — Version, Reports, Mapping (file name in mono, then dim "· classes · size · compiler · time by name", or a "no mapping" badge), Translated ("✓ n of m" in `--ok`, a spinner while pending, "· k failed" in `--danger` with the sentence under it), and actions shown always (as on Rules): *Upload for v* or a *Delete* disclosure that asks once. The table polls `GET /mappings/table` every 2 s while a retrace runs. One column at phone width.
+
+The report page: the header's facts gain *Names · from the mapping for v* (a link to Mappings), and the viewer toolbar *Names* (`i-map`, `aria-pressed`) before *Wrap*, only when the report has a mapping. A mapped tag cell reads the class's simple name; its title says which letters it stands for.
 
 ---
 
