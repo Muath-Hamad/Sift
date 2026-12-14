@@ -705,7 +705,7 @@ The owner's request (2026-12-14), once 13.4 was pushed: "Merge and bump minor ve
 
 The owner's request (2026-12-14), after upgrading a deployment to 1.3.0: "the mc command is not in the image so it fails to fetch from minio it needs to be embedded in the image". Told that MinIO archived `mc` and that it takes the image past 20 MB, the owner chose to build it into the default image.
 
-- [x] The Dockerfile's build stage builds `mc` at a pinned `MC_VERSION`, the pseudo-version of RELEASE.2025-08-13T08-35-41Z, in a layer before Sift's source. The final stage copies it to `/usr/bin/mc` and stays distroless and nonroot.
+- [x] The Dockerfile's build stage builds `mc` at a pinned `MC_VERSION`, the pseudo-version of RELEASE.2025-08-13T08-35-41Z, in a layer before Sift's source. It is built inside its own module, where its go.sum vouches for its dependencies, so the build makes one sum.golang.org lookup instead of about 150. A `go install` build failed on the owner's machine when one of those lookups dropped. The final stage copies it to `/usr/bin/mc` and stays distroless and nonroot.
 - [x] The README says the image carries `mc` and that upgrading means `make image`. It explains how to build `mc` to run Sift directly, and its TLS-proxy recipe builds and copies `mc` too. The budget, PERF.md (49,573,110 B), DEPENDENCIES and DECISIONS say so.
 - [x] Tests: `TestTheImageCarriesMC` checks the pin, the build before the source, the final stage's copy, and that the README builds the same version. By hand: the Dockerfile's command builds `mc` in `golang:1.27-alpine`, `mc --version` runs in the image as nonroot, and an import from Sift in the container reaches `mc`, whose own error shows in the panel.
 

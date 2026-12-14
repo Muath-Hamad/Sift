@@ -15,8 +15,14 @@ WORKDIR /src
 # its last release, RELEASE.2025-08-13T08-35-41Z: the checksum database
 # fixes it for good, where the tag needs the proxy to still look it up. This
 # layer comes before Sift's source, so a change to Sift does not rebuild it.
+# It is built inside its own module, not with `go install mc@version`: there
+# its go.sum vouches for its ~150 dependencies, and only mc itself is looked
+# up in sum.golang.org. `go install` looks up every one, and a single dropped
+# lookup failed an owner's build (stream error, INTERNAL_ERROR).
 ARG MC_VERSION=v0.0.0-20250813083541-7394ce0dd2a8
-RUN CGO_ENABLED=0 GOBIN=/out go install -trimpath -ldflags="-s -w" github.com/minio/mc@${MC_VERSION}
+RUN go mod download github.com/minio/mc@${MC_VERSION} \
+ && cd "$(go env GOMODCACHE)/github.com/minio/mc@${MC_VERSION}" \
+ && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mc .
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
