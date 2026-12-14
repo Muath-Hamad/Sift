@@ -12,7 +12,7 @@ The full design is in `03-system-architecture.md`. The ordered build plan is in 
 
 These are product requirements, not preferences.
 
-1. **Footprint.** Target ≤ 30 MB idle RSS and ≤ 20 MB container image. Every dependency must justify itself. If a feature cannot be built within these limits, flag it rather than blow the budget.
+1. **Footprint.** Target ≤ 30 MB idle RSS and ≤ 20 MB container image for Sift itself; the image also carries the pinned `mc` for Import from MinIO (about 31 MB, task 13.6), so it measures about 50 MB. Every dependency must justify itself. If a feature cannot be built within these limits, flag it rather than blow the budget.
 2. **Single static binary.** Go, `CGO_ENABLED=0`. Static assets are embedded with `embed`. The container is `FROM scratch` or `gcr.io/distroless/static`. No shell in the final image.
 3. **No build step for the frontend.** htmx + hand-written vanilla JS + hand-written CSS. No npm, no bundler, no TypeScript, no framework. htmx is vendored as a single file in the repo.
 4. **Offline.** The service must work with no network access. No CDN links, no font services, no external API calls, no telemetry. Fonts are system fonts. One exception, accepted by the owner and the repository's owner on 2026-10-02 (task 11.14): the admin's **Import from MinIO** runs the command in `SIFT_MINIO_COMMAND`, which may reach the network. Sift's own code still dials nothing, the command runs only when the admin presses Import, and with the variable unset nothing leaves the machine. `os/exec` lives in `internal/ingest/import.go` alone (`TestOnlyTheImportStartsPrograms`).

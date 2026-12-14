@@ -12,4 +12,6 @@ Every module outside the standard library, with one line saying why it earns its
 
 Vendored, not a module: `htmx.min.js` **2.0.10** (51 KB) in `internal/web/static/`, added in 0.4 from the npm dist build. Update by replacing the file and this line.
 
+Built into the image, not linked: `github.com/minio/mc` v0.0.0-20250813083541-7394ce0dd2a8 (RELEASE.2025-08-13T08-35-41Z), added in 13.6. The Dockerfile's build stage builds it, and the final stage copies it to `/usr/bin/mc`, because the usual `SIFT_MINIO_COMMAND` runs it and Sift's image is where that command runs. It is 31.4 MB, so the image is about 50 MB against Sift's 20. MinIO archived `mc` in 2025: there are no downloads, no image and no security updates. Update it by changing `MC_VERSION`, here and in the README.
+
 The iOS track (tasks 2i.0a–2i.8, 5.3i, 5.2i) and the shared changes made for it (2.10, 4.5) added no module: the iOS parser, the joined-zip extractor and the normalizer tokens are standard library only. Checked 2026-09-08.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -258,5 +259,41 @@ func TestDockerfileExposesTheComposePort(t *testing.T) {
 	}
 	if !strings.Contains(string(b), "\nEXPOSE 8080") {
 		t.Error("the Dockerfile should EXPOSE 8080, the port compose maps to")
+	}
+}
+
+// TestTheImageCarriesMC pins 13.6 (SIF-150): Import from MinIO's usual
+// command runs mc, and Sift's image is where it runs, so the build stage
+// builds mc at a pinned version (MinIO archived it; there is no @latest
+// to trust) and the final stage puts it on PATH. The README's TLS-proxy
+// recipe, which replaces the build stage, carries it too.
+func TestTheImageCarriesMC(t *testing.T) {
+	b, err := os.ReadFile("../../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := strings.ReplaceAll(string(b), "\r\n", "\n")
+	if !regexp.MustCompile(`\nARG MC_VERSION=v\d+\.\d+\.\d+-\d{14}-[0-9a-f]{12}\n`).MatchString(d) {
+		t.Error("the Dockerfile should pin mc with ARG MC_VERSION=<pseudo-version>, the checksum database's fixed name for a commit")
+	}
+	if !strings.Contains(d, "go install -trimpath -ldflags=\"-s -w\" github.com/minio/mc@${MC_VERSION}") {
+		t.Error("the build stage should build mc at ${MC_VERSION}")
+	}
+	last := strings.LastIndex(d, "\nFROM ")
+	if last < 0 || !strings.Contains(d[last:], "\nCOPY --from=build /out/mc /usr/bin/mc\n") {
+		t.Error("the final stage should copy mc to /usr/bin/mc")
+	}
+	if mc, src := strings.Index(d, "minio/mc@"), strings.Index(d, "\nCOPY . ."); mc < 0 || src < mc {
+		t.Error("mc should be built before Sift's source is copied, so a change to Sift does not rebuild it")
+	}
+	readme, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "COPY mc /usr/bin/mc") {
+		t.Error("the README's TLS-proxy image should copy mc to /usr/bin/mc")
+	}
+	if ver := regexp.MustCompile(`MC_VERSION=(\S+)`).FindStringSubmatch(d); ver == nil || strings.Count(string(readme), "github.com/minio/mc@"+ver[1]) < 2 {
+		t.Errorf("the README's two mc builds should use the version the Dockerfile pins")
 	}
 }
