@@ -276,8 +276,16 @@ func TestTheImageCarriesMC(t *testing.T) {
 	if !regexp.MustCompile(`\nARG MC_VERSION=v\d+\.\d+\.\d+-\d{14}-[0-9a-f]{12}\n`).MatchString(d) {
 		t.Error("the Dockerfile should pin mc with ARG MC_VERSION=<pseudo-version>, the checksum database's fixed name for a commit")
 	}
-	if !strings.Contains(d, "go install -trimpath -ldflags=\"-s -w\" github.com/minio/mc@${MC_VERSION}") {
-		t.Error("the build stage should build mc at ${MC_VERSION}")
+	// Built in its own module, so its go.sum vouches for its dependencies and
+	// only mc itself is looked up in sum.golang.org; `go install mc@v` looks
+	// up every one, and one dropped lookup failed a build (SIF-150).
+	if !strings.Contains(d, "go mod download github.com/minio/mc@${MC_VERSION}") ||
+		!strings.Contains(d, `cd "$(go env GOMODCACHE)/github.com/minio/mc@${MC_VERSION}"`) ||
+		!strings.Contains(d, `go build -trimpath -ldflags="-s -w" -o /out/mc .`) {
+		t.Error("the build stage should download mc at ${MC_VERSION} and build it inside its own module, where its go.sum is used")
+	}
+	if regexp.MustCompile(`(?m)^(RUN|\s*&&).*go install`).MatchString(d) {
+		t.Error("the build stage should not `go install` mc: that checks every dependency against sum.golang.org, one request each")
 	}
 	last := strings.LastIndex(d, "\nFROM ")
 	if last < 0 || !strings.Contains(d[last:], "\nCOPY --from=build /out/mc /usr/bin/mc\n") {
