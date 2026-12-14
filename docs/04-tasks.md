@@ -694,6 +694,13 @@ The owner's request (2026-12-14), after an import from MinIO refused 253 files a
 - [x] The list's *Kind* select — *reports with logs* (the default), *messages only (N)*, *reports and messages* — with its chip, shown once such a report is on file; *new to you* and the timeline follow the default; an empty list of reports with logs points to the messages. A message row names its file and shows a *message only* badge. Its page shows the file, the platform and the message with a notice, and has no tabs, poll, Download or Rescan; Delete works. Upload rows say "Message only, no log — Open"; the import's summary counts them.
 - [x] Tests: `internal/ingest/message_test.go` (the fixtures `testdata/{android,ios}/message-only.zip` — the mocks' zips without their logs — zipped again, the refusals, the duplicate key, nothing claims or rescans it), `internal/store/messages_test.go` (the kinds, the filter count, *new to you*, the timeline), `internal/web/messages_test.go` (the receipt, JSON, the list, the chip, the empty state, the page, delete, the import summary), `e2e/messages_test.go` and the gallery's 31 and 32.
 
+### 13.5 Release 1.3.0 (SIF-149)
+
+The owner's request (2026-12-14), once 13.4 was pushed: "Merge and bump minor version".
+
+- [x] 13.4 merges into main in the same command as a green `make build && make test && make lint && make e2e`.
+- [x] An annotated tag `v1.3.0` on that merge, the owner as its tagger, its message *Sift 1.3.0* and what is new since v1.2.0: reports that hold only the tester's message (SIF-148). It is pushed to `origin`.
+
 ---
 
 ## Later (not in v1 — do not start)
