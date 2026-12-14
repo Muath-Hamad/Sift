@@ -27,7 +27,15 @@ type NewSubmission struct {
 	FeedbackReason string
 	Platform       string
 	Logs           []NewLog
+	// Status is the row's parse_status at insert: "" is queued, for a
+	// report with a log; StatusMessage is a report without one (task 13.4).
+	Status string
 }
+
+// StatusMessage is the parse_status of a report that holds the tester's
+// message and no log (task 13.4). Nothing parses, indexes or analyses it:
+// every one of those reads only 'queued' or 'ready' rows.
+const StatusMessage = "message"
 
 // NewLog is one log inside a received upload (2i.7): its member name, or
 // the upload's file name for a loose file; the hash and size of its
@@ -41,8 +49,8 @@ type NewLog struct {
 	DuplicateOf string // set when the member was skipped: the submission that holds it (2.10)
 }
 
-// InsertSubmission records a freshly received upload as queued, with the
-// logs it holds.
+// InsertSubmission records a freshly received upload as queued (or as
+// s.Status when set), with the logs it holds.
 func (d *DB) InsertSubmission(ctx context.Context, s NewSubmission) error {
 	tx, err := d.w.BeginTx(ctx, nil)
 	if err != nil {
@@ -51,8 +59,8 @@ func (d *DB) InsertSubmission(ctx context.Context, s NewSubmission) error {
 	defer tx.Rollback() //nolint:errcheck
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO submissions (id, uploaded_at, original_name, container_type, sha256, size_bytes, user_message, feedback_reason, platform, parse_status)
-		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, 'queued')`,
-		s.ID, s.UploadedAt, s.OriginalName, s.ContainerType, s.SHA256, s.SizeBytes, s.UserMessage, s.FeedbackReason, s.Platform); err != nil {
+		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, COALESCE(NULLIF(?, ''), 'queued'))`,
+		s.ID, s.UploadedAt, s.OriginalName, s.ContainerType, s.SHA256, s.SizeBytes, s.UserMessage, s.FeedbackReason, s.Platform, s.Status); err != nil {
 		return err
 	}
 	for i, l := range s.Logs {

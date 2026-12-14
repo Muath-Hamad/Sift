@@ -218,7 +218,7 @@ Class names are contractual.
 
 ### Badges `.badge`
 - `.badge-sev-critical|high|medium|low|clean`: 1 px border in the severity color, text in the severity color, transparent background, `--t-xs`, height 18 px. Never filled.
-- `.badge-status-queued|parsing|ready|failed`: same shape; `ready` uses `--fg-2`, `failed` uses `--danger`, `parsing` shows a 12 px spinner.
+- `.badge-status-queued|parsing|ready|failed|message`: same shape; `ready` uses `--fg-2`, `failed` uses `--danger`, `parsing` shows a 12 px spinner; `message` reads *message only*, `--fg-2` on no fill inside a `--line-1` hairline (task 13.4).
 - `.badge-count`: number in `--fg-1`, e.g. "3 crashes". Zero is rendered as `--fg-2` "0" (dimmer than `--fg-1`, still readable), never hidden, so columns align.
 
 ### Tables `.table`
@@ -302,6 +302,7 @@ Vertically centered block, max-width 320 px, left-aligned within. No marketing t
 - The Reason select (task 10.2) offers the reasons picked in the Android feedback form that the reports on file carry, and is left out while none does. The filter bar wraps to a second row when its controls do not fit one, at any width; one row stays 40 px.
 - Row click opens the submission. A `.btn-quiet` trash icon at row end deletes after a confirm notice inline ("Delete this submission and its files? [Delete] [Keep]").
 - Empty state (no submissions): "No reports yet. Drop a zip to get started." The upload section is already open on first run and the title row has its Upload button, so the empty state carries no third one (task 8.22). Timeline shows an empty axis, not hidden.
+- The Kind select (task 13.4) keeps the reports that hold only the tester's message apart: *reports with logs* (the default), *messages only (N)*, *reports and messages*. It is left out while no such report is on file. A message row names its file for a device and shows the *message only* badge, its message below it. When the reports with logs are none, the empty state says how many message-only reports there are, with *Show messages only*.
 - Error state: a `failed` row shows `failed` badge and, below it, "Could not parse LOGGER section: line 4021 did not match grammar" with `[Retry]`.
 
 ### 7.3 Submission (`submission.html`) — the viewer
@@ -454,6 +455,8 @@ Keyboard: `j`/`k` or arrows move the cursor row; `]`/`[` next/previous event; `E
 | Upload in progress | "Uploading 12 of 20…" per-row bars |
 | Upload rejected (dup) | "Already uploaded on Sep 12 — Open" |
 | Upload rejected (type) | What the file is, then the fix (11.7): "This file is a PNG image, not a debug log. In the app, send the debug log (Submit debug log on Android, Share debug log on iOS) and upload the zip it makes, as it is." — "This file does not look like an Android or iOS debug log." only for bytes nothing names |
+| Upload kept as message only (13.4) | "Message only, no log — Open"; the import's summary says "5 added (3 message only), …" |
+| Message-only report page | File, platform and the quote; "This report holds only the tester's message: the app sent it without a debug log, so there is nothing to read or analyse." No tabs, no Download, no Rescan |
 | Parsing | badge `parsing`, row says "Parsing…" |
 | Parse failed | "Could not parse LOGGER section: line 4021 did not match grammar" + Retry |
 | No events | "No problems detected." (viewer events panel) |

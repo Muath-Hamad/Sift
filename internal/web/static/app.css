@@ -440,6 +440,7 @@ code, kbd, .mono { font-family: var(--font-mono); }
 .badge-status-parsing { background: var(--accent-soft); color: var(--accent-fg); }
 .badge-status-ready { background: var(--bg-2); color: var(--fg-2); }
 .badge-status-failed { background: var(--danger-soft); color: var(--danger); }
+.badge-status-message { background: transparent; color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--line-1); } /* a report without a log (13.4) */
 .badge .spinner, .spinner { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; }
 @media (prefers-reduced-motion: no-preference) { .spinner { animation: sift-spin .8s linear infinite; } }
 @keyframes sift-spin { to { transform: rotate(360deg); } }

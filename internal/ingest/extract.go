@@ -86,7 +86,10 @@ type Result struct {
 	// message came from a Feedback.txt that carries one (task 10.2).
 	Reason  string
 	Members []Member
-	closer  io.Closer
+	// MessagePath is the message member's path in the zip when the report
+	// holds the message alone, no log (task 13.4); Members is then empty.
+	MessagePath string
+	closer      io.Closer
 }
 
 // Close releases what Extract holds open. It is safe to call more than once:
@@ -206,7 +209,9 @@ func extractGzip(p string, f *os.File, compressed int64, reg *parse.Registry, li
 // the same platform and that platform's registration allows it (an iOS
 // report holds up to five); otherwise the zip is refused.
 // A zip holding one other zip and no log — the app's zip zipped again —
-// is opened once (depth 1) and read as that zip (task 11.7).
+// is opened once (depth 1) and read as that zip (task 11.7). A zip
+// holding the tester's message alone is a message-only report, with no
+// members (messageOnly, task 13.4).
 func extractZip(p string, size int64, reg *parse.Registry, lim Limits, depth int) (*Result, error) {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
@@ -277,12 +282,19 @@ func extractZip(p string, size int64, reg *parse.Registry, lim Limits, depth int
 		case len(nested) == 1 && depth == 0:
 			return unwrapNested(zr, nested[0], filepath.Dir(p), reg, lim)
 		}
+		if len(nested) == 0 && len(others) == 1 {
+			res, err := messageOnly(others[0], lim)
+			if res != nil || err != nil {
+				zr.Close()
+				return res, err
+			}
+		}
 		rest := make([]string, len(others))
 		for i, m := range others {
 			rest[i] = m.Name
 		}
 		zr.Close()
-		return nil, noLogIn(names, nested, msgFile, rest)
+		return nil, noLogIn(names, nested, rest)
 	}
 	plats := make([]parse.Platform, len(logs))
 	for i, l := range logs {
@@ -374,16 +386,64 @@ func isMessageCandidate(m *zip.File, lim Limits) bool {
 }
 
 func readMessage(m *zip.File, lim Limits) (message, reason string) {
-	rc, err := m.Open()
-	if err != nil {
-		return "", ""
-	}
-	defer rc.Close()
-	b, err := io.ReadAll(io.LimitReader(rc, lim.MaxMessage+1))
-	if err != nil || int64(len(b)) > lim.MaxMessage || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+	b, err := readSmall(m, lim.MaxMessage)
+	if err != nil || !messageBytes(b, lim) {
 		return "", ""
 	}
 	return messageText(string(b))
+}
+
+// readSmall reads at most max+1 bytes of a member, so a caller can tell
+// one larger than max.
+func readSmall(m *zip.File, max int64) ([]byte, error) {
+	rc, err := m.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return io.ReadAll(io.LimitReader(rc, max+1))
+}
+
+// messageBytes: within the message bound, UTF-8 and free of NUL bytes.
+func messageBytes(b []byte, lim Limits) bool {
+	return int64(len(b)) <= lim.MaxMessage && utf8.Valid(b) && bytes.IndexByte(b, 0) < 0
+}
+
+// iosMessagePrefix starts the name of the message member the iOS support
+// form writes (docs/reference/ios-debuglog-anatomy.md §1).
+const iosMessagePrefix = "message_description_"
+
+// messageOnly reads a zip whose one member is the tester's message, sent
+// by the app's support form without a log (task 13.4): Android's
+// Feedback.txt, known by its banner, or iOS's message_description_….txt,
+// known by its name — the iOS message has no banner, so its name is all
+// there is (docs/DECISIONS.md). A member that is neither is not a message
+// and gets nil, nil; one that is, but holds no readable text, is refused.
+func messageOnly(m *zip.File, lim Limits) (*Result, error) {
+	b, err := readSmall(m, lim.MaxMessage)
+	if err != nil {
+		return nil, nil
+	}
+	var plat parse.Platform
+	switch {
+	case feedbackOnly(b):
+		plat = parse.Android
+	case strings.HasPrefix(path.Base(m.Name), iosMessagePrefix):
+		plat = parse.IOS
+	default:
+		return nil, nil
+	}
+	if int64(len(b)) > lim.MaxMessage {
+		return nil, wrong(ErrNoLogInZip, "This zip holds no debug log, and its one file (%s) is larger than %d KB, more than a tester's message. %s", path.Base(m.Name), lim.MaxMessage>>10, howToUpload)
+	}
+	message, reason := "", ""
+	if messageBytes(b, lim) {
+		message, reason = messageText(string(b))
+	}
+	if message == "" {
+		return nil, wrong(ErrNoLogInZip, "This zip holds no debug log, and the tester's message in it (%s) is empty or not text, so there is nothing to keep. %s", path.Base(m.Name), howToUpload)
+	}
+	return &Result{Container: Zip, Platform: plat, Message: message, Reason: reason, MessagePath: m.Name}, nil
 }
 
 // feedbackBanner opens the Feedback.txt the Android export writes beside

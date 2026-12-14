@@ -181,9 +181,10 @@ func (d *DB) fillNew(ctx context.Context, rows []*Submission, name string) error
 	return nil
 }
 
-// CountNew is how many reports are new to name (11.13), under no filter.
+// CountNew is how many reports are new to name (11.13), under no filter
+// but the list's default kind: message-only reports are not counted (13.4).
 func (d *DB) CountNew(ctx context.Context, name string) (int, error) {
 	var n int
-	err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM submissions WHERE `+newToPred, name, name, name).Scan(&n)
+	err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM submissions WHERE `+kindPred("")+` AND `+newToPred, name, name, name).Scan(&n)
 	return n, err
 }

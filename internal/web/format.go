@@ -15,21 +15,31 @@ import (
 // attribute; static/js/time.js re-renders them in the browser's zone, in
 // the same "Sep 18 14:02" shape without the "UTC".
 var funcs = template.FuncMap{
-	"utc":       fmtUTC,
-	"span":      fmtSpan,
-	"offset":    fmtOffset,
-	"n":         fmtInt,
-	"json":      toJSON,
-	"tab":       tabTitle,
-	"plural":    pluralize,
-	"secname":   sectionShort,
-	"list":      func(v ...string) []string { return v },
-	"device":    deviceName,
-	"osname":    osLabel,
-	"spanshort": fmtSpanShort,
-	"skips":     splitSkips,
-	"flag":      flagText,
-	"bytes":     fmtBytes, // a mapping's size (13.1)
+	"utc":         fmtUTC,
+	"span":        fmtSpan,
+	"offset":      fmtOffset,
+	"n":           fmtInt,
+	"json":        toJSON,
+	"tab":         tabTitle,
+	"plural":      pluralize,
+	"secname":     sectionShort,
+	"list":        func(v ...string) []string { return v },
+	"device":      deviceName,
+	"osname":      osLabel,
+	"spanshort":   fmtSpanShort,
+	"skips":       splitSkips,
+	"flag":        flagText,
+	"bytes":       fmtBytes, // a mapping's size (13.1)
+	"statusLabel": statusLabel,
+}
+
+// statusLabel is a report's status as its badge says it: the status word,
+// but "message only" for a report without a log (13.4).
+func statusLabel(status string) string {
+	if status == store.StatusMessage {
+		return "message only"
+	}
+	return status
 }
 
 // flagText words a report flag for the header badge (task 9.10, N20):

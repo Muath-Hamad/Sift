@@ -94,7 +94,6 @@ func TestWrongUploadsSayWhatTheyAreAndWhatToDo(t *testing.T) {
 		{"android-twice.zip", zipOf(t, [2]string{"one/DebugLogs.txt", mock}, [2]string{"two/DebugLogs.txt", mock}), ErrMultipleLogs, "This zip holds 2 Android debug logs — several reports packed together."},
 		{"mixed.zip", zipOf(t, [2]string{"DebugLogs.txt", mock}, [2]string{"app.log", string(iosLog)}), ErrMultipleLogs, "This zip holds 1 Android and 1 iOS debug logs — several reports packed together."},
 		{"notes.docx", zipOf(t, [2]string{"[Content_Types].xml", "<x/>"}, [2]string{"word/document.xml", "<w/>"}), ErrNotLog, "This file is a Word document, not a debug log. "},
-		{"message-only.zip", zipOf(t, [2]string{"Feedback.txt", "======== FEEDBACK =========\nReason: Other\n"}), ErrNoLogInZip, "This zip holds the tester's message (Feedback.txt) but no log. "},
 		{"pictures.zip", zipOf(t, [2]string{"one.png", "\x89PNG"}, [2]string{"two.pdf", "%PDF"}, [2]string{"notes.txt", "hi"}), ErrNoLogInZip, "This zip holds no debug log, only one.png, two.pdf and notes.txt. "},
 		{"zip-in-zip-empty.zip", zipOf(t, [2]string{"inner.zip", string(zipOf(t, [2]string{"a.png", "\x89PNG"}))}), ErrNoLogInZip, "This zip holds no debug log, only a.png. "},
 	} {

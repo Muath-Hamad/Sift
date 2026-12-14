@@ -36,7 +36,7 @@ func (s *Server) importViewOf(run *ingest.ImportRun, notice string) importView {
 		return v
 	}
 	v.Range = chipDates(run.From.UnixMilli(), run.To.UnixMilli())
-	added, dup, refused := 0, 0, 0
+	added, messages, dup, refused := 0, 0, 0, 0
 	for _, rc := range run.Receipts {
 		switch {
 		case rc.Err != nil:
@@ -45,9 +45,17 @@ func (s *Server) importViewOf(run *ingest.ImportRun, notice string) importView {
 			dup++
 		default:
 			added++
+			if rc.MessageOnly {
+				messages++
+			}
 		}
 	}
-	v.Summary = strconv.Itoa(added) + " added, " + strconv.Itoa(dup) + " already here, " + strconv.Itoa(refused) + " refused"
+	v.Summary = strconv.Itoa(added) + " added, "
+	if messages > 0 {
+		// the reports without a log, kept apart on the list (13.4)
+		v.Summary = strconv.Itoa(added) + " added (" + strconv.Itoa(messages) + " message only), "
+	}
+	v.Summary += strconv.Itoa(dup) + " already here, " + strconv.Itoa(refused) + " refused"
 	return v
 }
 

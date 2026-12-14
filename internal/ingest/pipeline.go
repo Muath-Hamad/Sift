@@ -235,6 +235,9 @@ type Receipt struct {
 	DuplicateAt int64  // its uploaded_at
 	Logs        int    // how many logs the upload held
 	Skipped     []SkippedLog
+	// MessageOnly: the report held the tester's message and no log, and
+	// was kept as a message-only report (task 13.4).
+	MessageOnly bool
 	Err         error // a sentence for the admin
 }
 
@@ -276,6 +279,10 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 	defer res.Close()
 	rc.Logs = len(res.Members)
 	id := files.NewULID()
+	if len(res.Members) == 0 {
+		p.receiveMessage(ctx, &rc, res, id, name, tmpUpload)
+		return rc
+	}
 
 	// §5.3, task 2.10: a log seen before — on its own or inside an earlier
 	// report — is not stored twice. A report of several logs is hashed
@@ -422,6 +429,74 @@ func (p *Pipeline) Receive(ctx context.Context, name string, r io.Reader) Receip
 // fileUpload moves the staged upload into its submission's directory. A zip
 // is read through an open file, and Windows refuses to rename a file that is
 // still open, so the extractor's hold is released first (task 8.1).
+// receiveMessage files a report that holds the tester's message and no
+// log (task 13.4): the upload and its message, under status "message",
+// never queued. Its hash is the message member's path and text, not a
+// log's: the path carries the report's UUID and stamp on both platforms,
+// so the same report fetched again is a duplicate, and two testers who
+// sent the same words are two reports (docs/DECISIONS.md).
+func (p *Pipeline) receiveMessage(ctx context.Context, rc *Receipt, res *Result, id, name, staged string) {
+	sum := sha256.Sum256([]byte(messageKey(res.MessagePath, res.Message)))
+	sha := hex.EncodeToString(sum[:])
+	if dupID, at, err := p.DB.FindBySHA256(ctx, sha); err == nil {
+		rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, dupID, at
+		return
+	} else if !errors.Is(err, store.ErrNotFound) {
+		rc.Err = sentence(msgDupCheck, err)
+		return
+	}
+	dir, err := p.Files.SubmissionDir(id)
+	if err != nil {
+		rc.Err = sentence(msgFileDisk, err)
+		return
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		rc.Err = sentence(msgFileDisk, err)
+		return
+	}
+	cleanup := func() { _ = p.Files.Remove(id) }
+	if err := fileUpload(res, staged, filepath.Join(dir, "original."+originalExt(res.Container))); err != nil {
+		cleanup()
+		rc.Err = sentence(msgFileDisk, err)
+		return
+	}
+	if _, err := files.WriteAtomic(filepath.Join(dir, "message.txt"), strings.NewReader(res.Message)); err != nil {
+		cleanup()
+		rc.Err = sentence(msgFileDisk, err)
+		return
+	}
+	err = p.DB.InsertSubmission(ctx, store.NewSubmission{
+		ID:             id,
+		UploadedAt:     time.Now().UnixMilli(),
+		OriginalName:   filepath.Base(name),
+		ContainerType:  string(res.Container),
+		SHA256:         sha,
+		UserMessage:    res.Message,
+		FeedbackReason: res.Reason,
+		Platform:       string(res.Platform),
+		Status:         store.StatusMessage,
+	})
+	if err != nil {
+		cleanup()
+		if store.IsDuplicateSHA256(err) {
+			if dupID, at, ferr := p.DB.FindBySHA256(ctx, sha); ferr == nil {
+				rc.Duplicate, rc.DuplicateOf, rc.DuplicateAt = true, dupID, at
+				return
+			}
+		}
+		rc.Err = sentence("Could not record the submission in the database. Try the upload again; the server log has the details.", err)
+		return
+	}
+	rc.ID, rc.MessageOnly = id, true
+	slog.Info("submission received", "id", id, "name", rc.Name, "container", res.Container, "platform", res.Platform, "logs", 0, "message_only", true)
+}
+
+// messageKey is what a message-only report is hashed by: its message
+// member's path and its text, apart from any log's text.
+func messageKey(path, message string) string {
+	return "message-only\x00" + path + "\x00" + message
+}
+
 func fileUpload(res *Result, staged, dest string) error {
 	_ = res.Close()
 	return files.Rename(staged, dest)

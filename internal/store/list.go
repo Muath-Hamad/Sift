@@ -40,10 +40,30 @@ type ListFilter struct {
 	Review   string // new|reviewing|reviewed (11.5)
 	Reader   string // the reader's name: rows say whether they are new to them (11.13)
 	NewOnly  bool   // only the rows new to Reader
+	Kind     string // "" reports with a log, KindMessages the message-only ones, KindAll both (13.4)
 	Query    string // LIKE over user_message and original_name
 	Sort     Sort   // a SubmissionSorts key; the zero value is the newest upload first (12.4)
 	Page     int    // 1-based
 	PageSize int    // default 50
+}
+
+// The kinds of report the list tells apart (task 13.4): a report with a
+// log is the default; a message-only one (StatusMessage) is shown on its
+// own or with the rest.
+const (
+	KindMessages = "messages"
+	KindAll      = "all"
+)
+
+// kindPred is the condition the list's kind adds; "" for KindAll.
+func kindPred(kind string) string {
+	switch kind {
+	case KindAll:
+		return ""
+	case KindMessages:
+		return `parse_status = '` + StatusMessage + `'`
+	}
+	return `parse_status <> '` + StatusMessage + `'`
 }
 
 // ListResult is one page of submissions plus the total the filter matches.
@@ -138,6 +158,9 @@ func (d *DB) ListSubmissions(ctx context.Context, f ListFilter) (*ListResult, er
 	default:
 		add(`EXISTS (SELECT 1 FROM reviews r WHERE r.submission_id = submissions.id AND r.state = ?)`, f.Review)
 	}
+	if k := kindPred(f.Kind); k != "" {
+		add(k)
+	}
 	if f.NewOnly && f.Reader != "" {
 		add(newToPred, f.Reader, f.Reader, f.Reader)
 	}
@@ -189,6 +212,7 @@ type FilterOptions struct {
 	OSes     []string // "Android 11", "iOS 15.1"
 	Devices  []string // "Google Pixel 4a"
 	Reasons  []string // the feedback form's reasons on file (10.2)
+	Messages int      // the message-only reports on file (13.4)
 }
 
 // SubmissionFilterOptions lists what the parsed submissions actually
@@ -206,6 +230,9 @@ func (d *DB) SubmissionFilterOptions(ctx context.Context) (*FilterOptions, error
 		return nil, err
 	}
 	if o.Reasons, err = d.strings(ctx, `SELECT DISTINCT feedback_reason FROM submissions WHERE feedback_reason IS NOT NULL AND feedback_reason != '' ORDER BY 1`); err != nil {
+		return nil, err
+	}
+	if err := d.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM submissions WHERE parse_status = ?`, StatusMessage).Scan(&o.Messages); err != nil {
 		return nil, err
 	}
 	return o, nil
