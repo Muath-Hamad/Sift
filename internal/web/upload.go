@@ -86,6 +86,8 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 				it.Status, it.Error = "rejected", rc.Err.Error()
 			case rc.Duplicate:
 				it.Status, it.DuplicateOf = "duplicate", rc.DuplicateOf
+			case rc.MessageOnly:
+				it.Status, it.ID = "message", rc.ID
 			default:
 				it.Status, it.ID = "queued", rc.ID
 				if len(rc.Skipped) > 0 {

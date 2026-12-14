@@ -14,12 +14,13 @@ type TimelineRow struct {
 	Severity     string // "" = clean
 }
 
-// TimelineRows returns every submission's timeline shape, newest first.
+// TimelineRows returns every submission's timeline shape, newest first,
+// leaving out the message-only reports, which have no log (task 13.4).
 // The window and the bucketing are the web layer's job because they
 // depend on the viewer's timezone; the store just hands over the rows.
 func (d *DB) TimelineRows(ctx context.Context) ([]TimelineRow, error) {
 	rows, err := d.r.QueryContext(ctx, `SELECT id, uploaded_at, COALESCE(content_start,0), COALESCE(content_end,0), COALESCE(worst_severity,'')
-		FROM submissions ORDER BY uploaded_at DESC, id DESC`)
+		FROM submissions WHERE `+kindPred("")+` ORDER BY uploaded_at DESC, id DESC`)
 	if err != nil {
 		return nil, err
 	}

@@ -46,7 +46,8 @@ func listParams(r *http.Request) listQuery {
 	f.Severity = oneOf(q.Get("severity"), "clean", "low", "medium", "high", "critical")
 	f.Reason = strings.TrimSpace(q.Get("reason"))
 	f.Review = oneOf(q.Get("review"), "new", "reviewing", "reviewed")
-	f.NewOnly = q.Get("unseen") == "1" // the reader is the session's, never the address's (11.13)
+	f.Kind = oneOf(q.Get("kind"), store.KindMessages, store.KindAll) // "" is the reports with a log (13.4)
+	f.NewOnly = q.Get("unseen") == "1"                               // the reader is the session's, never the address's (11.13)
 	f.Query = strings.TrimSpace(q.Get("q"))
 	f.Sort = readSort(q, listCols, listDefaultSort) // a column header's (12.4)
 	f.Page = intParam(q.Get("page"), 1)
@@ -129,6 +130,7 @@ func (lq listQuery) Values(page int) url.Values {
 	set("severity", lq.Severity)
 	set("reason", lq.Reason)
 	set("review", lq.Review)
+	set("kind", lq.Kind)
 	if lq.NewOnly {
 		v.Set("unseen", "1")
 	}
@@ -215,6 +217,9 @@ func (lq listQuery) Chips() []filterChip {
 	if lq.NewOnly {
 		add("Showing", "new to you", "unseen")
 	}
+	if lq.Kind != "" {
+		add("Kind", kindLabel(lq.Kind), "kind")
+	}
 	return out
 }
 
@@ -239,7 +244,18 @@ func chipDates(from, to int64) string {
 
 // Active is whether any narrowing filter is set (the empty state differs).
 func (lq listQuery) Active() bool {
-	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Reason != "" || lq.Query != "" || lq.Range != "all" || lq.NewOnly
+	return lq.Platform != "" || lq.Version != "" || lq.OS != "" || lq.Device != "" || lq.Severity != "" || lq.Reason != "" || lq.Query != "" || lq.Range != "all" || lq.NewOnly || lq.Kind != ""
+}
+
+// kindLabel names a list kind as its select and chip say it (13.4).
+func kindLabel(kind string) string {
+	switch kind {
+	case store.KindMessages:
+		return "messages only"
+	case store.KindAll:
+		return "reports and messages"
+	}
+	return "reports with logs"
 }
 
 // ListData is what the list fragment renders.
@@ -252,6 +268,11 @@ type ListData struct {
 	Poll       bool   // rows are queued or parsing: poll
 	NextURL    string // set while another page exists
 	NewCount   int    // how many reports are new to the reader (11.13); 0 without a name
+	// Messages is how many message-only reports the default kind leaves
+	// out, set when that leaves the list empty, so the empty state can
+	// point to them (13.4).
+	Messages    int
+	MessagesURL string // the same filters, messages only
 
 	Heads []sortHeader // the column headers, each a sort (12.4)
 }
@@ -327,16 +348,31 @@ func (s *Server) ListData(r *http.Request) (ListData, error) {
 	if err != nil {
 		return ListData{}, err
 	}
-	any := res.Total > 0
-	if !any && lq.Active() {
-		// an empty filtered list is not an empty database
-		var n int
+	any, n, messages := res.Total > 0, 0, 0
+	if !any {
+		// an empty list is not an empty database: a filter, or the default
+		// kind leaving out the message-only reports (13.4), may empty it
 		if err := s.deps.DB.Reader().QueryRowContext(r.Context(), `SELECT COUNT(*) FROM submissions`).Scan(&n); err != nil {
 			return ListData{}, err
 		}
 		any = n > 0
+		if any && lq.Kind == "" {
+			// the message-only reports these same filters would show
+			mf := lq.ListFilter
+			mf.Kind, mf.Page, mf.PageSize = store.KindMessages, 1, 1
+			mr, err := s.deps.DB.ListSubmissions(r.Context(), mf)
+			if err != nil {
+				return ListData{}, err
+			}
+			messages = mr.Total
+		}
 	}
-	ld := ListData{Manage: auth.IsAdmin(r.Context()), Filter: lq, List: res, Any: any}
+	ld := ListData{Manage: auth.IsAdmin(r.Context()), Filter: lq, List: res, Any: any, Messages: messages}
+	if messages > 0 {
+		mq := lq
+		mq.Kind = store.KindMessages
+		ld.MessagesURL = pathQuery("/", mq.Values(1))
+	}
 	if lq.Reader != "" {
 		if ld.NewCount, err = s.deps.DB.CountNew(r.Context(), lq.Reader); err != nil {
 			return ListData{}, err

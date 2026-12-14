@@ -37,13 +37,15 @@ When a log's lines carry more than one app version, the header says it *spans an
 | A password-protected zip | "This zip is password-protected, so Sift cannot read it." | Upload the app's zip, which has no password. |
 | Several reports packed into one zip | "This zip holds 3 zips — several reports packed together." or "This zip holds 2 Android debug logs — several reports packed together." | Upload each report's zip on its own; select them all at once. |
 | The app's zip zipped again | Nothing: Sift opens the inner zip and reads it. | — |
-| The message without the log | "This zip holds the tester's message (Feedback.txt) but no log." / "This is the message the app writes beside the log (Feedback.txt), without the log." | Upload the whole zip the app makes. |
+| `Feedback.txt` on its own, taken out of its zip | "This is the message the app writes beside the log (Feedback.txt), without the log." | Upload the whole zip the app makes. |
 | `adb logcat` output | "This is Android's system log (logcat), not the app's debug log." | Send the debug log from the app instead. |
 | An empty file, or text that is not a log | "The file is empty." / "This text file is not an Android or iOS debug log." | Export the debug log again. |
 | A folder | "This is a folder. Upload the zip the app made for the report…" (said by the browser, nothing is sent) | Upload the zip, or zip the folder. |
 | A damaged zip or `.gz` | "…is damaged or cut short. Export the report again and upload it." | Export again. |
 
 Every sentence ends with the fix: *In the app, send the debug log (Submit debug log on Android, Share debug log on iOS) and upload the zip it makes, as it is.*
+
+**A report without a log is kept.** The app's support form can send the tester's message alone, with no debug log: a zip holding just `Feedback.txt` (Android) or `message_description_…txt` (iOS). Sift keeps it as a *message only* report — the message, the platform, when it arrived — with nothing to parse. The list keeps these apart: by default it shows the reports with logs, and its *Kind* filter shows *messages only* or both. An import counts them in its summary ("5 added (3 message only)"), and fetching the same report again reads "already here".
 
 A log Sift has seen before — on its own or inside an earlier report — is not stored twice. A whole duplicate is refused with a link to the submission that holds it; a report with some new logs is stored from those, and the row says which logs were skipped and where they live.
 

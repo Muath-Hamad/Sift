@@ -142,10 +142,10 @@ func packageKind(names []string) string {
 }
 
 // noLogIn explains a zip with no log in it: several reports' zips packed
-// together, a document, the message without its log, or other files.
-// others names every member that is neither a log nor a zip, the message
-// among them.
-func noLogIn(names []string, nested []*zip.File, msg *zip.File, others []string) error {
+// together, a document, or other files. others names every member that is
+// neither a log nor a zip. The tester's message alone is not refused: it
+// is a message-only report (messageOnly, task 13.4).
+func noLogIn(names []string, nested []*zip.File, others []string) error {
 	switch {
 	case len(nested) > 1:
 		return wrong(ErrNoLogInZip, "This zip holds %d zips — several reports packed together. Upload each report's zip on its own; you can select them all at once.", len(nested))
@@ -156,8 +156,6 @@ func noLogIn(names []string, nested []*zip.File, msg *zip.File, others []string)
 		return wrong(ErrNotLog, "This file is %s, not a debug log. %s", what, howToUpload)
 	}
 	switch {
-	case msg != nil && len(others) == 1:
-		return wrong(ErrNoLogInZip, "This zip holds the tester's message (%s) but no log. %s", path.Base(msg.Name), howToUpload)
 	case len(others) > 0:
 		return wrong(ErrNoLogInZip, "This zip holds no debug log, only %s. %s", listNames(others), howToUpload)
 	}

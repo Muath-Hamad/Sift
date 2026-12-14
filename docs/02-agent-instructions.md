@@ -102,7 +102,7 @@ Keep packages small and dependency direction one-way: `web → {ingest, analyze}
 
 ## Definitions
 
-- **Submission** — one uploaded report: a zip containing an optional user message and one log file. Also used loosely for the log inside it. Carries a `platform` of `android` or `ios`, decided by `parse.Detect` after extraction.
+- **Submission** — one uploaded report: a zip containing an optional user message and one log file. Also used loosely for the log inside it. Carries a `platform` of `android` or `ios`, decided by `parse.Detect` after extraction. A *message-only* submission is a report the app's support form sent without a log: the zip holds the tester's message alone, its status is `message`, and nothing parses or analyses it (task 13.4).
 - **Platform** — which app produced the log. Chooses the `Parser` and scopes which built-in rules may fire. Invisible to every layer below `parse` except for display and filtering.
 - **Section** — a banner-delimited block in the log prefix (SYSINFO, JOBS, …, LOGCAT). LOGGER is a section header whose body runs to end of file.
 - **Line** — one physical line of the LOGGER or LOGCAT body.

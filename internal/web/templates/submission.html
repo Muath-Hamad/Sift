@@ -7,7 +7,7 @@
   <div class="actions-col">
   <div class="actions">
     <button class="btn" type="button" data-copy-link title="Copy a link to this report, with the filters it shows"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>Copy link</button>
-    <a class="btn" href="/submissions/{{$s.ID}}/download"><svg class="icon"><use href="#i-download"/></svg>Download log</a>
+    {{if ne $s.ParseStatus "message"}}<a class="btn" href="/submissions/{{$s.ID}}/download"><svg class="icon"><use href="#i-download"/></svg>Download log</a>{{end}}
     {{if .Admin}}{{if eq $s.ParseStatus "ready"}}<button class="btn" type="button" hx-post="/submissions/{{$s.ID}}/rescan" hx-target="#job-status" hx-swap="outerHTML"><svg class="icon"><use href="#i-refresh"/></svg>Rescan</button>{{end}}
     <button class="btn btn-danger" type="button" hx-get="/submissions/{{$s.ID}}/delete-confirm" hx-target="#job-status" hx-swap="innerHTML">Delete</button>{{end}}
   </div>
@@ -31,8 +31,9 @@
       <div><span class="k">Entries</span><span class="v">{{n $s.EntryCount}}</span></div>
       {{else}}
       <div><span class="k">File</span><span class="v">{{$s.OriginalName}}</span></div>
+      {{if eq $s.ParseStatus "message"}}<div><span class="k">Platform</span><span class="v">{{osname $s}}</span></div>{{end}}
       {{end}}
-      <div><span class="k">Status</span><span class="badge badge-status-{{$s.ParseStatus}}">{{if eq $s.ParseStatus "parsing"}}<i class="spinner"></i>{{end}}{{$s.ParseStatus}}</span></div>
+      <div><span class="k">Status</span><span class="badge badge-status-{{$s.ParseStatus}}">{{if eq $s.ParseStatus "parsing"}}<i class="spinner"></i>{{end}}{{statusLabel $s.ParseStatus}}</span></div>
       {{if eq $s.ParseStatus "ready"}}
       {{if $s.Locale}}<div><span class="k">Locale</span><span class="v">{{$s.Locale}}</span></div>{{end}}
       {{if $s.DaysInstalled}}<div><span class="k">Installed</span><span class="v">{{$s.DaysInstalled}} days</span></div>{{end}}
@@ -59,6 +60,8 @@
 <div id="job-status" data-fragment="job-status">
 {{if eq $s.ParseStatus "failed"}}
   <div class="notice notice-error" role="alert">{{if $s.ParseError}}{{$s.ParseError}}{{else}}Parsing failed.{{end}}<span class="actions"><button class="btn btn-sm" type="button" hx-post="/submissions/{{$s.ID}}/retry" hx-target="#job-status" hx-swap="innerHTML">Retry</button></span></div>
+{{else if eq $s.ParseStatus "message"}}
+  <div class="notice notice-info" role="status">This report holds only the tester's message: the app sent it without a debug log, so there is nothing to read or analyse.</div>
 {{else if ne $s.ParseStatus "ready"}}
   {{template "job-status" (dict "ID" $s.ID "Status" $s.ParseStatus)}}
 {{end}}

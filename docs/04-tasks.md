@@ -686,6 +686,21 @@ The owner's request (2026-11-16): "once main is merged and pushed, bump the rele
 - [x] 13.1 merges into main in the same command as a green `make build && make test && make lint && make e2e`.
 - [x] An annotated tag `v1.2.0` on that merge, the owner as its tagger, its message *Sift 1.2.0* and what is new since v1.0.0: Phase 12 (SIF-139..144), iOS one tab per log file (SIF-145), Mappings (SIF-146). It is pushed to `origin`. The local-only `v1.1.0` a cloud session made was never pushed and is not a release.
 
+### 13.4 Reports that hold only the tester's message (SIF-148)
+
+The owner's request (2026-12-14), after an import from MinIO refused 253 files as "This zip holds the tester's message … but no log": "Having a report without logs is … actually designed in the upstream. So … we need to accept reports that has no logs, only user messages. But we also need to filter them … away from the … actual reports with full logs … the main thing is we need to accept them, not refuse them."
+
+- [x] A zip whose only member is the tester's message is kept as a *message-only* report (§5.2): Android's `Feedback.txt` by its banner, iOS's `message_description_…txt` by its name; the app's zip zipped again too. Its status is `message`; it has its upload and its message and no `log.txt`, and is never queued, parsed, indexed, rescanned, retraced or counted by Analysis. A lone `notes.txt`, the app's message empty or not text, and a loose `Feedback.txt` are refused as before, with a sentence. It is a duplicate when its message member's path and text are (§5.3), so an import that fetches it again reads "already here" and two testers' same words stay two reports.
+- [x] The list's *Kind* select — *reports with logs* (the default), *messages only (N)*, *reports and messages* — with its chip, shown once such a report is on file; *new to you* and the timeline follow the default; an empty list of reports with logs points to the messages. A message row names its file and shows a *message only* badge. Its page shows the file, the platform and the message with a notice, and has no tabs, poll, Download or Rescan; Delete works. Upload rows say "Message only, no log — Open"; the import's summary counts them.
+- [x] Tests: `internal/ingest/message_test.go` (the fixtures `testdata/{android,ios}/message-only.zip` — the mocks' zips without their logs — zipped again, the refusals, the duplicate key, nothing claims or rescans it), `internal/store/messages_test.go` (the kinds, the filter count, *new to you*, the timeline), `internal/web/messages_test.go` (the receipt, JSON, the list, the chip, the empty state, the page, delete, the import summary), `e2e/messages_test.go` and the gallery's 31 and 32.
+
+### 13.5 Release 1.3.0 (SIF-149)
+
+The owner's request (2026-12-14), once 13.4 was pushed: "Merge and bump minor version".
+
+- [x] 13.4 merges into main in the same command as a green `make build && make test && make lint && make e2e`.
+- [x] An annotated tag `v1.3.0` on that merge, the owner as its tagger, its message *Sift 1.3.0* and what is new since v1.2.0: reports that hold only the tester's message (SIF-148). It is pushed to `origin`.
+
 ---
 
 ## Later (not in v1 — do not start)
