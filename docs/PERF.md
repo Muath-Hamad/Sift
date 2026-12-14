@@ -58,3 +58,9 @@ make image && make size                      # the image, where the registries a
 ```
 
 The idle and peak-RSS figures come from running `bin/sift` against an empty data directory, waiting ten minutes, reading `ps -o rss= -p <pid>`, then uploading a 15 MB log with `curl` while sampling the same every 100 ms. The 15 MB files are the fixtures' bodies repeated, exactly as the two memory tests build them.
+
+## Re-measured 2026-12-14 (task 13.6: the image carries `mc`)
+
+| Operation | Budget | Measured 2026-12-14 |
+|---|---|---|
+| Image size | ≤ 20 MB for Sift, plus the pinned `mc` | **49,573,110 B** (49.57 MB): the final stage of the Dockerfile with the Linux binary of v1.3.0 and `mc` v0.0.0-20250813083541-7394ce0dd2a8 (RELEASE.2025-08-13T08-35-41Z, **31,408,288 B**, `-s -w`). Sift's share is unchanged, about 18 MB. |

@@ -16,7 +16,7 @@ This document is the source of truth for how Sift is built. `04-tasks.md` sequen
 - Detect crashes, ANRs, exceptions, errors, blocked threads, and admin-defined patterns automatically.
 - Aggregate across submissions: recurring signatures, counts by version/OS/device.
 - Let the admin mute signatures, dismiss events, and add/disable rules.
-- Run as one static binary in one container, ≤ 30 MB idle RSS, ≤ 20 MB image, fully offline, but for the admin's import from MinIO (task 11.14), which runs a configured command.
+- Run as one static binary in one container, ≤ 30 MB idle RSS, ≤ 20 MB image for Sift plus the pinned `mc` the import runs (task 13.6), fully offline, but for the admin's import from MinIO (task 11.14), which runs a configured command.
 
 **Non-goals (v1)**
 - Multi-user. Export. Alerting. External integrations. Realtime push. Charts library. Light theme.
@@ -748,7 +748,7 @@ volumes:
   sift-data:
 ```
 
-`.env.example` lists every variable with its default. `/healthz` returns `200 ok` after migrations complete. Image target ≤ 20 MB; verify with `make size`.
+`.env.example` lists every variable with its default. `/healthz` returns `200 ok` after migrations complete. Image target ≤ 20 MB for Sift, plus the `mc` the build stage builds at a pinned version and the final stage copies to `/usr/bin/mc` for Import from MinIO (task 13.6; 49.57 MB in all); verify with `make size`.
 
 ---
 

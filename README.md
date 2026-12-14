@@ -141,13 +141,15 @@ SIFT_IMPORT_DIR=/tmp/try SIFT_NEWER_THAN=7d SIFT_OLDER_THAN=0s \
 ls -R /tmp/try
 ```
 
-**Where `mc` must be.** The command runs where Sift runs. Running Sift directly, install `mc` on that machine. Sift's Docker image holds only Sift, so build one with `mc` added and point compose's `image:` at it, for example:
+**Where `mc` must be.** The command runs where Sift runs. Sift's Docker image carries `mc` at `/usr/bin/mc`, so with compose there is nothing to install. Upgrading from an image without it, rebuild: `make image && docker compose up -d`. A plain `docker compose up` reuses the old `sift:latest`.
 
-```Dockerfile
-FROM minio/mc AS mc
-FROM sift:latest
-COPY --from=mc /usr/bin/mc /usr/bin/mc
+When you run Sift directly, install `mc` on that machine. MinIO archived `mc` in 2025. It no longer offers downloads or a Docker image, and it gets no security updates. Its last release, RELEASE.2025-08-13T08-35-41Z, still builds from source with Go, and it is the one the image carries. The command below names it by its Go version:
+
+```sh
+CGO_ENABLED=0 go install github.com/minio/mc@v0.0.0-20250813083541-7394ce0dd2a8
 ```
+
+This puts `mc` in Go's `bin` folder (`go env GOPATH`/bin). Put that folder on the `PATH` that Sift starts with.
 
 **When an import fails**, the panel says why in a sentence: `mc` is not installed where Sift runs, the command failed (its exit status and its last line, such as an access error), it ran longer than `SIFT_MINIO_TIMEOUT`, or it left no files for those days. *What the command wrote* shows its output.
 
@@ -192,15 +194,19 @@ The data lives in the named volume `sift-data` (compose calls it `<project>_sift
   It needs free disk up to the database's size while it runs.
 - **Upgrade**: `git pull`, then `make image && docker compose up -d` (`docker compose up -d --build` works too, but its image cannot name the commit on the Settings page). Schema migrations apply at start and are append-only, so an older `app.db` is carried forward; any built-in rule a release adds is seeded at start (by name, so one you switched off stays off). If a release changed how signatures are computed, press *Rescan all* on the Settings page once (it clears dismissals, as above). A rescan re-reads events, not the header: if a release changed how the header card is parsed (device, OS, app version, feedback), those values stay as the older release read them until the report is uploaded again — delete it and upload it anew. *Rebuild missing indexes* repairs a submission whose sidecar index went missing.
 - **Keep the named volume.** Bind-mounting a host folder at `/data` works, but on Docker Desktop (Windows, macOS) it makes SQLite 20–40 times slower: the analysis page took 3.8–7.3 s on a bind mount against 123–181 ms on the named volume.
-- **Behind a TLS-inspecting proxy**: the first `docker compose up` builds the image and needs Docker Hub, `gcr.io` and `proxy.golang.org`. A proxy that re-signs TLS makes the builder's `go mod download` fail with `x509: certificate signed by unknown authority`. Build the binary on the host instead, whose Go trusts the machine's certificates, and put it in the release Dockerfile's final stage:
+- **Behind a TLS-inspecting proxy**: the first `docker compose up` builds the image and needs Docker Hub, `gcr.io` and `proxy.golang.org`. A proxy that re-signs TLS makes the builder's `go mod download` fail with `x509: certificate signed by unknown authority`. Build the binaries on the host instead, whose Go trusts the machine's certificates, and put them in the release Dockerfile's final stage:
   ```sh
   mkdir -p dist/data
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
     -ldflags="-s -w -X main.version=$(git describe --tags --always --dirty) -X github.com/Muath-Hamad/sift/internal/web.buildCommit=$(git rev-parse HEAD) -X github.com/Muath-Hamad/sift/internal/web.buildCommitTime=$(git log -1 --format=%cI)" \
     -o dist/sift ./cmd/sift
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOBIN= go install -trimpath -ldflags="-s -w" \
+    github.com/minio/mc@v0.0.0-20250813083541-7394ce0dd2a8
+  cp "$(go env GOPATH)/bin/linux_amd64/mc" dist/mc 2>/dev/null || cp "$(go env GOPATH)/bin/mc" dist/mc
   docker build -t sift:latest -f- dist <<'EOF'
   FROM gcr.io/distroless/static:nonroot
   COPY sift /sift
+  COPY mc /usr/bin/mc
   COPY --chown=65532:65532 data /data
   VOLUME ["/data"]
   EXPOSE 8080
@@ -209,7 +215,7 @@ The data lives in the named volume `sift-data` (compose calls it `<project>_sift
   EOF
   docker compose up -d --no-build
   ```
-  The `-X` flags are what `make build` passes, so Settings › About names the tag and the commit; without them the image says `dev`. `dist/` is ignored by git and by the image build.
+  The `-X` flags are what `make build` passes, so Settings › About names the tag and the commit; without them the image says `dev`. The `mc` lines build the MinIO client that the release image carries for Import from MinIO. Go puts a cross-built binary under `bin/linux_amd64`, and a Linux host's own build directly in `bin`. `dist/` is ignored by git and by the image build.
 
 ### Run directly
 
